@@ -177,3 +177,9 @@ O app tem três abas: **Início** (quanto entrou, saiu e sobrou), **A pagar** (c
 ## Saldo da conta
 
 O Painel mostra o **saldo na conta**: saldo de partida + entradas − saídas − aplicações + resgates (`GET /api/balance`). Para acertar com o banco: "Acertar saldo" no Painel (`POST /api/balance`) ou, ao importar um extrato que informa o saldo (OFX com `LEDGERBAL`, PDF com "Saldo final"), marcar "Usar o saldo do extrato". Migration `0013` cria `wallets.opening_cents`.
+
+## Segurança dos dados
+
+- **Backups criptografados** (`backup.sh`): AES-256, chave em `/root/.appfin-backup.key` (criada na primeira execução; guarde uma cópia fora da VPS). Cada backup é aberto e conferido antes de ser aceito. `bash backup.sh --check ARQ` testa um arquivo; `--restore ARQ` restaura. Cópia para fora da VPS: `APPFIN_BACKUP_REMOTE="usuario@servidor:/pasta"` (scp por chave SSH).
+- **VPS** (`harden-vps.sh`): firewall (22, 80, 443), fail2ban, atualizações de segurança automáticas e, opcionalmente, SSH só por chave.
+- **Contêiner**: `no-new-privileges`, sem capacidades extras, limite de processos e memória; banco sem porta publicada.

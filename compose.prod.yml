@@ -23,6 +23,9 @@ services:
       POSTGRES_USER: app_owner
       POSTGRES_PASSWORD: ${APPFIN_DB_OWNER_PASSWORD:?Set APPFIN_DB_OWNER_PASSWORD}
       POSTGRES_DB: appfin
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
     volumes:
       - appfin_data:/var/lib/postgresql/data
     healthcheck:
@@ -55,6 +58,11 @@ services:
       ALLOW_REGISTRATION: ${APPFIN_ALLOW_REGISTRATION:-true}
       TRUST_PROXY: "true"
       TIMEZONE: America/Sao_Paulo
+    # Endurecimento do contêiner: sem privilégios extras, poucos processos e memória limitada.
+    cap_drop:
+      - ALL
+    pids_limit: 256
+    mem_limit: 768m
     ports:
       - "127.0.0.1:${APPFIN_HOST_PORT:-3107}:3000"
     depends_on:
