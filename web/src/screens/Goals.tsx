@@ -3,6 +3,7 @@ import { api, errorMessage, type Goal, type GoalsData } from '../api';
 import { barClass, ErrorNote } from '../components';
 import { formatBRL, parseBRL, todayISO } from '../format';
 import { useLoad } from '../hooks';
+import { EditGoal } from './EditPanels';
 
 const monthYear = (iso: string) => {
   const [y, m] = iso.split('-');
@@ -104,6 +105,7 @@ export function Goals() {
 
 function GoalRow({ goal: g, onChanged, onArchive }: { goal: Goal; onChanged: () => void; onArchive: () => void }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -176,11 +178,15 @@ function GoalRow({ goal: g, onChanged, onArchive }: { goal: Goal; onChanged: () 
               Guardei
             </button>
           )}
+          <button type="button" className="link" onClick={() => setEditing((v) => !v)}>
+            {editing ? 'Fechar edição' : 'Editar'}
+          </button>
           <button type="button" className="link" onClick={onArchive}>
             Arquivar
           </button>
         </div>
       )}
+      {editing && !open && <EditGoal goal={g} onDone={onChanged} />}
     </li>
   );
 }

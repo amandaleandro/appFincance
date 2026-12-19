@@ -3,6 +3,7 @@ import { api, errorMessage, type Investment, type InvestmentsData } from '../api
 import { ErrorNote } from '../components';
 import { dayMonth, formatBRL, parseBRL, todayISO } from '../format';
 import { useLoad } from '../hooks';
+import { EditInvestment } from './EditPanels';
 
 export function Investments() {
   const [version, setVersion] = useState(0);
@@ -79,6 +80,7 @@ type Mode = 'deposit' | 'withdrawal' | 'value' | null;
 
 function InvestmentRow({ inv, onChanged }: { inv: Investment; onChanged: () => void }) {
   const [mode, setMode] = useState<Mode>(null);
+  const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -153,6 +155,9 @@ function InvestmentRow({ inv, onChanged }: { inv: Investment; onChanged: () => v
           <button type="button" className="btn" onClick={() => setMode('value')}>
             Valor hoje
           </button>
+          <button type="button" className="link" onClick={() => setEditing((v) => !v)}>
+            {editing ? 'Fechar edição' : 'Editar'}
+          </button>
           <button
             type="button"
             className="link"
@@ -162,6 +167,7 @@ function InvestmentRow({ inv, onChanged }: { inv: Investment; onChanged: () => v
           </button>
         </div>
       )}
+      {editing && !mode && <EditInvestment inv={inv} onDone={onChanged} />}
     </li>
   );
 }

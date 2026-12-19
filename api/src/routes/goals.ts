@@ -118,6 +118,37 @@ export async function goalRoutes(app: FastifyInstance) {
     return reply.code(201).send({ id: created?.id });
   });
 
+  app.patch('/api/goals/:id/contributions/:contributionId', async (req) => {
+    const { id, contributionId } = z.object({ id: uuidSchema, contributionId: uuidSchema }).parse(req.params);
+    const body = z
+      .object({ amountCents: centsSchema.min(1).optional(), contributedOn: dateSchema.optional() })
+      .refine((b) => Object.keys(b).length > 0, 'nada para alterar')
+      .parse(req.body);
+    const rows = await withUser(req.userId, (tx) =>
+      tx
+        .update(goalContributions)
+        .set(body)
+        .where(and(eq(goalContributions.id, contributionId), eq(goalContributions.goalId, id)))
+        .returning({ id: goalContributions.id }),
+    );
+    if (rows.length === 0) throw new HttpError(404, 'not_found');
+    await audit(app.database, { userId: req.userId, action: 'goal.contribution_updated', entity: 'goal', entityId: id, ip: req.ip }, req.log);
+    return { id: contributionId };
+  });
+
+  // Apaga a meta e os aportes dela.
+  app.delete('/api/goals/:id', async (req, reply) => {
+    const { id } = idParams.parse(req.params);
+    await withUser(req.userId, async (tx) => {
+      const [row] = await tx.select({ id: goals.id }).from(goals).where(eq(goals.id, id)).for('update');
+      if (!row) throw new HttpError(404, 'not_found');
+      await tx.delete(goalContributions).where(eq(goalContributions.goalId, id));
+      await tx.delete(goals).where(eq(goals.id, id));
+    });
+    await audit(app.database, { userId: req.userId, action: 'goal.delete', entity: 'goal', entityId: id, ip: req.ip }, req.log);
+    return reply.code(204).send();
+  });
+
   app.delete('/api/goals/:id/contributions/:contributionId', async (req, reply) => {
     const { id, contributionId } = z.object({ id: uuidSchema, contributionId: uuidSchema }).parse(req.params);
     const removed = await withUser(req.userId, (tx) =>

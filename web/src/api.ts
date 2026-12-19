@@ -128,6 +128,7 @@ export interface Goal {
   monthsLeft: number;
   monthlyNeededCents: number | null;
   contributedThisMonthCents: number;
+  contributions: { id: string; amountCents: number; contributedOn: string }[];
 }
 export interface GoalsData {
   items: Goal[];
@@ -147,6 +148,7 @@ export interface Investment {
   valueCents: number;
   yieldCents: number | null;
   currentOn: string | null;
+  movements: { id: string; kind: 'deposit' | 'withdrawal'; amountCents: number; movedOn: string }[];
 }
 export interface InvestmentsData {
   items: Investment[];

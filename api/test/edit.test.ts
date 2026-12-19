@@ -134,3 +134,39 @@ describe('editar qualquer lançamento', () => {
     expect((await ctx.call('PATCH', `/api/transactions/${t.id}`, { cookie: u.cookie, body: { categoryId: cat.id } })).status).toBe(200);
   });
 });
+
+describe('editar investimentos e metas', () => {
+  it('corrige e apaga aplicação, e apaga o investimento inteiro', async () => {
+    const u = await ctx.newUser('inv1@example.com');
+    const other = await ctx.newUser('inv2@example.com');
+    const inv = (await ctx.call('POST', '/api/investments', { cookie: u.cookie, body: { name: 'CDB' } })).json.id as string;
+    await ctx.call('POST', `/api/investments/${inv}/movements`, { cookie: u.cookie, body: { kind: 'deposit', amountCents: 10000, movedOn: '2026-12-01' } });
+    const get = async () => (await ctx.call('GET', '/api/investments', { cookie: u.cookie })).json.items[0];
+    const mid = (await get()).movements[0].id as string;
+    const ok = await ctx.call('PATCH', `/api/investments/${inv}/movements/${mid}`, { cookie: u.cookie, body: { amountCents: 25000, movedOn: '2026-12-02' } });
+    expect(ok.status).toBe(200);
+    expect(await get()).toMatchObject({ investedCents: 25000 });
+    expect((await ctx.call('PATCH', `/api/investments/${inv}/movements/${mid}`, { cookie: other.cookie, body: { amountCents: 1 } })).status).toBe(404);
+    expect((await ctx.call('PATCH', `/api/investments/${inv}/movements/${mid}`, { cookie: u.cookie, body: {} })).status).toBe(400);
+    expect((await ctx.call('DELETE', `/api/investments/${inv}`, { cookie: other.cookie })).status).toBe(404);
+    expect((await ctx.call('DELETE', `/api/investments/${inv}`, { cookie: u.cookie })).status).toBe(204);
+    expect((await ctx.call('GET', '/api/investments', { cookie: u.cookie })).json.items).toHaveLength(0);
+    const patch = await ctx.call('PATCH', `/api/investments/${inv}`, { cookie: u.cookie, body: { name: 'x' } });
+    expect(patch.status).toBe(404);
+  });
+
+  it('corrige aporte e apaga a meta com os aportes', async () => {
+    const u = await ctx.newUser('goal1@example.com');
+    const other = await ctx.newUser('goal2@example.com');
+    const goal = (await ctx.call('POST', '/api/goals', { cookie: u.cookie, body: { name: 'Viagem', targetCents: 100000, targetDate: '2027-12-31' } })).json.id as string;
+    await ctx.call('POST', `/api/goals/${goal}/contributions`, { cookie: u.cookie, body: { amountCents: 5000, contributedOn: '2026-12-01' } });
+    const get = async () => (await ctx.call('GET', '/api/goals', { cookie: u.cookie })).json.items[0];
+    const cid = (await get()).contributions[0].id as string;
+    expect((await ctx.call('PATCH', `/api/goals/${goal}/contributions/${cid}`, { cookie: u.cookie, body: { amountCents: 7000 } })).status).toBe(200);
+    expect((await get()).savedCents).toBe(7000);
+    expect((await ctx.call('PATCH', `/api/goals/${goal}/contributions/${cid}`, { cookie: other.cookie, body: { amountCents: 1 } })).status).toBe(404);
+    expect((await ctx.call('DELETE', `/api/goals/${goal}`, { cookie: other.cookie })).status).toBe(404);
+    expect((await ctx.call('DELETE', `/api/goals/${goal}`, { cookie: u.cookie })).status).toBe(204);
+    expect((await ctx.call('GET', '/api/goals', { cookie: u.cookie })).json.items).toHaveLength(0);
+  });
+});

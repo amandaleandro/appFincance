@@ -109,6 +109,37 @@ export async function investmentRoutes(app: FastifyInstance) {
     return reply.code(201).send({ id: created?.id });
   });
 
+  app.patch('/api/investments/:id/movements/:movementId', async (req) => {
+    const { id, movementId } = z.object({ id: uuidSchema, movementId: uuidSchema }).parse(req.params);
+    const body = z
+      .object({ kind: z.enum(['deposit', 'withdrawal']).optional(), amountCents: centsSchema.min(1).optional(), movedOn: dateSchema.optional() })
+      .refine((b) => Object.keys(b).length > 0, 'nada para alterar')
+      .parse(req.body);
+    const rows = await withUser(req.userId, (tx) =>
+      tx
+        .update(investmentMovements)
+        .set(body)
+        .where(and(eq(investmentMovements.id, movementId), eq(investmentMovements.investmentId, id)))
+        .returning({ id: investmentMovements.id }),
+    );
+    if (rows.length === 0) throw new HttpError(404, 'not_found');
+    await audit(app.database, { userId: req.userId, action: 'investment.movement_updated', entity: 'investment', entityId: id, ip: req.ip }, req.log);
+    return { id: movementId };
+  });
+
+  // Apaga o investimento e o histórico dele. Não mexe nas carteiras.
+  app.delete('/api/investments/:id', async (req, reply) => {
+    const { id } = idParams.parse(req.params);
+    await withUser(req.userId, async (tx) => {
+      const [row] = await tx.select({ id: investments.id }).from(investments).where(eq(investments.id, id)).for('update');
+      if (!row) throw new HttpError(404, 'not_found');
+      await tx.delete(investmentMovements).where(eq(investmentMovements.investmentId, id));
+      await tx.delete(investments).where(eq(investments.id, id));
+    });
+    await audit(app.database, { userId: req.userId, action: 'investment.delete', entity: 'investment', entityId: id, ip: req.ip }, req.log);
+    return reply.code(204).send();
+  });
+
   app.delete('/api/investments/:id/movements/:movementId', async (req, reply) => {
     const { id, movementId } = z.object({ id: uuidSchema, movementId: uuidSchema }).parse(req.params);
     const removed = await withUser(req.userId, (tx) =>
