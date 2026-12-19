@@ -165,3 +165,4 @@ O app tem três abas: **Início** (quanto entrou, saiu e sobrou), **A pagar** (c
 - **Regras aprendidas**: "Sempre classificar assim" num lançamento grava uma regra (`category_rules`) que a importação aplica antes das palavras-chave do app.
 - **Editar**: parcelas pendentes da Agenda (valor, vencimento, "repetir nas próximas"), nome e categoria do item; categorias podem ser renomeadas e apagadas (os lançamentos ficam sem categoria).
 - Uma carteira só na interface. As rotas e tabelas antigas de alunos e cobranças foram removidas da API (as tabelas continuam no banco, sem uso).
+- **Aplicação e resgate no extrato**: linhas como "Aplicação RDB", "Caixinha", "Resgate" são detectadas na importação e podem ir direto para um investimento (movimento com o identificador do banco, sem duplicar). Elas não contam como gasto nem ganho. Sem escolher investimento, seguem como lançamento comum.

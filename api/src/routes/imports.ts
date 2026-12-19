@@ -3,12 +3,12 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/client.js';
-import { categories, categoryRules, transactions, users, wallets } from '../db/schema.js';
+import { categories, categoryRules, investmentMovements, investments, transactions, users, wallets } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { addDays, daysBetween } from '../lib/dates.js';
 import { HttpError, uuidSchema } from '../lib/http.js';
 import { closeIfDone } from './contracts.js';
-import { memoText, mentionsHolder, suggestCategory } from '../lib/categorize.js';
+import { investmentHint, memoText, mentionsHolder, suggestCategory } from '../lib/categorize.js';
 import { MAX_STATEMENT_CHARS, parseStatementAny, type StatementEntry } from '../lib/statement.js';
 
 /** Quantos dias de diferença ainda contam como o "mesmo" lançamento (data do banco x data lançada). */
@@ -38,11 +38,15 @@ interface PlanItem {
   /** Pix entre contas da própria pessoa: não é gasto nem ganho, fica de fora a menos que ela peça. */
   own?: boolean;
   category?: { id: string; name: string };
+  /** Aplicação ou resgate: pode virar movimento de um investimento em vez de gasto/ganho. */
+  invest?: { kind: 'deposit' | 'withdrawal'; suggestedId: string | null };
 }
 
 const body = z.object({ walletId: uuidSchema, content: z.string().min(1).max(MAX_STATEMENT_CHARS) });
 const confirmBody = body.extend({
   overrides: z.record(z.string().max(100), z.enum(['new', 'skip'])).default({}),
+  // linha do extrato -> investimento que recebe a aplicação ou o resgate
+  investments: z.record(z.string().max(100), uuidSchema).default({}),
 });
 
 const externalId = (fitid: string) => `stmt:${fitid}`;
@@ -64,14 +68,17 @@ async function buildPlan(
   const [wallet] = await tx.select({ id: wallets.id }).from(wallets).where(eq(wallets.id, walletId)).limit(1);
   if (!wallet) throw new HttpError(404, 'not_found');
 
+  const ids = entries.map((e) => externalId(e.fitid));
   const known = new Set(
-    (
-      await tx
+    [
+      ...(await tx
         .select({ e: transactions.externalId })
         .from(transactions)
         // em todas as carteiras: o extrato é de uma conta só, e a carteira é só uma etiqueta
-        .where(inArray(transactions.externalId, entries.map((e) => externalId(e.fitid))))
-    ).map((r) => r.e),
+        .where(inArray(transactions.externalId, ids))),
+      // aplicações e resgates já levados para um investimento também contam como importados
+      ...(await tx.select({ e: investmentMovements.externalId }).from(investmentMovements).where(inArray(investmentMovements.externalId, ids))),
+    ].map((r) => r.e),
   );
 
   const dates = entries.map((e) => e.date).sort();
@@ -122,6 +129,7 @@ async function buildPlan(
 
   await matchBills(tx, items);
   await suggestCategories(tx, items);
+  await suggestInvestments(tx, items);
   return items;
 }
 
@@ -210,6 +218,20 @@ async function suggestCategories(tx: Tx, items: PlanItem[]) {
   }
 }
 
+/** Marca aplicação/resgate e sugere o investimento: o que tem o nome na descrição, ou o único que existe. */
+async function suggestInvestments(tx: Tx, items: PlanItem[]) {
+  const active = await tx.select({ id: investments.id, name: investments.name }).from(investments).where(eq(investments.status, 'active'));
+  for (const item of items) {
+    if (item.status !== 'new' || item.own) continue;
+    const kind = investmentHint(item.entry.memo, item.kind);
+    if (!kind) continue;
+    const text = memoText(item.entry.memo);
+    const byName = active.filter((i) => memoText(i.name).length >= 3 && text.includes(memoText(i.name)));
+    const suggested = byName.length === 1 ? byName[0]! : active.length === 1 ? active[0]! : null;
+    item.invest = { kind, suggestedId: suggested?.id ?? null };
+  }
+}
+
 const count = (items: PlanItem[], status: Status) => items.filter((i) => i.status === status).length;
 
 export async function importRoutes(app: FastifyInstance) {
@@ -233,6 +255,7 @@ export async function importRoutes(app: FastifyInstance) {
         match: count(items, 'match'),
         bill: count(items, 'bill'),
         own: items.filter((i) => i.own).length,
+        invest: items.filter((i) => i.invest).length,
       },
       items: items.map((i) => ({
         fitid: i.entry.fitid,
@@ -245,6 +268,7 @@ export async function importRoutes(app: FastifyInstance) {
         bill: i.bill ?? null,
         own: i.own ?? false,
         category: i.category?.name ?? null,
+        invest: i.invest ?? null,
       })),
     };
   });
@@ -262,6 +286,8 @@ export async function importRoutes(app: FastifyInstance) {
       let billsPaid = 0;
       let skipped = 0;
       let transfers = 0;
+      let invested = 0;
+      const mine = new Set((await tx.select({ id: investments.id }).from(investments).where(eq(investments.status, 'active'))).map((r) => r.id));
       for (const item of items) {
         const override = b.overrides[item.entry.fitid];
         if (item.status === 'duplicate') continue;
@@ -271,6 +297,24 @@ export async function importRoutes(app: FastifyInstance) {
         }
         if (item.own && override !== 'new') {
           transfers++;
+          continue;
+        }
+        const target = b.investments[item.entry.fitid];
+        if (item.invest && target && override !== 'new') {
+          if (!mine.has(target)) throw new HttpError(422, 'invalid_investment');
+          const made = await tx
+            .insert(investmentMovements)
+            .values({
+              userId: req.userId,
+              investmentId: target,
+              kind: item.invest.kind,
+              amountCents: item.cents,
+              movedOn: item.entry.date,
+              externalId: externalId(item.entry.fitid),
+            })
+            .onConflictDoNothing()
+            .returning({ id: investmentMovements.id });
+          if (made.length > 0) invested++;
           continue;
         }
         if (item.status === 'match' && override !== 'new' && item.match) {
@@ -319,7 +363,7 @@ export async function importRoutes(app: FastifyInstance) {
           returning id`);
         if (res.rows.length > 0) imported++;
       }
-      return { imported, reconciled, billsPaid, skipped, transfers, duplicates: count(items, 'duplicate') };
+      return { imported, reconciled, billsPaid, skipped, transfers, invested, duplicates: count(items, 'duplicate') };
     });
 
     await audit(app.database, { userId: req.userId, action: 'import.confirm', ip: req.ip, meta: result }, req.log);

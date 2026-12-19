@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { api, errorMessage, type ImportItem, type ImportPreview, type ImportResult, type Wallet } from '../api';
+import { api, errorMessage, type ImportItem, type InvestmentsData, type ImportPreview, type ImportResult, type Wallet } from '../api';
 import { ErrorNote } from '../components';
 import { dayMonth, formatBRL } from '../format';
+import { useLoad } from '../hooks';
 
 const MAX_BYTES = 2_000_000;
 const MAX_PDF_BYTES = 1_000_000;
@@ -35,6 +36,8 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
   const [content, setContent] = useState<string>();
   const [fileName, setFileName] = useState<string>();
   const [preview, setPreview] = useState<ImportPreview>();
+  const invs = useLoad(() => api.get<InvestmentsData>('/api/investments'), []);
+  const [invChoice, setInvChoice] = useState<Record<string, string>>({});
   const [overrides, setOverrides] = useState<Record<string, 'new' | 'skip'>>({});
   const [result, setResult] = useState<ImportResult>();
   const [busy, setBusy] = useState(false);
@@ -46,6 +49,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
     setFileName(undefined);
     setPreview(undefined);
     setOverrides({});
+    setInvChoice({});
     setResult(undefined);
     setError(undefined);
     if (input.current) input.current.value = '';
@@ -64,7 +68,9 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
       const text = await readText(file);
       setContent(text);
       setFileName(file.name);
-      setPreview(await api.post<ImportPreview>('/api/imports/preview', { walletId, content: text }));
+      const pv = await api.post<ImportPreview>('/api/imports/preview', { walletId, content: text });
+      setPreview(pv);
+      setInvChoice(Object.fromEntries(pv.items.filter((i) => i.invest?.suggestedId).map((i) => [i.fitid, i.invest!.suggestedId!])));
     } catch (err) {
       setError(errorMessage(err));
       setContent(undefined);
@@ -78,7 +84,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
     setBusy(true);
     setError(undefined);
     try {
-      setResult(await api.post<ImportResult>('/api/imports/confirm', { walletId, content, overrides }));
+      setResult(await api.post<ImportResult>('/api/imports/confirm', { walletId, content, overrides, investments: Object.fromEntries(Object.entries(invChoice).filter(([, v]) => v)) }));
       setPreview(undefined);
       setContent(undefined);
       onChanged();
@@ -103,7 +109,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
     <>
       <h2>Importar extrato</h2>
       <p className="muted">
-        Envie o arquivo OFX ou CSV do Nubank ou do Mercado Pago. O app confere com o que você já lançou à mão e com o que está na Agenda: contas a pagar e valores a receber (mesmo valor e data perto do vencimento) e não duplica. Nada muda até você confirmar.
+        Envie o extrato (PDF, OFX ou CSV) do Nubank ou do Mercado Pago. O app confere com o que você já lançou à mão e com o que está na Agenda: contas a pagar e valores a receber (mesmo valor e data perto do vencimento) e não duplica. Nada muda até você confirmar.
         Pode repetir o mesmo arquivo sem medo.
       </p>
 
@@ -127,6 +133,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
           <p>
             {result.imported} lançada(s), {result.reconciled} conciliada(s) com lançamentos seus, {result.billsPaid} da Agenda dado(s) como pago(s)/recebido(s)
             {result.skipped > 0 ? `, ${result.skipped} pulada(s)` : ''}
+            {result.invested > 0 ? `, ${result.invested} aplicação(ões)/resgate(s) levada(s) para os investimentos` : ''}
             {result.transfers > 0 ? `, ${result.transfers} transferência(s) entre contas suas ficaram de fora` : ''}
             {result.duplicates > 0 ? `, ${result.duplicates} já existiam` : ''}.
           </p>
@@ -187,6 +194,21 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
                     {i.kind === 'income' ? '+' : '−'} {formatBRL(i.amountCents)}
                   </span>
                 </div>
+                {i.invest && !i.own && (
+                  <label className="field pad">
+                    {i.invest.kind === 'deposit' ? 'Aplicação: guardar em' : 'Resgate: tirar de'}
+                    <select value={invChoice[i.fitid] ?? ''} onChange={(e) => setInvChoice((c) => ({ ...c, [i.fitid]: e.target.value }))}>
+                      <option value="">Não é investimento (contar como {i.kind === 'income' ? 'ganho' : 'gasto'})</option>
+                      {(invs.data?.items ?? [])
+                        .filter((x) => x.status === 'active')
+                        .map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {x.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
                 <div className="pad actions">
                   {i.own ? (
                     <label className="small">

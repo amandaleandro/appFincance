@@ -67,11 +67,12 @@ export interface ImportItem {
   bill: { installmentId: string; name: string; number: number; totalCount: number; dueOn: string } | null;
   own: boolean;
   category: string | null;
+  invest: { kind: 'deposit' | 'withdrawal'; suggestedId: string | null } | null;
 }
 export interface ImportPreview {
   format: 'ofx' | 'csv' | 'pdf';
   total: number;
-  counts: { new: number; duplicate: number; match: number; bill: number; own: number };
+  counts: { new: number; duplicate: number; match: number; bill: number; own: number; invest: number };
   items: ImportItem[];
 }
 export interface ImportResult {
@@ -80,6 +81,7 @@ export interface ImportResult {
   billsPaid: number;
   skipped: number;
   transfers: number;
+  invested: number;
   duplicates: number;
 }
 export interface Budget {

@@ -188,6 +188,7 @@ export const investmentMovements = pgTable('investment_movements', {
   kind: text('kind').notNull().$type<'deposit' | 'withdrawal'>(),
   amountCents: cents('amount_cents').notNull(),
   movedOn: date('moved_on', { mode: 'string' }).notNull(),
+  externalId: text('external_id'),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 

@@ -52,3 +52,15 @@ export function ruleKey(memo: string): string | null {
   const key = memoText(memo).slice(0, 80).trim();
   return key.length >= 4 ? key : null;
 }
+
+/**
+ * Linhas do extrato que são dinheiro indo para (ou voltando de) uma aplicação:
+ * não são gasto nem ganho. Só palavras claras; na dúvida devolve null e a linha segue como lançamento comum.
+ */
+export function investmentHint(memo: string, kind: Kind): 'deposit' | 'withdrawal' | null {
+  const t = ` ${memoText(memo)} `;
+  if (kind === 'income') return /\b(resgate|resgat\w*|retirada)\b/.test(t) ? 'withdrawal' : null;
+  return /\b(aplicacao|aplicado|rdb|cdb|lci|lca|tesouro|cofrinho|caixinha|dinheiro reservado|investimento|renda fixa)\b/.test(t)
+    ? 'deposit'
+    : null;
+}
