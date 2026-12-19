@@ -47,7 +47,7 @@ const toCents = (raw: string): number | null => {
   return c === null ? null : neg ? -c : c;
 };
 const labeled = (text: string, label: RegExp): number | null => {
-  const m = new RegExp(`${label.source}:?\\s*(?:R\\$\\s*)?([-−]?\\s*\\d{1,3}(?:\\.\\d{3})*,\\d{2})`, 'i').exec(text);
+  const m = new RegExp(`(?:${label.source}):?\\s*(?:R\\$\\s*)?([-−]?\\s*\\d{1,3}(?:\\.\\d{3})*,\\d{2})`, 'i').exec(text);
   return m ? toCents(m[1]!) : null;
 };
 
@@ -212,11 +212,28 @@ export function pdfHolder(lines: PdfLine[]): string | null {
   return next && !/\d/.test(next) && next.split(' ').length >= 2 && next.length <= 80 ? next : null;
 }
 
-/** "Saldo final" do cabeçalho do extrato, quando existe. Não adivinha por outras colunas. */
+/**
+ * Saldo da conta no fim do extrato: o "Saldo final" do cabeçalho, quando existe; senão o saldo da
+ * linha mais recente (extratos que trazem uma coluna "Saldo" em cada linha).
+ */
 export function pdfEndBalance(lines: PdfLine[]): { cents: number; on: string | null } | null {
-  const whole = lines.map((l) => l.text.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
-  const cents = labeled(whole, /Saldo final|Saldo em conta|Saldo atual/);
-  return cents === null ? null : { cents, on: null };
+  const texts = lines.map((l) => l.text.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const labeledCents = labeled(texts.join('\n'), /Saldo final|Saldo em conta|Saldo atual/);
+  if (labeledCents !== null) return { cents: labeledCents, on: null };
+
+  const rows: { on: string; cents: number; idx: number }[] = [];
+  texts.forEach((t, idx) => {
+    const d = /^(\d{2})[-/](\d{2})[-/](\d{4})\b/.exec(t);
+    if (!d) return;
+    const money = [...t.matchAll(/R?\$?\s?[-−]?\s?\d{1,3}(?:\.\d{3})*,\d{2}/g)].map((m) => m[0]);
+    if (money.length < 2) return;
+    const cents = toCents(money[money.length - 1]!);
+    if (cents !== null) rows.push({ on: `${d[3]}-${d[2]}-${d[1]}`, cents, idx });
+  });
+  if (rows.length === 0) return null;
+  const newestFirst = rows[0]!.on >= rows[rows.length - 1]!.on;
+  const best = rows.reduce((a, b) => (b.on > a.on || (b.on === a.on && (newestFirst ? b.idx < a.idx : b.idx > a.idx)) ? b : a));
+  return { cents: best.cents, on: best.on };
 }
 
 export async function parsePdfStatement(

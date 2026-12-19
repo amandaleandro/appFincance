@@ -114,3 +114,21 @@ describe('extrato em PDF', () => {
     expect(r.entries).toHaveLength(1);
   });
 });
+
+import { pdfEndBalance } from '../src/lib/pdf-statement.js';
+describe('saldo final do PDF', () => {
+  const L = (text: string) => ({ text, page: 1, y: 0 });
+  it('usa o saldo da linha mais recente quando não há "Saldo final" (mais novo primeiro)', () => {
+    const b = pdfEndBalance([
+      L('Data Descricao ID da operacao Valor Saldo'),
+      L('19-12-2026 Pagamento Mercado Livre 123 R$ -45,90 R$ 954,10'),
+      L('18-12-2026 Pix recebido 124 R$ 150,00 R$ 1.000,00'),
+      L('17-12-2026 Transferencia enviada 125 R$ -1.000,00 R$ 850,00'),
+    ]);
+    expect(b).toEqual({ cents: 95410, on: '2026-12-19' });
+  });
+  it('mais antigo primeiro também funciona, e o "Saldo final" do cabeçalho vence', () => {
+    expect(pdfEndBalance([L('17/12/2026 a 1 R$ 10,00 R$ 100,00'), L('18/12/2026 b 2 R$ 5,00 R$ 105,00')])).toEqual({ cents: 10500, on: '2026-12-18' });
+    expect(pdfEndBalance([L('Saldo final: R$ 77,00'), L('17/12/2026 a 1 R$ 10,00 R$ 100,00')])).toEqual({ cents: 7700, on: null });
+  });
+});
