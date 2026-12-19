@@ -53,50 +53,32 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
       <MonthNav month={month} onChange={onMonth} />
       <ErrorNote message={summary.error ?? txs.error ?? error} />
 
-      {budget.data?.daily ? (
-        <section className="hero">
-          <div className="hero-label">Hoje você pode gastar</div>
-          <div className="hero-value">
+      <section className={totalIncome - totalExpense < 0 ? 'hero negative' : 'hero'}>
+        <div className="hero-label">{totalIncome - totalExpense < 0 ? 'Faltou no mês' : 'Sobrou no mês'}</div>
+        <div className="hero-value">{formatBRL(Math.abs(totalIncome - totalExpense))}</div>
+        <div className="hero-split">
+          <div>
+            <span className="hero-dot in-dot" />
+            <span className="hero-sub">Entrou</span>
+            <strong>{formatBRL(totalIncome)}</strong>
+          </div>
+          <div>
+            <span className="hero-dot out-dot" />
+            <span className="hero-sub">Saiu</span>
+            <strong>{formatBRL(totalExpense)}</strong>
+          </div>
+        </div>
+      </section>
+
+      {budget.data?.daily && (
+        <p className="today-line">
+          Hoje você pode gastar{' '}
+          <strong className={budget.data.daily.availableTodayCents < 0 ? 'danger' : ''}>
             {budget.data.daily.availableTodayCents < 0
               ? `−${formatBRL(-budget.data.daily.availableTodayCents)}`
               : formatBRL(budget.data.daily.availableTodayCents)}
-          </div>
-          <div className="hero-sub">
-            {budget.data.daily.availableTodayCents < 0 ? 'Você passou do limite de hoje.' : 'Pelo orçamento do mês.'}
-          </div>
-        </section>
-      ) : (
-        <section className="hero">
-          <div className="hero-label">Saldo do mês</div>
-          <div className="hero-value">{formatBRL(totalIncome - totalExpense)}</div>
-          <div className="hero-sub">Defina limites em Mais › Orçamento para ver quanto pode gastar por dia.</div>
-        </section>
-      )}
-
-      {s && (
-        <div className="flow">
-          <div className="flow-item">
-            <span className="flow-icon tone-in">
-              <Icon name="down" size={16} />
-            </span>
-            <span className="small muted">Entrou</span>
-            <strong className="ok">{formatBRL(totalIncome)}</strong>
-          </div>
-          <div className="flow-item">
-            <span className="flow-icon tone-out">
-              <Icon name="up" size={16} />
-            </span>
-            <span className="small muted">Saiu</span>
-            <strong>{formatBRL(totalExpense)}</strong>
-          </div>
-          <div className="flow-item">
-            <span className="flow-icon tone-net">
-              <Icon name="wallet" size={16} />
-            </span>
-            <span className="small muted">Sobrou</span>
-            <strong className={totalIncome - totalExpense < 0 ? 'danger' : ''}>{formatBRL(totalIncome - totalExpense)}</strong>
-          </div>
-        </div>
+          </strong>
+        </p>
       )}
 
       {s && s.charges.overdueCount > 0 && (
@@ -112,39 +94,6 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
           </span>
           <Icon name="chevron" size={18} />
         </button>
-      )}
-
-      {s && (
-        <section className="card">
-          <div className="between">
-            <strong>Cobranças do mês</strong>
-          </div>
-          <div className="grid3">
-            <div>
-              <div className="small muted">A receber</div>
-              <strong>{formatBRL(s.charges.toReceiveCents)}</strong>
-            </div>
-            <div>
-              <div className="small muted">Atrasado</div>
-              <strong className={s.charges.overdueCents > 0 ? 'danger' : ''}>{formatBRL(s.charges.overdueCents)}</strong>
-            </div>
-            <div>
-              <div className="small muted">Recebido</div>
-              <strong className="ok">{formatBRL(s.charges.receivedCents)}</strong>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {s && s.wallets.length > 1 && (
-        <div className="wallets">
-          {s.wallets.map((w) => (
-            <span className="wallet-chip" key={w.id}>
-              <span className="muted small">{w.name}</span>
-              <strong>{formatBRL(w.balanceCents)}</strong>
-            </span>
-          ))}
-        </div>
       )}
 
       <h2>Lançamentos</h2>

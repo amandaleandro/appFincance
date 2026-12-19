@@ -788,3 +788,97 @@ button:active {
 p.muted + .btn {
   margin-top: 0.25rem;
 }
+
+.hero-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid rgb(255 255 255 / 0.22);
+}
+
+.hero-split > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.hero-split strong {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 0.35rem;
+}
+
+.in-dot {
+  background: #86efac;
+}
+
+.out-dot {
+  background: #fca5a5;
+}
+
+.today-line {
+  margin: 0.4rem 0.25rem;
+  color: var(--muted);
+}
+
+.today-line strong {
+  color: var(--ink);
+}
+
+.seg.kind button {
+  min-height: 52px;
+  font-size: 1.05rem;
+}
+
+.seg.kind button.active.income {
+  background: var(--ok);
+  color: #fff;
+}
+
+.seg.kind button.active.expense {
+  background: var(--danger);
+  color: #fff;
+}
+
+.more-details {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.25rem 0.9rem 0.75rem;
+}
+
+.more-details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--brand);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.more-details > * + * {
+  margin-top: 0.75rem;
+}
+
+.hero-split > div {
+  position: relative;
+}
+
+.hero-split .hero-dot {
+  position: absolute;
+  top: 0.5em;
+  left: 0;
+  margin: 0;
+}
+
+.hero-split .hero-sub {
+  padding-left: 14px;
+}

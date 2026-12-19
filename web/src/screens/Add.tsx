@@ -73,12 +73,12 @@ export function AddSheet({ wallets, categories, onClose, onSaved }: Props) {
           void save();
         }}
       >
-        <div className="seg" role="group" aria-label="Tipo">
-          <button type="button" className={kind === 'expense' ? 'active' : ''} onClick={() => { setKind('expense'); setCategoryId(''); }}>
-            Saiu
-          </button>
-          <button type="button" className={kind === 'income' ? 'active' : ''} onClick={() => { setKind('income'); setCategoryId(''); }}>
+        <div className="seg kind" role="group" aria-label="Tipo">
+          <button type="button" className={kind === 'income' ? 'active income' : ''} onClick={() => { setKind('income'); setCategoryId(''); }}>
             Entrou
+          </button>
+          <button type="button" className={kind === 'expense' ? 'active expense' : ''} onClick={() => { setKind('expense'); setCategoryId(''); }}>
+            Saiu
           </button>
         </div>
 
@@ -95,6 +95,13 @@ export function AddSheet({ wallets, categories, onClose, onSaved }: Props) {
           />
         </label>
 
+        <label className="field">
+          Descrição
+          <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} />
+        </label>
+
+        <details className="more-details">
+          <summary>Mais detalhes (categoria, carteira, data)</summary>
         <div className="seg" role="group" aria-label="Carteira">
           {wallets.map((w) => (
             <button key={w.id} type="button" className={w.id === walletId ? 'active' : ''} onClick={() => setWalletId(w.id)}>
@@ -116,14 +123,11 @@ export function AddSheet({ wallets, categories, onClose, onSaved }: Props) {
         </label>
 
         <label className="field">
-          Descrição
-          <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} />
-        </label>
-
-        <label className="field">
           Data
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         </label>
+
+        </details>
 
         <ErrorNote message={error} />
         <button type="submit" className="btn primary wide" disabled={busy}>
