@@ -26,6 +26,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   del: (path: string) => request<void>('DELETE', path),
 };
@@ -74,6 +75,46 @@ export interface ImportResult {
   reconciled: number;
   skipped: number;
   duplicates: number;
+}
+export interface Budget {
+  month: string;
+  totalLimitCents: number;
+  spentCents: number;
+  uncategorizedCents: number;
+  categories: { categoryId: string; name: string; limitCents: number | null; spentCents: number }[];
+  daily: {
+    daysLeft: number;
+    allowanceCents: number;
+    spentTodayCents: number;
+    availableTodayCents: number;
+    remainingCents: number;
+  } | null;
+}
+export interface BudgetSuggestions {
+  basisMonths: number;
+  items: { categoryId: string; name: string; avgCents: number }[];
+}
+export interface Goal {
+  id: string;
+  name: string;
+  targetCents: number;
+  targetDate: string;
+  status: 'active' | 'archived';
+  savedCents: number;
+  remainingCents: number;
+  reached: boolean;
+  monthsLeft: number;
+  monthlyNeededCents: number | null;
+  contributedThisMonthCents: number;
+}
+export interface GoalsData {
+  items: Goal[];
+  plan: {
+    totalMonthlyNeededCents: number;
+    hasExpiredGoal: boolean;
+    basisMonths: number;
+    averageSurplusCents: number | null;
+  };
 }
 export interface Student {
   id: string;
@@ -171,6 +212,7 @@ const MESSAGES: Record<string, string> = {
   statement_too_large: 'Arquivo grande demais. Exporte um período menor.',
   locked_description: 'A descrição desse lançamento não pode ser alterada.',
   invalid_category: 'Essa categoria não serve para esse tipo de lançamento.',
+  goal_archived: 'Essa meta está arquivada.',
   last_passkey: 'Mantenha ao menos uma passkey.',
 };
 

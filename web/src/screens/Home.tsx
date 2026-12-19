@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { api, errorMessage, type Category, type Summary, type Tx, type Wallet } from '../api';
+import { api, errorMessage, type Budget, type Category, type Summary, type Tx, type Wallet } from '../api';
 import { ErrorNote, MonthNav } from '../components';
-import { dayMonth, formatBRL } from '../format';
+import { currentMonth, dayMonth, formatBRL } from '../format';
 import { useLoad } from '../hooks';
 
 interface Props {
@@ -16,6 +16,7 @@ interface Props {
 export function Home({ month, onMonth, version, wallets, categories, onChanged }: Props) {
   const summary = useLoad(() => api.get<Summary>(`/api/summary?month=${month}`), [month, version]);
   const txs = useLoad(() => api.get<{ items: Tx[] }>(`/api/transactions?month=${month}`), [month, version]);
+  const budget = useLoad(() => api.get<Budget>(`/api/budget?month=${currentMonth()}`), [version]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string>();
 
@@ -58,6 +59,18 @@ export function Home({ month, onMonth, version, wallets, categories, onChanged }
           </div>
         </section>
       ))}
+
+      {budget.data?.daily && (
+        <section className="card">
+          <div className="muted">Hoje você pode gastar</div>
+          <div className={budget.data.daily.availableTodayCents < 0 ? 'big danger' : 'big'}>
+            {budget.data.daily.availableTodayCents < 0
+              ? `−${formatBRL(-budget.data.daily.availableTodayCents)}`
+              : formatBRL(budget.data.daily.availableTodayCents)}
+          </div>
+          <div className="muted small">Pelo orçamento da carteira Pessoal</div>
+        </section>
+      )}
 
       {s && (
         <section className="card">

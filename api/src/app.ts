@@ -12,7 +12,9 @@ import type { Config } from './config.js';
 import type { Database } from './db/client.js';
 import { HttpError } from './lib/http.js';
 import { chargeRoutes } from './routes/charges.js';
+import { budgetRoutes } from './routes/budget.js';
 import { contractRoutes } from './routes/contracts.js';
+import { goalRoutes } from './routes/goals.js';
 import { importRoutes } from './routes/imports.js';
 import { studentRoutes } from './routes/students.js';
 import { summaryRoutes } from './routes/summary.js';
@@ -108,6 +110,8 @@ export async function buildApp({ config, database, webRoot }: BuildOptions) {
     await scope.register(chargeRoutes);
     await scope.register(contractRoutes);
     await scope.register(importRoutes);
+    await scope.register(budgetRoutes);
+    await scope.register(goalRoutes);
   });
 
   if (webRoot && fs.existsSync(path.join(webRoot, 'index.html'))) {

@@ -7,7 +7,7 @@ import {
   type ContractSummary,
   type InstallmentStatus,
 } from '../api';
-import { ErrorNote } from '../components';
+import { barClass, ErrorNote } from '../components';
 import { dayMonth, formatBRL, monthLabel, parseBRL, todayISO } from '../format';
 import { useLoad } from '../hooks';
 
@@ -17,9 +17,6 @@ const LABEL: Record<InstallmentStatus, string> = {
   paid: 'Paga',
   canceled: 'Cancelada',
 };
-
-/** Largura da barra em passos de 10%, porque a CSP não permite estilo inline. */
-const barClass = (done: number, total: number) => `w${total > 0 ? Math.min(100, Math.round((done / total) * 10) * 10) : 0}`;
 
 export function Contracts({ version, onChanged }: { version: number; onChanged: () => void }) {
   const [openId, setOpenId] = useState<string | null>(null);

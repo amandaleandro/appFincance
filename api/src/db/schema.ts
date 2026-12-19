@@ -140,6 +140,33 @@ export const installments = pgTable('installments', {
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 
+export const budgets = pgTable('budgets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  categoryId: uuid('category_id').notNull(),
+  limitCents: cents('limit_cents').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const goals = pgTable('goals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  name: text('name').notNull(),
+  targetCents: cents('target_cents').notNull(),
+  targetDate: date('target_date', { mode: 'string' }).notNull(),
+  status: text('status').notNull().default('active').$type<'active' | 'archived'>(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const goalContributions = pgTable('goal_contributions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  goalId: uuid('goal_id').notNull(),
+  amountCents: cents('amount_cents').notNull(),
+  contributedOn: date('contributed_on', { mode: 'string' }).notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
 export const auditLog = pgTable('audit_log', {
   id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
   userId: uuid('user_id'),

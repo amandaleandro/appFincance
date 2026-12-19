@@ -1,0 +1,237 @@
+import { useState } from 'react';
+import { api, errorMessage, type Goal, type GoalsData } from '../api';
+import { barClass, ErrorNote } from '../components';
+import { formatBRL, parseBRL, todayISO } from '../format';
+import { useLoad } from '../hooks';
+
+const monthYear = (iso: string) => {
+  const [y, m] = iso.split('-');
+  return `${m}/${y}`;
+};
+
+export function Goals() {
+  const [version, setVersion] = useState(0);
+  const data = useLoad(() => api.get<GoalsData>('/api/goals'), [version]);
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string>();
+  const reload = () => setVersion((v) => v + 1);
+
+  async function patch(id: string, body: Record<string, unknown>) {
+    setError(undefined);
+    try {
+      await api.patch(`/api/goals/${id}`, body);
+      reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  const plan = data.data?.plan;
+  const items = data.data?.items ?? [];
+  const active = items.filter((g) => g.status === 'active');
+  const archived = items.filter((g) => g.status === 'archived');
+
+  return (
+    <>
+      <div className="between">
+        <h2>Metas</h2>
+        <button type="button" className="btn" onClick={() => setAdding((v) => !v)}>
+          {adding ? 'Fechar' : 'Nova meta'}
+        </button>
+      </div>
+      <ErrorNote message={data.error ?? error} />
+
+      {adding && (
+        <NewGoal
+          onSaved={() => {
+            setAdding(false);
+            reload();
+          }}
+        />
+      )}
+
+      {plan && active.some((g) => !g.reached) && (
+        <section className="card">
+          <div className="muted">Para cumprir tudo no prazo</div>
+          <div className="big">{formatBRL(plan.totalMonthlyNeededCents)} por mês</div>
+          {plan.hasExpiredGoal && <p className="small danger">Há meta com prazo vencido. Ajuste a data ou arquive.</p>}
+          <p className="small muted">
+            {plan.averageSurplusCents === null
+              ? 'Sem meses fechados na carteira Pessoal para estimar sua sobra.'
+              : plan.averageSurplusCents >= plan.totalMonthlyNeededCents
+                ? `Sua sobra média é ${formatBRL(plan.averageSurplusCents)} por mês (últimos ${plan.basisMonths} mês(es)): dá para cumprir.`
+                : `Sua sobra média é ${formatBRL(plan.averageSurplusCents)} por mês (últimos ${plan.basisMonths} mês(es)): faltam ${formatBRL(plan.totalMonthlyNeededCents - plan.averageSurplusCents)} por mês. Reduza gastos ou alongue os prazos.`}
+          </p>
+          <p className="small muted">A sobra usa o que entrou e saiu na carteira Pessoal. Lance suas retiradas como entrada nela.</p>
+        </section>
+      )}
+
+      {data.data && items.length === 0 && !adding && (
+        <p className="muted">Nenhuma meta. Crie uma com valor e prazo, e o app diz quanto guardar por mês.</p>
+      )}
+
+      <ul className="list">
+        {active.map((g) => (
+          <GoalRow key={g.id} goal={g} onChanged={reload} onArchive={() => patch(g.id, { status: 'archived' })} />
+        ))}
+      </ul>
+
+      {archived.length > 0 && (
+        <>
+          <h3>Arquivadas</h3>
+          <ul className="list">
+            {archived.map((g) => (
+              <li key={g.id} className="inactive">
+                <div className="row static">
+                  <span className="grow">
+                    <span>{g.name}</span>
+                    <span className="small muted">
+                      {formatBRL(g.savedCents)} de {formatBRL(g.targetCents)}
+                    </span>
+                  </span>
+                  <button type="button" className="link" onClick={() => void patch(g.id, { status: 'active' })}>
+                    Reativar
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+function GoalRow({ goal: g, onChanged, onArchive }: { goal: Goal; onChanged: () => void; onArchive: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function contribute() {
+    const amountCents = parseBRL(amount);
+    if (!amountCents) return setError('Informe o valor.');
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api.post(`/api/goals/${g.id}/contributions`, { amountCents, contributedOn: todayISO() });
+      setAmount('');
+      setOpen(false);
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li>
+      <div className="row static">
+        <span className="grow">
+          <span>{g.name}</span>
+          <span className="small muted">
+            {formatBRL(g.savedCents)} de {formatBRL(g.targetCents)} · até {monthYear(g.targetDate)}
+          </span>
+          <span className="small muted">
+            {g.reached
+              ? 'Meta alcançada!'
+              : g.monthlyNeededCents === null
+                ? 'Prazo vencido'
+                : `Guardar ${formatBRL(g.monthlyNeededCents)} por mês (${g.monthsLeft} mês(es)) · neste mês ${formatBRL(g.contributedThisMonthCents)}`}
+          </span>
+        </span>
+      </div>
+      <div className="pad">
+        <div className={`progress ${barClass(g.savedCents, g.targetCents)}`} role="presentation">
+          <span />
+        </div>
+      </div>
+      <ErrorNote message={error} />
+      {open ? (
+        <form
+          className="pad stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void contribute();
+          }}
+        >
+          <label className="field">
+            Quanto guardou (R$)
+            <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0,00" autoFocus />
+          </label>
+          <div className="actions">
+            <button type="submit" className="btn primary" disabled={busy}>
+              Guardei
+            </button>
+            <button type="button" className="link" onClick={() => setOpen(false)}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="pad actions">
+          {!g.reached && (
+            <button type="button" className="btn" onClick={() => setOpen(true)}>
+              Guardei
+            </button>
+          )}
+          <button type="button" className="link" onClick={onArchive}>
+            Arquivar
+          </button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function NewGoal({ onSaved }: { onSaved: () => void }) {
+  const [name, setName] = useState('');
+  const [target, setTarget] = useState('');
+  const [date, setDate] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function save() {
+    const targetCents = parseBRL(target);
+    if (!targetCents) return setError('Informe o valor da meta.');
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api.post('/api/goals', { name: name.trim(), targetCents, targetDate: date });
+      onSaved();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      className="card stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <label className="field">
+        Meta
+        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} placeholder="Reserva de emergência" />
+      </label>
+      <div className="grid2">
+        <label className="field">
+          Valor (R$)
+          <input value={target} onChange={(e) => setTarget(e.target.value)} inputMode="decimal" placeholder="0,00" required />
+        </label>
+        <label className="field">
+          Até quando
+          <input type="date" value={date} min={todayISO()} onChange={(e) => setDate(e.target.value)} required />
+        </label>
+      </div>
+      <ErrorNote message={error} />
+      <button type="submit" className="btn primary wide" disabled={busy}>
+        {busy ? 'Salvando…' : 'Criar meta'}
+      </button>
+    </form>
+  );
+}

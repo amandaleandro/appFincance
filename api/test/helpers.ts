@@ -43,7 +43,7 @@ export async function setup(overrides: Record<string, string> = {}) {
   }
 
   type Call = { cookie?: string; body?: unknown; origin?: string | null };
-  async function call(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, opts: Call = {}) {
+  async function call(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, opts: Call = {}) {
     const headers: Record<string, string> = {};
     if (opts.cookie) headers.cookie = opts.cookie;
     if (method !== 'GET' && opts.origin !== null) headers.origin = opts.origin ?? ORIGIN;

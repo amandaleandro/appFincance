@@ -21,3 +21,7 @@ export function ErrorNote({ message }: { message?: string }) {
     </p>
   ) : null;
 }
+
+/** Largura da barra em passos de 10%, porque a CSP não permite estilo inline. */
+export const barClass = (done: number, total: number) =>
+  `w${total > 0 ? Math.min(100, Math.max(0, Math.round((done / total) * 10) * 10)) : 0}`;
