@@ -264,7 +264,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function errorMessage(err: unknown): string {
-  if (err instanceof ApiError) return MESSAGES[err.code] ?? 'Algo deu errado. Tente de novo.';
+  if (err instanceof ApiError) return MESSAGES[err.code] ?? `Algo deu errado. Tente de novo. (erro ${err.status}: ${err.code.slice(0, 40)})`;
   if (err instanceof Error && err.name === 'NotAllowedError') return 'Cancelado.';
   return 'Algo deu errado. Tente de novo.';
 }
