@@ -1,7 +1,7 @@
 # VPS production configuration. Generate distinct, URL-safe random hex passwords
 # on the server in an untracked .env file (chmod 600).
 # Required: APPFIN_DOMAIN, APPFIN_DB_OWNER_PASSWORD, APPFIN_DB_RUNTIME_PASSWORD
-# Optional: APPFIN_HOST_PORT (default 3107)
+# Optional: APPFIN_HOST_PORT (default 3107), APPFIN_ALLOW_REGISTRATION (default true; false = só o primeiro usuário)
 # Run: docker compose -f compose.prod.yml up -d --build
 # A separate HTTPS reverse proxy must forward to 127.0.0.1:APPFIN_HOST_PORT.
 # Restrict access during initial account enrollment: the first registration is open.
@@ -52,7 +52,7 @@ services:
       DATABASE_URL: postgres://app_runtime:${APPFIN_DB_RUNTIME_PASSWORD:?Set APPFIN_DB_RUNTIME_PASSWORD}@db:5432/appfin
       RP_ID: ${APPFIN_DOMAIN:?Set APPFIN_DOMAIN}
       ORIGIN: https://${APPFIN_DOMAIN:?Set APPFIN_DOMAIN}
-      ALLOW_REGISTRATION: "false"
+      ALLOW_REGISTRATION: ${APPFIN_ALLOW_REGISTRATION:-true}
       TRUST_PROXY: "true"
       TIMEZONE: America/Sao_Paulo
     ports:
