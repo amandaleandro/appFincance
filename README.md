@@ -144,4 +144,4 @@ gcloud run deploy appfin --image IMAGEM --region southamerica-east1 --allow-unau
 
 ## Navegação (simplificada)
 
-O app tem três abas: **Início** (quanto entrou, saiu e sobrou), **Parcelas** (lançar e dar baixa em tudo que vai receber ou pagar, avulso, parcelado ou mensal) e **Mais**. As telas de alunos, cobranças mensais e contratos deixaram de aparecer; o código e a API continuam no repositório e o "Lançar" da aba Parcelas usa a mesma estrutura de contratos.
+O app tem três abas: **Início** (quanto entrou, saiu e sobrou), **A pagar** (contas e parcelas: lançar avulso, parcelado ou mensal e dar baixa com "Paguei") e **Mais**. As telas de alunos, cobranças mensais e contratos deixaram de aparecer; o código e a API continuam no repositório e o "Lançar" da aba Parcelas usa a mesma estrutura de contratos.
