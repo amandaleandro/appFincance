@@ -6,11 +6,13 @@ import { Categories } from './Categories';
 import { Goals } from './Goals';
 import { Import } from './Import';
 import { Investments } from './Investments';
+import { Notes } from './Notes';
+import { Reports } from './Reports';
 import { Privacy } from './Privacy';
 import { Savings } from './Savings';
 import { Security } from './Security';
 
-type View = 'menu' | 'categories' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'security' | 'privacy';
+type View = 'menu' | 'categories' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'security' | 'privacy' | 'reports' | 'notes';
 
 export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () => void }) {
   const [view, setView] = useState<View>('menu');
@@ -40,6 +42,18 @@ export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () 
               <span className="grow">
                 <span>Categorias</span>
                 <span className="small muted">Categorias e subcategorias dos seus gastos</span>
+              </span>
+              <Icon name="chevron" size={18} />
+            </button>
+          </li>
+          <li>
+            <button type="button" className="row" onClick={() => setView('reports')}>
+              <span className="menu-icon">
+                <Icon name="doc" size={20} />
+              </span>
+              <span className="grow">
+                <span>Relatórios</span>
+                <span className="small muted">Mês, ano ou período, com gráficos, PDF e planilha</span>
               </span>
               <Icon name="chevron" size={18} />
             </button>
@@ -76,6 +90,18 @@ export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () 
               <span className="grow">
                 <span>Investimentos</span>
                 <span className="small muted">Quanto aplicou e quanto rendeu</span>
+              </span>
+              <Icon name="chevron" size={18} />
+            </button>
+          </li>
+          <li>
+            <button type="button" className="row" onClick={() => setView('notes')}>
+              <span className="menu-icon">
+                <Icon name="doc" size={20} />
+              </span>
+              <span className="grow">
+                <span>Colar do Notas</span>
+                <span className="small muted">Copie o texto da nota e o app lança para você</span>
               </span>
               <Icon name="chevron" size={18} />
             </button>
@@ -133,6 +159,8 @@ export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () 
       {view === 'import' && <Import wallets={wallets} onChanged={onChanged} />}
       {view === 'security' && <Security />}
       {view === 'privacy' && <Privacy />}
+      {view === 'reports' && <Reports />}
+      {view === 'notes' && <Notes onChanged={onChanged} />}
     </>
   );
 }

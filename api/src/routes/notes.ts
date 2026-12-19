@@ -1,0 +1,103 @@
+import { and, eq, gte, lte } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { transactions, wallets } from '../db/schema.js';
+import { audit } from '../lib/audit.js';
+import { suggestCategoriesFor } from '../lib/category-suggest.js';
+import { todayIn } from '../lib/dates.js';
+import { HttpError } from '../lib/http.js';
+import { parseNotes, type NoteRow } from '../lib/notes.js';
+
+const MAX_TEXT = 30_000;
+const MAX_ROWS = 500;
+const body = z.object({ text: z.string().min(1).max(MAX_TEXT) });
+const confirmBody = body.extend({ skip: z.array(z.number().int().min(1)).max(MAX_ROWS).default([]) });
+
+const key = (r: { date: string; kind: string; cents: number; description: string }) =>
+  `${r.date}|${r.kind}|${r.cents}|${r.description.trim().toLowerCase()}`;
+
+export async function noteRoutes(app: FastifyInstance) {
+  const { withUser } = app.database;
+  const route = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
+
+  /** Lê o texto e marca o que já existe (mesma data, tipo, valor e descrição): colar duas vezes não duplica. */
+  async function plan(userId: string, text: string) {
+    const parsed = parseNotes(text, todayIn(app.config.TIMEZONE));
+    if (parsed.rows.length > MAX_ROWS) throw new HttpError(413, 'too_many_rows');
+    return withUser(userId, async (tx) => {
+      const dates = parsed.rows.map((r) => r.date).sort();
+      const existing = dates.length
+        ? await tx
+            .select({ date: transactions.occurredOn, kind: transactions.kind, cents: transactions.amountCents, description: transactions.description })
+            .from(transactions)
+            .where(and(gte(transactions.occurredOn, dates[0]!), lte(transactions.occurredOn, dates[dates.length - 1]!)))
+        : [];
+      const left = new Map<string, number>();
+      for (const e of existing) left.set(key(e), (left.get(key(e)) ?? 0) + 1);
+      const cats = await suggestCategoriesFor(tx, parsed.rows.map((r) => ({ memo: r.description, kind: r.kind })));
+      const rows = parsed.rows.map((r: NoteRow, i) => {
+        const n = left.get(key(r)) ?? 0;
+        if (n > 0) left.set(key(r), n - 1);
+        return { ...r, duplicate: n > 0, category: cats[i] ?? null };
+      });
+      return { rows, ignored: parsed.ignored };
+    });
+  }
+
+  app.post('/api/notes/preview', route, async (req) => {
+    const { text } = body.parse(req.body);
+    const p = await plan(req.userId, text);
+    return {
+      total: p.rows.length,
+      duplicates: p.rows.filter((r) => r.duplicate).length,
+      ignored: p.ignored,
+      items: p.rows.map((r) => ({
+        line: r.line,
+        date: r.date,
+        kind: r.kind,
+        amountCents: r.cents,
+        description: r.description,
+        duplicate: r.duplicate,
+        category: r.category?.name ?? null,
+      })),
+    };
+  });
+
+  app.post('/api/notes/confirm', route, async (req) => {
+    const b = confirmBody.parse(req.body);
+    const p = await plan(req.userId, b.text);
+    const skip = new Set(b.skip);
+    const result = await withUser(req.userId, async (tx) => {
+      const [wallet] = await tx.select({ id: wallets.id }).from(wallets).where(eq(wallets.kind, 'personal')).limit(1);
+      const target = wallet ?? (await tx.select({ id: wallets.id }).from(wallets).limit(1))[0];
+      if (!target) throw new HttpError(409, 'no_wallet');
+      let imported = 0;
+      let duplicates = 0;
+      let skipped = 0;
+      for (const r of p.rows) {
+        if (r.duplicate) {
+          duplicates++;
+          continue;
+        }
+        if (skip.has(r.line)) {
+          skipped++;
+          continue;
+        }
+        await tx.insert(transactions).values({
+          userId: req.userId,
+          walletId: target.id,
+          categoryId: r.category?.id ?? null,
+          kind: r.kind,
+          amountCents: r.cents,
+          occurredOn: r.date,
+          description: r.description,
+          source: 'manual',
+        });
+        imported++;
+      }
+      return { imported, duplicates, skipped, ignored: p.ignored.length };
+    });
+    await audit(app.database, { userId: req.userId, action: 'notes.import', ip: req.ip, meta: result }, req.log);
+    return result;
+  });
+}

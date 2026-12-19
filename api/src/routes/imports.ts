@@ -3,12 +3,13 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/client.js';
-import { categories, categoryRules, investmentMovements, investments, transactions, users, wallets } from '../db/schema.js';
+import { investmentMovements, investments, transactions, users, wallets } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { addDays, daysBetween } from '../lib/dates.js';
 import { HttpError, uuidSchema } from '../lib/http.js';
 import { closeIfDone } from './contracts.js';
-import { investmentHint, memoText, mentionsHolder, suggestCategory } from '../lib/categorize.js';
+import { suggestCategoriesFor } from '../lib/category-suggest.js';
+import { investmentHint, memoText, mentionsHolder } from '../lib/categorize.js';
 import { MAX_STATEMENT_CHARS, parseStatementAny, type StatementEntry } from '../lib/statement.js';
 
 /** Quantos dias de diferença ainda contam como o "mesmo" lançamento (data do banco x data lançada). */
@@ -190,32 +191,12 @@ async function matchBills(tx: Tx, items: PlanItem[]) {
 
 /** Sugere a categoria pela descrição (só palavras claras) e só se a pessoa tiver essa categoria. */
 async function suggestCategories(tx: Tx, items: PlanItem[]) {
-  const cats = await tx.select({ id: categories.id, name: categories.name, kind: categories.kind, parentId: categories.parentId }).from(categories);
-  const rules = await tx.select({ pattern: categoryRules.pattern, categoryId: categoryRules.categoryId }).from(categoryRules);
-  const nameOf = (c: (typeof cats)[number]) => {
-    const parent = c.parentId ? cats.find((p) => p.id === c.parentId) : undefined;
-    return parent ? `${parent.name} › ${c.name}` : c.name;
-  };
-  for (const item of items) {
-    if (item.status !== 'new' || item.own) continue;
-    // 1º o que a própria pessoa ensinou (a regra mais específica vence); depois as palavras do app.
-    const text = memoText(item.entry.memo);
-    const learned = rules
-      .filter((r) => text.includes(r.pattern))
-      .sort((a, b) => b.pattern.length - a.pattern.length)
-      .map((r) => cats.find((c) => c.id === r.categoryId))
-      .find((c) => c && c.kind === item.kind);
-    if (learned) {
-      item.category = { id: learned.id, name: nameOf(learned) };
-      continue;
-    }
-    const hit = suggestCategory(item.entry.memo, item.kind);
-    if (!hit) continue;
-    const parent = cats.find((c) => c.kind === item.kind && c.parentId === null && c.name === hit[0]);
-    if (!parent) continue;
-    const child = cats.find((c) => c.parentId === parent.id && c.name === hit[1]);
-    item.category = child ? { id: child.id, name: `${parent.name} › ${child.name}` } : { id: parent.id, name: parent.name };
-  }
+  const todo = items.filter((i) => i.status === 'new' && !i.own);
+  const found = await suggestCategoriesFor(tx, todo.map((i) => ({ memo: i.entry.memo, kind: i.kind })));
+  todo.forEach((item, n) => {
+    const hit = found[n];
+    if (hit) item.category = hit;
+  });
 }
 
 /** Marca aplicação/resgate e sugere o investimento: o que tem o nome na descrição, ou o único que existe. */

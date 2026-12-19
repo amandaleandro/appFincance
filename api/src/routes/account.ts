@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, gte, lte } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { clearSessionCookie } from '../auth/session.js';
@@ -18,6 +18,7 @@ import {
   wallets,
 } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
+import { dateSchema } from '../lib/http.js';
 
 const csvCell = (v: unknown) => {
   let s = v == null ? '' : String(v);
@@ -30,7 +31,9 @@ export async function accountRoutes(app: FastifyInstance) {
   const { withUser } = app.database;
 
   app.get('/api/export', async (req, reply) => {
-    const { format } = z.object({ format: z.enum(['json', 'csv']).default('json') }).parse(req.query);
+    const { format, from, to } = z
+      .object({ format: z.enum(['json', 'csv']).default('json'), from: dateSchema.optional(), to: dateSchema.optional() })
+      .parse(req.query);
     const stamp = new Date().toISOString().slice(0, 10);
     await audit(app.database, { userId: req.userId, action: 'account.export', ip: req.ip, meta: { format } }, req.log);
     reply.header('cache-control', 'no-store');
@@ -47,6 +50,7 @@ export async function accountRoutes(app: FastifyInstance) {
           })
           .from(transactions)
           .leftJoin(categories, eq(categories.id, transactions.categoryId))
+          .where(and(from ? gte(transactions.occurredOn, from) : undefined, to ? lte(transactions.occurredOn, to) : undefined))
           .orderBy(transactions.occurredOn),
       );
       const lines = ['data;tipo;valor;descricao;categoria'];
@@ -55,7 +59,7 @@ export async function accountRoutes(app: FastifyInstance) {
         lines.push([r.date, r.kind === 'income' ? 'entrada' : 'saida', value, r.description, r.category].map(csvCell).join(';'));
       }
       reply.header('content-type', 'text/csv; charset=utf-8');
-      reply.header('content-disposition', `attachment; filename="lancamentos-${stamp}.csv"`);
+      reply.header('content-disposition', `attachment; filename="lancamentos-${from ?? 'inicio'}-a-${to ?? stamp}.csv"`);
       return '\ufeff' + lines.join('\r\n') + '\r\n';
     }
 

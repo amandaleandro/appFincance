@@ -293,3 +293,41 @@ export function errorMessage(err: unknown): string {
   if (err instanceof Error && err.name === 'NotAllowedError') return 'Cancelado.';
   return 'Algo deu errado. Tente de novo.';
 }
+
+export interface ReportCategory {
+  categoryId: string | null;
+  name: string;
+  cents: number;
+  sharePct: number;
+  children: { id: string; name: string; cents: number }[];
+}
+export interface Totals {
+  incomeCents: number;
+  expenseCents: number;
+  netCents: number;
+}
+export interface Report {
+  from: string;
+  to: string;
+  days: number;
+  totals: Totals;
+  previous: Totals & { from: string; to: string };
+  byMonth: { month: string; incomeCents: number; expenseCents: number }[];
+  expenseByCategory: ReportCategory[];
+  incomeByCategory: ReportCategory[];
+  topExpenses: { date: string; description: string; cents: number }[];
+  tax: { healthCents: number; educationCents: number; yieldsCents: number };
+}
+
+export interface NotePreview {
+  total: number;
+  duplicates: number;
+  ignored: { line: number; text: string }[];
+  items: { line: number; date: string; kind: 'income' | 'expense'; amountCents: number; description: string; duplicate: boolean; category: string | null }[];
+}
+export interface NoteResult {
+  imported: number;
+  duplicates: number;
+  skipped: number;
+  ignored: number;
+}

@@ -67,3 +67,15 @@ export function maskMoney(raw: string): string {
   if (!digits) return '';
   return money.format(Number(digits) / 100);
 }
+
+/** Último dia do mês (YYYY-MM -> YYYY-MM-DD). */
+export function lastDayOf(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return `${month}-${pad(new Date(y, m, 0).getDate())}`;
+}
+
+/** "dez" a partir de YYYY-MM, para o eixo dos gráficos. */
+export function shortMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+}

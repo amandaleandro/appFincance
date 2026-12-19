@@ -950,3 +950,105 @@ a.row .small {
 .between:has(.dash-h) {
   margin: 1rem 0 0.4rem;
 }
+
+/* gráficos */
+.donut {
+  width: 150px;
+  height: 150px;
+  flex: none;
+}
+.donut-bg {
+  stroke: var(--line);
+}
+.donut-center {
+  font-size: 4.6px;
+  font-weight: 700;
+  fill: currentColor;
+}
+.bars {
+  width: 100%;
+  height: auto;
+}
+.axis {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.axis-label {
+  font-size: 9px;
+  fill: var(--muted);
+}
+.bar-in {
+  fill: #2f9e6e;
+}
+.bar-out {
+  fill: #d4574a;
+}
+.ring.sw0, .dot.sw0 { stroke: #0f766e; background: #0f766e; }
+.ring.sw1, .dot.sw1 { stroke: #3b82f6; background: #3b82f6; }
+.ring.sw2, .dot.sw2 { stroke: #f59e0b; background: #f59e0b; }
+.ring.sw3, .dot.sw3 { stroke: #d4574a; background: #d4574a; }
+.ring.sw4, .dot.sw4 { stroke: #8b5cf6; background: #8b5cf6; }
+.ring.sw5, .dot.sw5 { stroke: #ec4899; background: #ec4899; }
+.ring.sw6, .dot.sw6 { stroke: #64748b; background: #64748b; }
+.ring.sw7, .dot.sw7 { stroke: #84cc16; background: #84cc16; }
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.chart-row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  flex: 1;
+  min-width: 0;
+}
+.legend li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.85rem;
+}
+.legend .grow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media print {
+  .tabbar,
+  .topbar,
+  .fab,
+  .no-print {
+    display: none !important;
+  }
+  body,
+  .app {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .screen {
+    padding: 0 !important;
+  }
+}
+
+.notes-box {
+  width: 100%;
+  font: inherit;
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: inherit;
+  resize: vertical;
+}
