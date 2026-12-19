@@ -68,7 +68,7 @@ export function Home({ month, onMonth, version, wallets, categories, onChanged }
               ? `−${formatBRL(-budget.data.daily.availableTodayCents)}`
               : formatBRL(budget.data.daily.availableTodayCents)}
           </div>
-          <div className="muted small">Pelo orçamento da carteira Pessoal</div>
+          <div className="muted small">Pelo seu orçamento do mês</div>
         </section>
       )}
 

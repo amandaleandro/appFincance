@@ -45,6 +45,7 @@ const budget = (cookie: string, month = thisMonth) => ctx.call('GET', `/api/budg
 describe('orçamento', () => {
   it('compara limite e gasto só na carteira Pessoal e calcula a cota de hoje', async () => {
     const u = await ctx.newUser('b1@example.com');
+    expect((await ctx.call('PATCH', '/api/settings', { cookie: u.cookie, body: { planningScope: 'personal' } })).status).toBe(200);
     const w = await wallets(u.cookie);
     const c = await cats(u.cookie);
     expect((await ctx.call('PUT', `/api/budget/${c.food}`, { cookie: u.cookie, body: { limitCents: 60000 } })).status).toBe(200);
@@ -69,6 +70,39 @@ describe('orçamento', () => {
     });
     // categorias com limite vêm primeiro
     expect(res.json.categories.slice(0, 2).every((x: { limitCents: number | null }) => x.limitCents !== null)).toBe(true);
+  });
+
+  it('por padrão conta as duas carteiras (conta bancária única)', async () => {
+    const u = await ctx.newUser('b1b@example.com');
+    expect((await ctx.call('GET', '/api/settings', { cookie: u.cookie })).json).toEqual({ planningScope: 'all' });
+    const w = await wallets(u.cookie);
+    const c = await cats(u.cookie);
+    await ctx.call('PUT', `/api/budget/${c.food}`, { cookie: u.cookie, body: { limitCents: 60000 } });
+    await spend(u.cookie, w.personal, 'expense', 3000, today, c.food);
+    await spend(u.cookie, w.business, 'expense', 2000, today, c.food);
+    expect((await budget(u.cookie)).json.spentCents).toBe(5000);
+    await ctx.call('PATCH', '/api/settings', { cookie: u.cookie, body: { planningScope: 'personal' } });
+    expect((await budget(u.cookie)).json.spentCents).toBe(3000);
+  });
+
+  it('a sobra das metas segue o escopo escolhido', async () => {
+    const u = await ctx.newUser('b1c@example.com');
+    const w = await wallets(u.cookie);
+    const c = await cats(u.cookie);
+    const m1 = addMonths(`${thisMonth}-01`, -1).slice(0, 8) + '05';
+    await spend(u.cookie, w.business, 'income', 200000, m1, c.salary);
+    await spend(u.cookie, w.personal, 'expense', 50000, m1, c.food);
+    await ctx.call('POST', '/api/goals', { cookie: u.cookie, body: { name: 'M', targetCents: 1000, targetDate: addMonths(today, 1) } });
+    const surplus = async () => (await ctx.call('GET', '/api/goals', { cookie: u.cookie })).json.plan.averageSurplusCents;
+    expect(await surplus()).toBe(150000); // tudo junto: 2000 - 500
+    await ctx.call('PATCH', '/api/settings', { cookie: u.cookie, body: { planningScope: 'personal' } });
+    expect(await surplus()).toBe(-50000); // só Pessoal: a entrada ficou no Negócio
+  });
+
+  it('configuração recusa valor inválido e exige sessão', async () => {
+    const u = await ctx.newUser('b1d@example.com');
+    expect((await ctx.call('PATCH', '/api/settings', { cookie: u.cookie, body: { planningScope: 'x' } })).status).toBe(400);
+    expect((await ctx.call('GET', '/api/settings')).status).toBe(401);
   });
 
   it('mês passado não tem cota diária; sem limites também não', async () => {

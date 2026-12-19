@@ -2,7 +2,7 @@
 
 App de finanças para autônomos, feito para a rotina de uma personal trainer: **alunos e cobranças**, **carteira Negócio** e **carteira Pessoal** separadas, lançamento rápido pelo iPhone. Código próprio, sem Supabase.
 
-Estão prontas as **Fases 1 e 2** (núcleo, cobranças, contratos e parcelas) e quase toda a **Fase 3** (importação de extrato, orçamento e metas). Faltam os investimentos (veja o roadmap).
+Estão prontas as **Fases 1 e 2** (núcleo, cobranças, contratos e parcelas) e a **Fase 3** (importação de extrato, orçamento, metas e investimentos). Falta o webhook do Asaas (veja o roadmap).
 
 ## O que já funciona
 
@@ -14,6 +14,8 @@ Estão prontas as **Fases 1 e 2** (núcleo, cobranças, contratos e parcelas) e 
 - **Contratos e parcelas:** contratos a receber (atléticas, eventos) ou a pagar (aluguel de quadra, equipamento), em parcelas iguais (a soma fecha no centavo, com o dia do vencimento preservado mês a mês) ou uma a uma, com data e valor próprios. "Recebi" e "Paguei" criam o lançamento na carteira, sem duplicar. Atraso é calculado. O contrato se encerra sozinho quando não resta parcela pendente. Cancelar o contrato cancela só o que está pendente. Há uma projeção de entradas e saídas dos próximos 6 meses.
 - **Importar extrato (OFX ou CSV do Nubank):** a prévia separa o que é novo, o que já foi importado e o que confere com um lançamento manual (mesmo tipo e valor, até 3 dias de diferença). Duplicados e conciliações valem em qualquer carteira. Confirmar concilia os manuais, em vez de duplicar, e importa o resto sem categoria. Repetir o mesmo arquivo não duplica, porque cada linha do banco tem identificador único. Dá para classificar qualquer lançamento pelo Início.
 - **Orçamento:** limite mensal por categoria (carteira Pessoal), sugestão de limites pela média dos meses fechados e o cartão "hoje você pode gastar" (o que sobra do limite do mês, sem contar hoje, dividido pelos dias que faltam).
+- **Como contar meu dinheiro:** configuração que decide se orçamento, "posso gastar hoje" e sobra das metas contam as duas carteiras (padrão, não exige classificar nada) ou só a Pessoal.
+- **Investimentos:** serve para qualquer tipo. Ela registra aplicações e resgates e, quando quiser, informa o valor de hoje; o rendimento é a diferença. Sem o valor de hoje o app não inventa rendimento. Não mexe nas carteiras.
 - **Metas:** valor, prazo e aportes. O app calcula quanto guardar por mês, arredondando para cima, e compara o total com a sobra média da carteira Pessoal.
 - **Resumo do mês:** saldo e movimento por carteira; a receber, atrasado e recebido.
 - **PWA:** instala pela Tela de Início do iPhone; o service worker guarda só o app, nunca dados da API.
@@ -93,14 +95,14 @@ cd ../web && npm test
 
 1. **Fase 1 (pronta):** núcleo, alunos e cobranças.
 2. **Fase 2 (pronta):** contratos com atléticas, parcelas a receber e a pagar, projeção de caixa. Falta o webhook do Asaas para Pix recebido.
-3. **Fase 3 (quase pronta):** orçamento, "posso gastar hoje", metas e importação do extrato com conciliação. Faltam os investimentos (posições e aportes).
+3. **Fase 3 (pronta):** orçamento, "posso gastar hoje", metas, investimentos e importação do extrato com conciliação.
 4. **Fase 4:** agregador de banco (Pluggy ou Belvo), só se a importação manual não bastar.
 
 ## Limitações conhecidas
 
 - **O leitor de extrato foi testado com arquivos que escrevi seguindo o formato OFX e o CSV de conta do Nubank, não com um arquivo real.** Antes de confiar, importe um extrato real e confira a prévia. O CSV da fatura do cartão tem outro formato e não é lido.
-- **A sobra média das metas e o orçamento olham só a carteira Pessoal.** Se a Larissa deixa tudo misturado, o que ela não mover para Pessoal não entra nessas contas.
-- "Posso gastar hoje" conta todos os gastos da carteira Pessoal, inclusive os sem categoria e os de categorias sem limite.
+- **Aplicações no extrato contam como gasto.** A linha do Nubank "Aplicação" entra como saída e pesa no orçamento e na sobra, porque investimentos não estão ligados às carteiras. Dá para pular a linha na importação ou classificar o lançamento.
+- "Posso gastar hoje" conta todos os gastos no escopo escolhido, inclusive os sem categoria e os de categorias sem limite.
 
 - **Os fluxos de verificação de passkey (cadastro e login) não têm teste automatizado**, porque exigem um autenticador. Os testes cobrem challenge, regras de cadastro e sessão. Teste cadastro e login num aparelho real antes de usar.
 - **Recuperação de acesso é parcial.** A aba Conta permite cadastrar um segundo aparelho e remover os antigos (a última passkey não sai). Se todas as passkeys forem perdidas antes de haver um segundo aparelho, a recuperação é manual no banco. Códigos de recuperação estão previstos.

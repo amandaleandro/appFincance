@@ -3,9 +3,11 @@ import type { Wallet } from '../api';
 import { BudgetScreen } from './Budget';
 import { Goals } from './Goals';
 import { Import } from './Import';
+import { Investments } from './Investments';
+import { Preferences } from './Preferences';
 import { Security } from './Security';
 
-type View = 'menu' | 'budget' | 'goals' | 'import' | 'security';
+type View = 'menu' | 'budget' | 'goals' | 'investments' | 'import' | 'prefs' | 'security';
 
 export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () => void }) {
   const [view, setView] = useState<View>('menu');
@@ -34,10 +36,28 @@ export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () 
             </button>
           </li>
           <li>
+            <button type="button" className="row" onClick={() => setView('investments')}>
+              <span className="grow">
+                <span>Investimentos</span>
+                <span className="small muted">Quanto aplicou e quanto rendeu</span>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+          </li>
+          <li>
             <button type="button" className="row" onClick={() => setView('import')}>
               <span className="grow">
                 <span>Importar extrato</span>
                 <span className="small muted">OFX ou CSV do Nubank, com conciliação</span>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" className="row" onClick={() => setView('prefs')}>
+              <span className="grow">
+                <span>Como contar meu dinheiro</span>
+                <span className="small muted">Tudo junto ou só o Pessoal</span>
               </span>
               <span aria-hidden="true">›</span>
             </button>
@@ -62,6 +82,8 @@ export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () 
       </button>
       {view === 'budget' && <BudgetScreen />}
       {view === 'goals' && <Goals />}
+      {view === 'investments' && <Investments />}
+      {view === 'prefs' && <Preferences />}
       {view === 'import' && <Import wallets={wallets} onChanged={onChanged} />}
       {view === 'security' && <Security />}
     </>

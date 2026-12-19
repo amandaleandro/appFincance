@@ -6,7 +6,7 @@ import { audit } from '../lib/audit.js';
 import { todayIn } from '../lib/dates.js';
 import { centsSchema, dateSchema, HttpError, idParams, omitUser, uuidSchema } from '../lib/http.js';
 import { monthlyNeeded, monthsLeft } from '../lib/planning.js';
-import { personalAverages } from './budget.js';
+import { spendingAverages } from './budget.js';
 
 const createBody = z.object({
   name: z.string().trim().min(1).max(120),
@@ -60,7 +60,7 @@ export async function goalRoutes(app: FastifyInstance) {
 
       // Plano: o que as metas ativas pedem por mês x a sobra média da carteira Pessoal.
       const active = items.filter((g) => g.status === 'active' && !g.reached);
-      const avg = await personalAverages(tx, today);
+      const avg = await spendingAverages(tx, req.userId, today);
       return {
         items,
         plan: {

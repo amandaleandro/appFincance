@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Tx } from '../db/client.js';
-import { budgets, categories } from '../db/schema.js';
+import { budgets, categories, users } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { addMonths, monthBounds, todayIn } from '../lib/dates.js';
 import { centsSchema, HttpError, monthSchema, uuidSchema } from '../lib/http.js';
@@ -12,18 +12,25 @@ import { dailyBudget } from '../lib/planning.js';
 type Row = Record<string, string | number | null>;
 const num = (v: string | number | null | undefined) => Number(v ?? 0);
 
+/** Fragmento SQL do que entra nas contas: as duas carteiras ('all') ou só a Pessoal. Usa o alias `w`. */
+export async function scopeFilter(tx: Tx, userId: string) {
+  const [u] = await tx.select({ scope: users.planningScope }).from(users).where(eq(users.id, userId)).limit(1);
+  return u?.scope === 'personal' ? sql`w.kind = 'personal'` : sql`true`;
+}
+
 /**
- * Média mensal da carteira Pessoal nos 3 meses fechados antes do atual.
+ * Média mensal das carteiras no escopo escolhido nos 3 meses fechados antes do atual.
  * Divide pelos meses que têm algum lançamento (não por 3), para quem começou há pouco não ficar subestimado.
  */
-export async function personalAverages(tx: Tx, today: string) {
+export async function spendingAverages(tx: Tx, userId: string, today: string) {
+  const scope = await scopeFilter(tx, userId);
   const thisMonth = `${today.slice(0, 7)}-01`;
   const from = addMonths(thisMonth, -3);
   const rows = (
     await tx.execute(sql`
       select to_char(t.occurred_on, 'YYYY-MM') as month, t.kind, t.category_id, sum(t.amount_cents) as cents
       from transactions t join wallets w on w.id = t.wallet_id
-      where w.kind = 'personal' and t.occurred_on >= ${from}::date and t.occurred_on < ${thisMonth}::date
+      where ${scope} and t.occurred_on >= ${from}::date and t.occurred_on < ${thisMonth}::date
       group by 1, 2, 3`)
   ).rows as Row[];
   const months = new Set(rows.map((r) => String(r.month)));
@@ -46,7 +53,7 @@ export async function personalAverages(tx: Tx, today: string) {
 export async function budgetRoutes(app: FastifyInstance) {
   const { withUser } = app.database;
 
-  // Orçamento do mês: limite x gasto por categoria (carteira Pessoal) e a cota diária.
+  // Orçamento do mês: limite x gasto por categoria (no escopo escolhido) e a cota diária.
   app.get('/api/budget', async (req) => {
     const { month } = z.object({ month: monthSchema }).parse(req.query);
     const { from, to } = monthBounds(month);
@@ -54,6 +61,7 @@ export async function budgetRoutes(app: FastifyInstance) {
     const isCurrentMonth = today.slice(0, 7) === month;
 
     return withUser(req.userId, async (tx) => {
+      const scope = await scopeFilter(tx, req.userId);
       const cats = (
         await tx.execute(sql`
           select c.id, c.name, b.limit_cents,
@@ -63,7 +71,7 @@ export async function budgetRoutes(app: FastifyInstance) {
           left join budgets b on b.category_id = c.id
           left join (
             select t.* from transactions t join wallets w on w.id = t.wallet_id
-            where w.kind = 'personal' and t.kind = 'expense'
+            where ${scope} and t.kind = 'expense'
           ) t on t.category_id = c.id
           where c.kind = 'expense'
           group by c.id, b.limit_cents
@@ -79,7 +87,7 @@ export async function budgetRoutes(app: FastifyInstance) {
             coalesce(sum(t.amount_cents) filter (
               where t.category_id is null and t.occurred_on >= ${from}::date and t.occurred_on < ${to}::date), 0) as uncategorized
           from transactions t join wallets w on w.id = t.wallet_id
-          where w.kind = 'personal' and t.kind = 'expense'`)
+          where ${scope} and t.kind = 'expense'`)
       ).rows as Row[])[0] ?? {};
 
       const totalLimitCents = cats.reduce((a, c) => a + num(c.limit_cents), 0);
@@ -113,7 +121,7 @@ export async function budgetRoutes(app: FastifyInstance) {
   app.get('/api/budget/suggestions', async (req) => {
     const today = todayIn(app.config.TIMEZONE);
     return withUser(req.userId, async (tx) => {
-      const avg = await personalAverages(tx, today);
+      const avg = await spendingAverages(tx, req.userId, today);
       const cats = await tx.select({ id: categories.id, name: categories.name }).from(categories).where(eq(categories.kind, 'expense'));
       return {
         basisMonths: avg.basisMonths,

@@ -16,6 +16,8 @@ import { budgetRoutes } from './routes/budget.js';
 import { contractRoutes } from './routes/contracts.js';
 import { goalRoutes } from './routes/goals.js';
 import { importRoutes } from './routes/imports.js';
+import { investmentRoutes } from './routes/investments.js';
+import { settingsRoutes } from './routes/settings.js';
 import { studentRoutes } from './routes/students.js';
 import { summaryRoutes } from './routes/summary.js';
 import { transactionRoutes } from './routes/transactions.js';
@@ -112,6 +114,8 @@ export async function buildApp({ config, database, webRoot }: BuildOptions) {
     await scope.register(importRoutes);
     await scope.register(budgetRoutes);
     await scope.register(goalRoutes);
+    await scope.register(investmentRoutes);
+    await scope.register(settingsRoutes);
   });
 
   if (webRoot && fs.existsSync(path.join(webRoot, 'index.html'))) {

@@ -52,7 +52,7 @@ export function BudgetScreen() {
       if (todo.length === 0) {
         setInfo(
           s.items.length === 0
-            ? 'Ainda não há meses fechados na carteira Pessoal para calcular uma média.'
+            ? 'Ainda não há meses fechados com gastos para calcular uma média.'
             : 'Todas as categorias com gasto já têm limite.',
         );
         return;
@@ -68,7 +68,7 @@ export function BudgetScreen() {
   return (
     <>
       <h2>Orçamento</h2>
-      <p className="small muted">Conta os gastos da carteira Pessoal. Limite mensal por categoria.</p>
+      <p className="small muted">Limite mensal por categoria. O que entra na conta é definido em Mais, Como contar meu dinheiro.</p>
       <MonthNav month={month} onChange={setMonth} />
       <ErrorNote message={data.error ?? error} />
       {info && <p className="note">{info}</p>}

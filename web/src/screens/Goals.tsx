@@ -57,12 +57,12 @@ export function Goals() {
           {plan.hasExpiredGoal && <p className="small danger">Há meta com prazo vencido. Ajuste a data ou arquive.</p>}
           <p className="small muted">
             {plan.averageSurplusCents === null
-              ? 'Sem meses fechados na carteira Pessoal para estimar sua sobra.'
+              ? 'Sem meses fechados com lançamentos para estimar sua sobra.'
               : plan.averageSurplusCents >= plan.totalMonthlyNeededCents
                 ? `Sua sobra média é ${formatBRL(plan.averageSurplusCents)} por mês (últimos ${plan.basisMonths} mês(es)): dá para cumprir.`
                 : `Sua sobra média é ${formatBRL(plan.averageSurplusCents)} por mês (últimos ${plan.basisMonths} mês(es)): faltam ${formatBRL(plan.totalMonthlyNeededCents - plan.averageSurplusCents)} por mês. Reduza gastos ou alongue os prazos.`}
           </p>
-          <p className="small muted">A sobra usa o que entrou e saiu na carteira Pessoal. Lance suas retiradas como entrada nela.</p>
+          <p className="small muted">A sobra segue a opção de Mais, Como contar meu dinheiro.</p>
         </section>
       )}
 

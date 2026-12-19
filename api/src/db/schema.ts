@@ -28,6 +28,7 @@ export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: text('email').notNull(),
   displayName: text('display_name').notNull(),
+  planningScope: text('planning_scope').notNull().default('all').$type<'all' | 'personal'>(),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 
@@ -164,6 +165,27 @@ export const goalContributions = pgTable('goal_contributions', {
   goalId: uuid('goal_id').notNull(),
   amountCents: cents('amount_cents').notNull(),
   contributedOn: date('contributed_on', { mode: 'string' }).notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const investments = pgTable('investments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  name: text('name').notNull(),
+  kind: text('kind'),
+  currentCents: bigint('current_cents', { mode: 'number' }),
+  currentOn: date('current_on', { mode: 'string' }),
+  status: text('status').notNull().default('active').$type<'active' | 'archived'>(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const investmentMovements = pgTable('investment_movements', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  investmentId: uuid('investment_id').notNull(),
+  kind: text('kind').notNull().$type<'deposit' | 'withdrawal'>(),
+  amountCents: cents('amount_cents').notNull(),
+  movedOn: date('moved_on', { mode: 'string' }).notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 

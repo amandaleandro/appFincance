@@ -116,6 +116,21 @@ export interface GoalsData {
     averageSurplusCents: number | null;
   };
 }
+export interface Investment {
+  id: string;
+  name: string;
+  kind: string | null;
+  status: 'active' | 'archived';
+  investedCents: number;
+  valueCents: number;
+  yieldCents: number | null;
+  currentOn: string | null;
+}
+export interface InvestmentsData {
+  items: Investment[];
+  total: { investedCents: number; valueCents: number };
+}
+export type PlanningScope = 'all' | 'personal';
 export interface Student {
   id: string;
   name: string;
@@ -215,6 +230,7 @@ const MESSAGES: Record<string, string> = {
   goal_archived: 'Essa meta está arquivada.',
   locked_wallet: 'Esse lançamento fica no Negócio, porque veio de uma cobrança ou parcela.',
   conflict: 'Já existe esse mesmo lançamento do extrato na outra carteira.',
+  investment_archived: 'Esse investimento está arquivado.',
   last_passkey: 'Mantenha ao menos uma passkey.',
 };
 
