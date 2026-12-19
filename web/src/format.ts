@@ -1,7 +1,30 @@
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /** Centavos (inteiro) para "R$ 1.234,56". O app nunca usa ponto flutuante para dinheiro. */
-export const formatBRL = (cents: number): string => brl.format(cents / 100);
+export const formatBRL = (cents: number): string => (hidden ? 'R$ •••••' : brl.format(cents / 100));
+
+// "Esconder valores": fica só neste aparelho; útil para abrir o app perto de outras pessoas.
+let hidden = false;
+try {
+  hidden = localStorage.getItem('hideValues') === '1';
+} catch {
+  /* sem armazenamento: valores aparecem */
+}
+const listeners = new Set<() => void>();
+export const valuesHidden = () => hidden;
+export const subscribeHidden = (fn: () => void) => {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+};
+export function setValuesHidden(v: boolean) {
+  hidden = v;
+  try {
+    localStorage.setItem('hideValues', v ? '1' : '0');
+  } catch {
+    /* ignora */
+  }
+  listeners.forEach((fn) => fn());
+}
 
 /** Texto digitado ("1.234,56", "12,5", "12.50") para centavos. `null` se inválido ou zero. */
 export function parseBRL(input: string): number | null {

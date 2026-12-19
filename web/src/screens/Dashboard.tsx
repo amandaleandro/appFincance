@@ -1,6 +1,7 @@
-import { api, type GoalsData, type InvestmentsData, type OpenInstallment, type OpenInstallments } from '../api';
+import { api, type GoalsData, type Report, type InvestmentsData, type OpenInstallment, type OpenInstallments } from '../api';
 import { barClass, ErrorNote } from '../components';
-import { dayMonth, formatBRL, todayISO } from '../format';
+import { Bars, Donut, swatch } from '../charts';
+import { dayMonth, formatBRL, lastDayOf, setValuesHidden, shortMonth, todayISO, valuesHidden } from '../format';
 import { useLoad } from '../hooks';
 import { phraseOfTheDay } from '../motivation';
 
@@ -15,6 +16,13 @@ const addDays = (iso: string, n: number) => {
 export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'installments' | 'more') => void }) {
   const goals = useLoad(() => api.get<GoalsData>('/api/goals'), [version]);
   const invs = useLoad(() => api.get<InvestmentsData>('/api/investments'), [version]);
+  const month = todayISO().slice(0, 7);
+  const sixAgo = (() => {
+    const [y, m] = month.split('-').map(Number) as [number, number];
+    const d = new Date(Date.UTC(y, m - 6, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  })();
+  const rep = useLoad(() => api.get<Report>(`/api/reports?from=${sixAgo}-01&to=${lastDayOf(month)}`), [version]);
   const open = useLoad(() => api.get<OpenInstallments>('/api/installments'), [version]);
 
   const today = todayISO();
@@ -54,7 +62,17 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
   return (
     <>
       <section className="hero calm">
-        <div className="hero-label">Para hoje</div>
+        <div className="between">
+          <div className="hero-label">Para hoje</div>
+          <button
+            type="button"
+            className="link"
+            aria-label={valuesHidden() ? 'Mostrar valores' : 'Esconder valores'}
+            onClick={() => setValuesHidden(!valuesHidden())}
+          >
+            {valuesHidden() ? 'Mostrar valores' : 'Esconder valores'}
+          </button>
+        </div>
         <p className="quote">{phraseOfTheDay()}</p>
         {best && (
           <div className="hero-sub">
@@ -75,6 +93,33 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
         <strong className="ok">{formatBRL(sum(toReceive))}</strong>
       </div>
       {list(toReceive, true)}
+
+      {rep.data && rep.data.byMonth.some((m) => m.incomeCents > 0 || m.expenseCents > 0) && (
+        <>
+          <h3>Últimos meses</h3>
+          <Bars data={rep.data.byMonth.map((m) => ({ label: shortMonth(m.month), a: m.incomeCents, b: m.expenseCents }))} />
+          <p className="small muted">Verde: entrou · Vermelho: saiu</p>
+        </>
+      )}
+      {rep.data && rep.data.expenseByCategory.length > 0 && (
+        <>
+          <h3>Onde foi o dinheiro</h3>
+          <div className="chart-row">
+            <Donut
+              slices={rep.data.expenseByCategory.slice(0, 6).map((c) => ({ label: c.name, value: c.cents }))}
+              center={formatBRL(rep.data.totals.expenseCents).replace('R$ ', '')}
+            />
+            <ul className="legend">
+              {rep.data.expenseByCategory.slice(0, 6).map((c, i) => (
+                <li key={c.name}>
+                  <span className={`dot ${swatch(i)}`} /> {c.name}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="small muted">Gastos dos últimos 6 meses.</p>
+        </>
+      )}
 
       <div className="between">
         <h3>Metas</h3>

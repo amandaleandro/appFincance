@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api, type Category, type Session } from './api';
 import { Icon, firstName, greeting } from './components';
-import { currentMonth } from './format';
+import { currentMonth, subscribeHidden, valuesHidden } from './format';
 import { useLoad } from './hooks';
 import { AddSheet } from './screens/Add';
 import { Auth } from './screens/Auth';
@@ -39,6 +39,7 @@ export default function App() {
 }
 
 function Shell({ session, onLogout }: { session: Session; onLogout: () => void }) {
+  useSyncExternalStore(subscribeHidden, valuesHidden); // refaz a tela ao esconder/mostrar valores
   const [tab, setTab] = useState<Tab>('dash');
   const [month, setMonth] = useState(currentMonth());
   const [adding, setAdding] = useState(false);
