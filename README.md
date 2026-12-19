@@ -155,3 +155,13 @@ O app tem três abas: **Início** (quanto entrou, saiu e sobrou), **A pagar** (c
 **PDF do Mercado Pago (testado com um extrato real de 209 linhas):** o sinal de cada valor sai da coluna *Saldo* (subiu = entrada, desceu = saída), e a soma lida precisa bater com *Entradas* e *Saídas* do cabeçalho; se não bater, nada é importado. O ID da operação vira o identificador, o mesmo do CSV do Mercado Pago, então importar o PDF e depois o CSV não duplica.
 
 **Subcategorias e importação mais esperta:** categorias têm um nível de subcategorias (Alimentação › Mercado, Transporte › Combustível…); o orçamento e a tela Economizar somam as subcategorias na categoria de cima. Ao importar, a categoria é sugerida só por palavras claras da descrição (supermercado, drogaria, posto…) e Pix para pessoas fica sem categoria. Pix com o nome da própria pessoa (nome cadastrado ou titular do PDF) é tratado como transferência entre contas e fica de fora, a menos que ela marque "Contar mesmo assim". Quem já tinha conta cria as subcategorias em *Mais > Categorias > Adicionar as categorias sugeridas*.
+
+## Backup, privacidade e edição
+
+- **Backup**: `bash backup.sh` faz um `pg_dump` compactado em `backups/` e guarda os últimos 14. Agende na VPS com `crontab -e`:
+  `0 3 * * * cd /opt/appfincance/appFincance && bash backup.sh >> backups/backup.log 2>&1`.
+  Restaurar: `bash backup.sh --restore backups/arquivo.sql.gz` (apaga o banco atual, pede confirmação). Copie a pasta `backups/` para fora da VPS de vez em quando.
+- **Meus dados** (Mais › Meus dados): baixar lançamentos em CSV, tudo em JSON, ou apagar a conta (`DELETE /api/me` com `{"confirm":"APAGAR"}`; apaga em cascata, o `audit_log` mantém só o registro).
+- **Regras aprendidas**: "Sempre classificar assim" num lançamento grava uma regra (`category_rules`) que a importação aplica antes das palavras-chave do app.
+- **Editar**: parcelas pendentes da Agenda (valor, vencimento, "repetir nas próximas"), nome e categoria do item; categorias podem ser renomeadas e apagadas (os lançamentos ficam sem categoria).
+- Uma carteira só na interface. As rotas e tabelas antigas de alunos e cobranças foram removidas da API (as tabelas continuam no banco, sem uso).

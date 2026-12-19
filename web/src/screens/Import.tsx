@@ -31,7 +31,7 @@ const STATUS: Record<ImportItem['status'], string> = {
 };
 
 export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () => void }) {
-  const [walletId, setWalletId] = useState(wallets.find((w) => w.kind === 'personal')?.id ?? wallets[0]?.id ?? '');
+  const walletId = (wallets.find((w) => w.kind === 'personal')?.id ?? wallets[0]?.id ?? '');
   const [content, setContent] = useState<string>();
   const [fileName, setFileName] = useState<string>();
   const [preview, setPreview] = useState<ImportPreview>();
@@ -73,21 +73,6 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
     }
   }
 
-  async function changeWallet(id: string) {
-    setWalletId(id);
-    setResult(undefined);
-    if (!content) return;
-    setBusy(true);
-    try {
-      setPreview(await api.post<ImportPreview>('/api/imports/preview', { walletId: id, content }));
-      setOverrides({});
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function confirm() {
     if (!content) return;
     setBusy(true);
@@ -122,20 +107,6 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
         Pode repetir o mesmo arquivo sem medo.
       </p>
 
-      <label className="field">
-        Entrar na carteira
-        <select value={walletId} onChange={(e) => void changeWallet(e.target.value)} disabled={busy}>
-          {wallets.map((w) => (
-            <option key={w.id} value={w.id}>
-              {w.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="small muted">
-        Se a conta é uma só, escolha a mais comum e troque o que for do outro lado depois, tocando no lançamento no Início.
-        Duplicados e conciliações valem para as duas carteiras.
-      </p>
       <label className="field">
         Arquivo do extrato
         <input

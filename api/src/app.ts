@@ -11,14 +11,14 @@ import { authRoutes, makeAuthHook } from './auth/routes.js';
 import type { Config } from './config.js';
 import type { Database } from './db/client.js';
 import { HttpError } from './lib/http.js';
-import { chargeRoutes } from './routes/charges.js';
+import { categoryRuleRoutes } from './routes/category-rules.js';
+import { accountRoutes } from './routes/account.js';
 import { budgetRoutes } from './routes/budget.js';
 import { contractRoutes } from './routes/contracts.js';
 import { goalRoutes } from './routes/goals.js';
 import { importRoutes } from './routes/imports.js';
 import { investmentRoutes } from './routes/investments.js';
 import { settingsRoutes } from './routes/settings.js';
-import { studentRoutes } from './routes/students.js';
 import { summaryRoutes } from './routes/summary.js';
 import { transactionRoutes } from './routes/transactions.js';
 import './types.js';
@@ -108,14 +108,14 @@ export async function buildApp({ config, database, webRoot }: BuildOptions) {
     scope.addHook('preHandler', makeAuthHook(app));
     await scope.register(transactionRoutes);
     await scope.register(summaryRoutes);
-    await scope.register(studentRoutes);
-    await scope.register(chargeRoutes);
     await scope.register(contractRoutes);
     await scope.register(importRoutes);
     await scope.register(budgetRoutes);
     await scope.register(goalRoutes);
     await scope.register(investmentRoutes);
     await scope.register(settingsRoutes);
+    await scope.register(accountRoutes);
+    await scope.register(categoryRuleRoutes);
   });
 
   if (webRoot && fs.existsSync(path.join(webRoot, 'index.html'))) {

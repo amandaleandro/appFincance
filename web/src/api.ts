@@ -28,7 +28,7 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
-  del: (path: string) => request<void>('DELETE', path),
+  del: (path: string, body?: unknown) => request<void>('DELETE', path, body),
 };
 
 export interface Wallet {
@@ -183,13 +183,6 @@ export interface Summary {
     incomeMonthCents: number;
     expenseMonthCents: number;
   }[];
-  charges: {
-    toReceiveCents: number;
-    toReceiveCount: number;
-    overdueCents: number;
-    overdueCount: number;
-    receivedCents: number;
-  };
 }
 
 export interface ContractSummary {
@@ -237,6 +230,7 @@ export interface OpenInstallment {
   contractId: string;
   name: string;
   direction: 'receivable' | 'payable';
+  categoryId: string | null;
   number: number;
   totalCount: number;
   dueOn: string;
@@ -269,6 +263,11 @@ const MESSAGES: Record<string, string> = {
   installment_transaction: 'Esse lançamento veio de uma parcela paga.',
   installment_canceled: 'Essa parcela foi cancelada.',
   installment_paid: 'Essa parcela já foi paga.',
+  installment_not_pending: 'Essa parcela já foi paga ou cancelada.',
+  category_exists: 'Já existe uma categoria com esse nome.',
+  category_has_children: 'Apague ou mova as subcategorias antes.',
+  no_category: 'Escolha uma categoria primeiro.',
+  description_too_short: 'A descrição é curta demais para virar regra.',
   contract_canceled: 'Esse contrato foi cancelado.',
   invalid_statement: 'Não consegui ler esse arquivo. Tente o OFX ou o CSV; se for PDF, precisa ser o baixado do app (não foto ou escaneado).',
   pdf_totals_mismatch: 'O PDF não bateu com o total de entradas e saídas do próprio extrato, então não importei nada. Tente o CSV ou o OFX.',

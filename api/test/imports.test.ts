@@ -242,18 +242,6 @@ describe('conta única: carteira como etiqueta', () => {
     expect(other.status).toBe(404);
     expect((await list(a.cookie))[0]).toBeTruthy();
 
-    // lançamento vindo de cobrança paga fica no Negócio
-    const student = await ctx.call('POST', '/api/students', {
-      cookie: a.cookie,
-      body: { name: 'Aluno', planName: 'Mensal', amountCents: 10000, billingDay: 5 },
-    });
-    expect(student.status).toBe(201);
-    await ctx.call('POST', '/api/charges/generate', { cookie: a.cookie, body: { month: '2026-12' } });
-    const charge = (await ctx.call('GET', '/api/charges?month=2026-12', { cookie: a.cookie })).json.items[0];
-    await ctx.call('POST', `/api/charges/${charge.id}/pay`, { cookie: a.cookie, body: { paidOn: '2026-12-05' } });
-    const fromCharge = (await list(a.cookie)).find((t) => t.source === 'charge')!;
-    const res = await ctx.call('PATCH', `/api/transactions/${fromCharge.id}`, { cookie: a.cookie, body: { walletId: wa } });
-    expect(res.status).toBe(409);
   });
 
   describe('transferências próprias e categoria automática', () => {

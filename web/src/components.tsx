@@ -12,6 +12,7 @@ const PATHS: Record<string, ReactNode> = {
   target: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 12h.01" />,
   trend: <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />,
   upload: <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />,
+  download: <path d="M12 4v12M7 11l5 5 5-5M5 20h14" />,
   sliders: <path d="M5 6h9M18 6h1M5 12h2M11 12h8M5 18h11M20 18h-1M14 4v4M9 10v4M16 16v4" />,
   shield: <path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6zM9 12l2 2 4-4" />,
   chevron: <path d="M9 6l6 6-6 6" />,

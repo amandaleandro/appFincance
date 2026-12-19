@@ -8,6 +8,7 @@ export function Installments({ version, onChanged }: { version: number; onChange
   const list = useLoad(() => api.get<OpenInstallments>('/api/installments'), [version]);
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string>();
 
@@ -25,6 +26,7 @@ export function Installments({ version, onChanged }: { version: number; onChange
     }
   }
 
+  const cats = useLoad(() => api.get<{ items: Category[] }>('/api/categories'), []);
   const data = list.data;
   const items = data?.items ?? [];
   const sumOf = (dir: 'payable' | 'receivable', onlyOverdue = false) =>
@@ -75,6 +77,9 @@ export function Installments({ version, onChanged }: { version: number; onChange
             >
               Cancelar esta
             </button>
+            <button type="button" className="link tiny" onClick={() => setEditId(editId === i.id ? null : i.id)}>
+              {editId === i.id ? 'Fechar edição' : 'Editar'}
+            </button>
             {i.totalCount > 1 && (
               <button
                 type="button"
@@ -89,6 +94,17 @@ export function Installments({ version, onChanged }: { version: number; onChange
               </button>
             )}
           </div>
+        )}
+        {openId === i.id && editId === i.id && (
+          <EditInstallment
+            item={i}
+            categories={cats.data?.items ?? []}
+            onDone={() => {
+              setEditId(null);
+              setOpenId(null);
+              onChanged();
+            }}
+          />
         )}
       </li>
     );
@@ -274,6 +290,68 @@ function NewInstallments({ onSaved }: { onSaved: () => void }) {
       <ErrorNote message={error} />
       <button type="submit" className="btn primary wide" disabled={busy}>
         {busy ? 'Salvando…' : 'Lançar'}
+      </button>
+    </form>
+  );
+}
+
+function EditInstallment({ item, categories, onDone }: { item: OpenInstallment; categories: Category[]; onDone: () => void }) {
+  const [name, setName] = useState(item.name);
+  const [amount, setAmount] = useState((item.amountCents / 100).toFixed(2).replace('.', ','));
+  const [dueOn, setDueOn] = useState(item.dueOn);
+  const [categoryId, setCategoryId] = useState(item.categoryId ?? '');
+  const [following, setFollowing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const incoming = item.direction === 'receivable';
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const cents = parseBRL(amount);
+    if (cents === null || cents <= 0) return setError('Confira o valor.');
+    setBusy(true);
+    setError(undefined);
+    try {
+      if (cents !== item.amountCents || dueOn !== item.dueOn) {
+        await api.patch(`/api/installments/${item.id}`, { amountCents: cents, dueOn, applyToFollowing: following && cents !== item.amountCents });
+      }
+      if (name.trim() !== item.name || categoryId !== (item.categoryId ?? '')) {
+        await api.patch(`/api/contracts/${item.contractId}`, { name: name.trim(), categoryId: categoryId || null });
+      }
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="pad stack" onSubmit={save}>
+      <ErrorNote message={error} />
+      <label className="field">
+        Nome
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required />
+      </label>
+      <label className="field">
+        Valor desta parcela
+        <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+      </label>
+      {item.totalCount > 1 && item.number < item.totalCount && (
+        <label className="row">
+          <input type="checkbox" checked={following} onChange={(e) => setFollowing(e.target.checked)} />
+          <span className="grow small">Usar esse valor também nas próximas parcelas</span>
+        </label>
+      )}
+      <label className="field">
+        Vencimento
+        <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} required />
+      </label>
+      <label className="field">
+        Categoria
+        <CategorySelect categories={categories} kind={incoming ? 'income' : 'expense'} value={categoryId} onChange={setCategoryId} />
+      </label>
+      <button type="submit" className="btn primary wide" disabled={busy}>
+        Salvar
       </button>
     </form>
   );

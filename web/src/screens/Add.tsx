@@ -10,23 +10,10 @@ interface Props {
   onSaved: () => void;
 }
 
-// Só guarda a última carteira usada (preferência sem dado sensível).
-const LAST_WALLET = 'lastWallet';
-const readLastWallet = () => {
-  try {
-    return localStorage.getItem(LAST_WALLET);
-  } catch {
-    return null;
-  }
-};
-
 export function AddSheet({ wallets, categories, onClose, onSaved }: Props) {
   const [kind, setKind] = useState<'income' | 'expense'>('expense');
   const [amount, setAmount] = useState('');
-  const [walletId, setWalletId] = useState(() => {
-    const last = readLastWallet();
-    return wallets.find((w) => w.id === last)?.id ?? wallets.find((w) => w.kind === 'personal')?.id ?? '';
-  });
+  const walletId = wallets.find((w) => w.kind === 'personal')?.id ?? wallets[0]?.id ?? '';
   const [categoryId, setCategoryId] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(todayISO());
@@ -50,7 +37,6 @@ export function AddSheet({ wallets, categories, onClose, onSaved }: Props) {
         description: description.trim(),
       });
       try {
-        localStorage.setItem(LAST_WALLET, walletId);
       } catch {
         /* armazenamento indisponível: sem problema */
       }
@@ -106,15 +92,7 @@ export function AddSheet({ wallets, categories, onClose, onSaved }: Props) {
         </label>
 
         <details className="more-details">
-          <summary>Mais detalhes (carteira e data)</summary>
-        <div className="seg" role="group" aria-label="Carteira">
-          {wallets.map((w) => (
-            <button key={w.id} type="button" className={w.id === walletId ? 'active' : ''} onClick={() => setWalletId(w.id)}>
-              {w.name}
-            </button>
-          ))}
-        </div>
-
+          <summary>Mais detalhes (data)</summary>
         <label className="field">
           Data
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />

@@ -37,6 +37,7 @@ const patchBody = z
     counterparty: z.string().trim().max(120).nullable().optional(),
     notes: z.string().trim().max(500).nullable().optional(),
     status: z.enum(['active', 'closed', 'canceled']).optional(),
+    categoryId: uuidSchema.nullable().optional(),
   })
   .refine((b) => Object.keys(b).length > 0, 'nada para alterar');
 
@@ -53,7 +54,7 @@ export async function contractRoutes(app: FastifyInstance) {
     return withUser(req.userId, async (tx) => {
       const rows = (
         await tx.execute(sql`
-          select i.id, i.contract_id, c.name, c.direction, i.number, i.due_on, i.amount_cents,
+          select i.id, i.contract_id, c.name, c.direction, c.category_id, i.number, i.due_on, i.amount_cents,
             (select count(*) from installments x where x.contract_id = i.contract_id and x.status <> 'canceled') as total_count
           from installments i
           join contracts c on c.id = i.contract_id
@@ -68,6 +69,7 @@ export async function contractRoutes(app: FastifyInstance) {
           contractId: String(r.contract_id),
           name: String(r.name),
           direction: String(r.direction),
+          categoryId: r.category_id === null || r.category_id === undefined ? null : String(r.category_id),
           number: num(r.number),
           totalCount: num(r.total_count),
           dueOn,
@@ -237,6 +239,10 @@ export async function contractRoutes(app: FastifyInstance) {
       const [current] = await tx.select().from(contracts).where(eq(contracts.id, id)).for('update');
       if (!current) throw new HttpError(404, 'not_found');
       if (current.status === 'canceled') throw new HttpError(409, 'contract_canceled');
+      if (body.categoryId) {
+        const [cat] = await tx.select().from(categories).where(eq(categories.id, body.categoryId)).limit(1);
+        if (!cat || cat.kind !== (current.direction === 'receivable' ? 'income' : 'expense')) throw new HttpError(422, 'invalid_category');
+      }
       const [updated] = await tx.update(contracts).set(body).where(eq(contracts.id, id)).returning();
       // Cancelar o contrato cancela o que ainda não foi pago; o que já foi pago continua no histórico.
       if (body.status === 'canceled') {
@@ -253,6 +259,39 @@ export async function contractRoutes(app: FastifyInstance) {
       req.log,
     );
     return omitUser(row);
+  });
+
+  // Corrigir valor e/ou vencimento de uma parcela que ainda não foi paga.
+  // "applyToFollowing" repete o novo valor nas próximas parcelas pendentes (ex.: o aluguel subiu).
+  app.patch('/api/installments/:id', async (req) => {
+    const { id } = idParams.parse(req.params);
+    const body = z
+      .object({ amountCents: positiveCents.optional(), dueOn: dateSchema.optional(), applyToFollowing: z.boolean().optional() })
+      .refine((b) => b.amountCents !== undefined || b.dueOn !== undefined, 'nada para alterar')
+      .parse(req.body);
+    const changed = await withUser(req.userId, async (tx) => {
+      const [inst] = await tx.select().from(installments).where(eq(installments.id, id)).for('update');
+      if (!inst) throw new HttpError(404, 'not_found');
+      if (inst.status !== 'pending') throw new HttpError(409, 'installment_not_pending');
+      await tx
+        .update(installments)
+        .set({ ...(body.amountCents !== undefined && { amountCents: body.amountCents }), ...(body.dueOn !== undefined && { dueOn: body.dueOn }) })
+        .where(eq(installments.id, id));
+      let following = 0;
+      if (body.applyToFollowing && body.amountCents !== undefined) {
+        const rows = await tx
+          .update(installments)
+          .set({ amountCents: body.amountCents })
+          .where(
+            and(eq(installments.contractId, inst.contractId), eq(installments.status, 'pending'), sql`${installments.number} > ${inst.number}`),
+          )
+          .returning({ id: installments.id });
+        following = rows.length;
+      }
+      return following;
+    });
+    await audit(app.database, { userId: req.userId, action: 'installment.update', entity: 'installment', entityId: id, ip: req.ip }, req.log);
+    return { id, updatedFollowing: changed };
   });
 
   // Pagar uma parcela cria o lançamento (receita ou despesa). Idempotente: pagar de novo não duplica.

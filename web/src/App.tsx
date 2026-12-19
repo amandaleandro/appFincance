@@ -8,6 +8,7 @@ import { Auth } from './screens/Auth';
 import { Home } from './screens/Home';
 import { Installments } from './screens/Installments';
 import { More } from './screens/More';
+import { shouldWelcome, Welcome } from './screens/Welcome';
 
 type Tab = 'home' | 'installments' | 'more';
 const TABS: { id: Tab; label: string; icon: 'home' | 'receipt' | 'users' | 'doc' | 'more' }[] = [
@@ -39,6 +40,7 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
   const [tab, setTab] = useState<Tab>('home');
   const [month, setMonth] = useState(currentMonth());
   const [adding, setAdding] = useState(false);
+  const [welcome, setWelcome] = useState(shouldWelcome);
   const [version, setVersion] = useState(0);
   const categories = useLoad(() => api.get<{ items: Category[] }>('/api/categories'), []);
   const changed = () => setVersion((v) => v + 1);
@@ -98,6 +100,8 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
           </button>
         ))}
       </nav>
+
+      {welcome && <Welcome name={name} onClose={() => setWelcome(false)} />}
 
       {adding && (
         <AddSheet

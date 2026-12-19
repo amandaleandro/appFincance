@@ -6,11 +6,11 @@ import { Categories } from './Categories';
 import { Goals } from './Goals';
 import { Import } from './Import';
 import { Investments } from './Investments';
-import { Preferences } from './Preferences';
+import { Privacy } from './Privacy';
 import { Savings } from './Savings';
 import { Security } from './Security';
 
-type View = 'menu' | 'categories' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'prefs' | 'security';
+type View = 'menu' | 'categories' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'security' | 'privacy';
 
 export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () => void }) {
   const [view, setView] = useState<View>('menu');
@@ -93,18 +93,6 @@ export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () 
             </button>
           </li>
           <li>
-            <button type="button" className="row" onClick={() => setView('prefs')}>
-              <span className="menu-icon">
-                <Icon name="sliders" size={20} />
-              </span>
-              <span className="grow">
-                <span>Como contar meu dinheiro</span>
-                <span className="small muted">Tudo junto ou só o Pessoal</span>
-              </span>
-              <Icon name="chevron" size={18} />
-            </button>
-          </li>
-          <li>
             <button type="button" className="row" onClick={() => setView('security')}>
               <span className="menu-icon">
                 <Icon name="shield" size={20} />
@@ -112,6 +100,18 @@ export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () 
               <span className="grow">
                 <span>Segurança</span>
                 <span className="small muted">Passkeys e aparelhos</span>
+              </span>
+              <Icon name="chevron" size={18} />
+            </button>
+          </li>
+          <li>
+            <button type="button" className="row" onClick={() => setView('privacy')}>
+              <span className="menu-icon">
+                <Icon name="download" size={20} />
+              </span>
+              <span className="grow">
+                <span>Meus dados</span>
+                <span className="small muted">Baixar tudo ou apagar a conta</span>
               </span>
               <Icon name="chevron" size={18} />
             </button>
@@ -130,9 +130,9 @@ export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () 
       {view === 'budget' && <BudgetScreen />}
       {view === 'goals' && <Goals />}
       {view === 'investments' && <Investments />}
-      {view === 'prefs' && <Preferences />}
       {view === 'import' && <Import wallets={wallets} onChanged={onChanged} />}
       {view === 'security' && <Security />}
+      {view === 'privacy' && <Privacy />}
     </>
   );
 }

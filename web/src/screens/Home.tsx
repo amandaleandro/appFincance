@@ -21,8 +21,8 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
   const open = useLoad(() => api.get<OpenInstallments>('/api/installments'), [version]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string>();
+  const [taught, setTaught] = useState<string | null>(null);
 
-  const walletName = (id: string) => wallets.find((w) => w.id === id)?.name ?? '';
   const categoryName = (id: string | null) => categories.find((c) => c.id === id)?.name;
 
   async function update(id: string, body: { categoryId?: string | null; walletId?: string }) {
@@ -30,6 +30,16 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
     try {
       await api.patch(`/api/transactions/${id}`, body);
       onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  async function teach(id: string) {
+    setError(undefined);
+    try {
+      await api.post('/api/category-rules', { transactionId: id });
+      setTaught(id);
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -119,7 +129,7 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
               <span className="grow">
                 <span>{t.description || categoryName(t.categoryId) || (t.kind === 'income' ? 'Entrada' : 'Saída')}</span>
                 <span className="small muted">
-                  {[dayMonth(t.occurredOn), categoryName(t.categoryId), walletName(t.walletId)].filter(Boolean).join(' · ')}
+                  {[dayMonth(t.occurredOn), categoryName(t.categoryId)].filter(Boolean).join(' · ')}
                 </span>
               </span>
               <span className={t.kind === 'income' ? 'ok amount' : 'amount'}>
@@ -129,23 +139,14 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
             {openId === t.id && (
               <div className="pad stack">
                 <label className="field">
-                  Carteira
-                  <select
-                    value={t.walletId}
-                    disabled={t.source === 'charge' || t.source === 'installment'}
-                    onChange={(e) => update(t.id, { walletId: e.target.value })}
-                  >
-                    {wallets.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="field">
                   Categoria
                   <CategorySelect categories={categories} kind={t.kind} value={t.categoryId ?? ''} onChange={(id) => update(t.id, { categoryId: id || null })} />
                 </label>
+                {t.categoryId && t.description && (
+                  <button type="button" className="btn" disabled={taught === t.id} onClick={() => void teach(t.id)}>
+                    {taught === t.id ? 'Combinado! Vou lembrar' : 'Sempre classificar assim'}
+                  </button>
+                )}
                 {t.source === 'charge' && (
                   <p className="small muted">Veio de uma cobrança paga. Para desfazer, cancele a cobrança.</p>
                 )}

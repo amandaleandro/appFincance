@@ -209,3 +209,11 @@ export const auditLog = pgTable('audit_log', {
   ip: text('ip'),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
+
+export const categoryRules = pgTable('category_rules', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  pattern: text('pattern').notNull(),
+  categoryId: uuid('category_id').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});

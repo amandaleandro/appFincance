@@ -12,6 +12,7 @@ export function Categories({ onChanged }: { onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [info, setInfo] = useState<string>();
+  const rules = useLoad(() => api.get<{ items: { id: string; pattern: string; categoryName: string }[] }>('/api/category-rules'), [version]);
 
   const items = data.data?.items ?? [];
   const tops = items.filter((c) => c.kind === kind && c.parentId === null);
@@ -30,6 +31,67 @@ export function Categories({ onChanged }: { onChanged: () => void }) {
       setBusy(false);
     }
   }
+
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+
+  const line = (c: Category, top: boolean) =>
+    editing === c.id ? (
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(async () => {
+            await api.patch(`/api/categories/${c.id}`, { name: draft.trim() });
+            setEditing(null);
+          });
+        }}
+      >
+        <label className="field">
+          Nome
+          <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={60} required autoFocus />
+        </label>
+        <div className="actions">
+        <button type="submit" className="btn primary" disabled={busy}>
+          Salvar
+        </button>
+        <button
+          type="button"
+          className="link tiny"
+          onClick={() => setEditing(null)}
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className="link tiny"
+          disabled={busy}
+          onClick={() => {
+            if (!window.confirm(`Apagar "${c.name}"? Os lançamentos continuam, só ficam sem categoria.`)) return;
+            void run(async () => {
+              await api.del(`/api/categories/${c.id}`);
+              setEditing(null);
+            });
+          }}
+        >
+          Apagar
+        </button>
+        </div>
+      </form>
+    ) : (
+      <button
+        type="button"
+        className="row"
+        onClick={() => {
+          setEditing(c.id);
+          setDraft(c.name);
+        }}
+        aria-label={`Editar ${c.name}`}
+      >
+        {top ? <strong className="grow">{c.name}</strong> : <span className="grow small">{c.name}</span>}
+        <span className="small muted">Editar</span>
+      </button>
+    );
 
   return (
     <>
@@ -50,10 +112,13 @@ export function Categories({ onChanged }: { onChanged: () => void }) {
       <ul className="list">
         {tops.map((t) => (
           <li key={t.id} className="pad stack-tight">
-            <strong>{t.name}</strong>
-            <span className="small muted">
-              {items.filter((c) => c.parentId === t.id).map((c) => c.name).join(' · ') || 'sem subcategorias'}
-            </span>
+            {line(t, true)}
+            {items.filter((c) => c.parentId === t.id).map((c) => (
+              <div key={c.id} className="sub">
+                {line(c, false)}
+              </div>
+            ))}
+            {items.every((c) => c.parentId !== t.id) && <span className="small muted">sem subcategorias</span>}
           </li>
         ))}
       </ul>
@@ -103,6 +168,26 @@ export function Categories({ onChanged }: { onChanged: () => void }) {
         Adicionar as categorias sugeridas
       </button>
       <p className="small muted">Cria o que falta (Mercado, Farmácia, Combustível…) sem mexer no que você já tem. Com elas, o app sugere a categoria ao importar o extrato.</p>
+
+      {(rules.data?.items.length ?? 0) > 0 && (
+        <>
+          <h3>O que o app aprendeu com você</h3>
+          <p className="small muted">Quando uma descrição parecida aparece no extrato, a categoria já vem escolhida.</p>
+          <ul className="list">
+            {rules.data!.items.map((r) => (
+              <li key={r.id} className="row">
+                <span className="grow">
+                  <span>{r.pattern}</span>
+                  <span className="small muted">→ {r.categoryName}</span>
+                </span>
+                <button type="button" className="link" disabled={busy} onClick={() => void run(() => api.del(`/api/category-rules/${r.id}`))}>
+                  Esquecer
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }

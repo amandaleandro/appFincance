@@ -32,22 +32,6 @@ export async function summaryRoutes(app: FastifyInstance) {
           order by w.kind`)
       ).rows as Row[];
 
-      const chargeRow = ((
-        await tx.execute(sql`
-          select
-            coalesce(sum(amount_cents) filter (
-              where status = 'pending' and due_on >= ${today}::date
-                and due_on >= ${from}::date and due_on < ${to}::date), 0) as to_receive_cents,
-            count(*) filter (
-              where status = 'pending' and due_on >= ${today}::date
-                and due_on >= ${from}::date and due_on < ${to}::date) as to_receive_count,
-            coalesce(sum(amount_cents) filter (where status = 'pending' and due_on < ${today}::date), 0) as overdue_cents,
-            count(*) filter (where status = 'pending' and due_on < ${today}::date) as overdue_count,
-            coalesce(sum(amount_cents) filter (
-              where status = 'paid' and paid_on >= ${from}::date and paid_on < ${to}::date), 0) as received_cents
-          from charges`)
-      ).rows as Row[])[0];
-
       return {
         month,
         wallets: walletRows.map((r) => ({
@@ -58,13 +42,6 @@ export async function summaryRoutes(app: FastifyInstance) {
           incomeMonthCents: num(r.income_month),
           expenseMonthCents: num(r.expense_month),
         })),
-        charges: {
-          toReceiveCents: num(chargeRow?.to_receive_cents),
-          toReceiveCount: num(chargeRow?.to_receive_count),
-          overdueCents: num(chargeRow?.overdue_cents),
-          overdueCount: num(chargeRow?.overdue_count),
-          receivedCents: num(chargeRow?.received_cents),
-        },
       };
     });
   });

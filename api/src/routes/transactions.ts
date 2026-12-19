@@ -1,8 +1,8 @@
-import { and, asc, desc, eq, gte, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lt, ne } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { ensureDefaultCategories } from '../auth/seed.js';
-import { categories, transactions, wallets } from '../db/schema.js';
+import { budgets, categories, transactions, wallets } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { monthBounds, todayIn } from '../lib/dates.js';
 import { centsSchema, dateSchema, HttpError, idParams, monthSchema, omitUser, uuidSchema } from '../lib/http.js';
@@ -44,6 +44,45 @@ export async function transactionRoutes(app: FastifyInstance) {
       return created;
     });
     return reply.code(201).send(row);
+  });
+
+  app.patch('/api/categories/:id', async (req) => {
+    const { id } = idParams.parse(req.params);
+    const { name } = z.object({ name: z.string().trim().min(1).max(60) }).parse(req.body);
+    const row = await withUser(req.userId, async (tx) => {
+      const [cur] = await tx.select().from(categories).where(eq(categories.id, id)).limit(1);
+      if (!cur) throw new HttpError(404, 'not_found');
+      const [dup] = await tx
+        .select({ id: categories.id })
+        .from(categories)
+        .where(and(eq(categories.kind, cur.kind), eq(categories.name, name), ne(categories.id, id)))
+        .limit(1);
+      if (dup) throw new HttpError(409, 'category_exists');
+      const [u] = await tx
+        .update(categories)
+        .set({ name })
+        .where(eq(categories.id, id))
+        .returning({ id: categories.id, name: categories.name, kind: categories.kind, parentId: categories.parentId });
+      return u!;
+    });
+    await audit(app.database, { userId: req.userId, action: 'category.rename', entity: 'category', entityId: id, ip: req.ip }, req.log);
+    return row;
+  });
+
+  // Apaga a categoria: os lançamentos ficam sem categoria (não somem). Recusa se tiver subcategorias.
+  app.delete('/api/categories/:id', async (req, reply) => {
+    const { id } = idParams.parse(req.params);
+    await withUser(req.userId, async (tx) => {
+      const [cur] = await tx.select().from(categories).where(eq(categories.id, id)).limit(1);
+      if (!cur) throw new HttpError(404, 'not_found');
+      const [child] = await tx.select({ id: categories.id }).from(categories).where(eq(categories.parentId, id)).limit(1);
+      if (child) throw new HttpError(409, 'category_has_children');
+      await tx.update(transactions).set({ categoryId: null }).where(eq(transactions.categoryId, id));
+      await tx.delete(budgets).where(eq(budgets.categoryId, id));
+      await tx.delete(categories).where(eq(categories.id, id));
+    });
+    await audit(app.database, { userId: req.userId, action: 'category.delete', entity: 'category', entityId: id, ip: req.ip }, req.log);
+    return reply.code(204).send();
   });
 
   // Cria o que falta da árvore padrão (subcategorias inclusive), sem mexer no que já existe.

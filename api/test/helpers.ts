@@ -60,7 +60,7 @@ export async function setup(overrides: Record<string, string> = {}) {
     } catch {
       /* corpo vazio ou não-JSON */
     }
-    return { status: res.statusCode, json, headers: res.headers };
+    return { status: res.statusCode, json, headers: res.headers, body: res.body };
   }
 
   async function close() {

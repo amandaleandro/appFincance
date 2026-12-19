@@ -39,3 +39,16 @@ export function mentionsHolder(memo: string, holders: string[]): boolean {
   const text = normalizeText(memo);
   return holders.map(normalizeText).some((h) => h.split(' ').length >= 2 && text.includes(h));
 }
+
+/** Descrição sem acento, sem números (datas, ids) e sem pontuação: base para aprender e casar regras. */
+export const memoText = (memo: string) =>
+  normalizeText(memo.replace(/\d+/g, ' '))
+    .replace(/[^a-z ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Chave de aprendizado de uma descrição. Devolve null se sobrar pouco texto para ser confiável. */
+export function ruleKey(memo: string): string | null {
+  const key = memoText(memo).slice(0, 80).trim();
+  return key.length >= 4 ? key : null;
+}
