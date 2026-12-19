@@ -23,10 +23,10 @@ export function Home({ month, onMonth, version, wallets, categories, onChanged }
   const walletName = (id: string) => wallets.find((w) => w.id === id)?.name ?? '';
   const categoryName = (id: string | null) => categories.find((c) => c.id === id)?.name;
 
-  async function setCategory(id: string, categoryId: string) {
+  async function update(id: string, body: { categoryId?: string | null; walletId?: string }) {
     setError(undefined);
     try {
-      await api.patch(`/api/transactions/${id}`, { categoryId: categoryId || null });
+      await api.patch(`/api/transactions/${id}`, body);
       onChanged();
     } catch (err) {
       setError(errorMessage(err));
@@ -113,8 +113,22 @@ export function Home({ month, onMonth, version, wallets, categories, onChanged }
             {openId === t.id && (
               <div className="pad stack">
                 <label className="field">
+                  Carteira
+                  <select
+                    value={t.walletId}
+                    disabled={t.source === 'charge' || t.source === 'installment'}
+                    onChange={(e) => update(t.id, { walletId: e.target.value })}
+                  >
+                    {wallets.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
                   Categoria
-                  <select value={t.categoryId ?? ''} onChange={(e) => setCategory(t.id, e.target.value)}>
+                  <select value={t.categoryId ?? ''} onChange={(e) => update(t.id, { categoryId: e.target.value || null })}>
                     <option value="">Sem categoria</option>
                     {categories
                       .filter((c) => c.kind === t.kind)

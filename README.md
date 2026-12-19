@@ -7,12 +7,12 @@ Estão prontas as **Fases 1 e 2** (núcleo, cobranças, contratos e parcelas) e 
 ## O que já funciona
 
 - **Login sem senha:** passkeys (Face ID no iPhone) por WebAuthn. O primeiro usuário se cadastra; depois o cadastro fecha (`ALLOW_REGISTRATION=false`).
-- **Duas carteiras** (Negócio e Pessoal) criadas no cadastro, com categorias iniciais.
+- **Duas carteiras** (Negócio e Pessoal) criadas no cadastro, com categorias iniciais. Funcionam como etiqueta: quando a conta bancária é uma só, cada lançamento pode ser trocado de carteira pelo Início.
 - **Lançamentos** de entrada e saída em centavos, com categoria, data e descrição.
 - **Alunos** com plano, valor e dia de vencimento (1 a 28).
 - **Cobranças:** gera o mês para todos os alunos ativos (idempotente), marca como paga (cria a receita na carteira Negócio, sem duplicar) e abre o WhatsApp com a mensagem de lembrete pronta. "Atrasada" é calculada, não gravada.
 - **Contratos e parcelas:** contratos a receber (atléticas, eventos) ou a pagar (aluguel de quadra, equipamento), em parcelas iguais (a soma fecha no centavo, com o dia do vencimento preservado mês a mês) ou uma a uma, com data e valor próprios. "Recebi" e "Paguei" criam o lançamento na carteira, sem duplicar. Atraso é calculado. O contrato se encerra sozinho quando não resta parcela pendente. Cancelar o contrato cancela só o que está pendente. Há uma projeção de entradas e saídas dos próximos 6 meses.
-- **Importar extrato (OFX ou CSV do Nubank):** a prévia separa o que é novo, o que já foi importado e o que confere com um lançamento manual (mesmo tipo e valor, até 3 dias de diferença). Confirmar concilia os manuais, em vez de duplicar, e importa o resto sem categoria. Repetir o mesmo arquivo não duplica, porque cada linha do banco tem identificador único. Dá para classificar qualquer lançamento pelo Início.
+- **Importar extrato (OFX ou CSV do Nubank):** a prévia separa o que é novo, o que já foi importado e o que confere com um lançamento manual (mesmo tipo e valor, até 3 dias de diferença). Duplicados e conciliações valem em qualquer carteira. Confirmar concilia os manuais, em vez de duplicar, e importa o resto sem categoria. Repetir o mesmo arquivo não duplica, porque cada linha do banco tem identificador único. Dá para classificar qualquer lançamento pelo Início.
 - **Orçamento:** limite mensal por categoria (carteira Pessoal), sugestão de limites pela média dos meses fechados e o cartão "hoje você pode gastar" (o que sobra do limite do mês, sem contar hoje, dividido pelos dias que faltam).
 - **Metas:** valor, prazo e aportes. O app calcula quanto guardar por mês, arredondando para cima, e compara o total com a sobra média da carteira Pessoal.
 - **Resumo do mês:** saldo e movimento por carteira; a receber, atrasado e recebido.
@@ -93,13 +93,13 @@ cd ../web && npm test
 
 1. **Fase 1 (pronta):** núcleo, alunos e cobranças.
 2. **Fase 2 (pronta):** contratos com atléticas, parcelas a receber e a pagar, projeção de caixa. Falta o webhook do Asaas para Pix recebido.
-3. **Fase 3 (quase pronta):** orçamento, "posso gastar hoje", metas e importação do extrato com conciliação. Faltam os investimentos (posições e aportes) e a retirada mensal Negócio para Pessoal (pró-labore).
+3. **Fase 3 (quase pronta):** orçamento, "posso gastar hoje", metas e importação do extrato com conciliação. Faltam os investimentos (posições e aportes).
 4. **Fase 4:** agregador de banco (Pluggy ou Belvo), só se a importação manual não bastar.
 
 ## Limitações conhecidas
 
 - **O leitor de extrato foi testado com arquivos que escrevi seguindo o formato OFX e o CSV de conta do Nubank, não com um arquivo real.** Antes de confiar, importe um extrato real e confira a prévia. O CSV da fatura do cartão tem outro formato e não é lido.
-- **A sobra média das metas depende de haver entradas lançadas na carteira Pessoal.** Sem a retirada mensal (pró-labore) registrada lá, a sobra aparece negativa ou desconhecida.
+- **A sobra média das metas e o orçamento olham só a carteira Pessoal.** Se a Larissa deixa tudo misturado, o que ela não mover para Pessoal não entra nessas contas.
 - "Posso gastar hoje" conta todos os gastos da carteira Pessoal, inclusive os sem categoria e os de categorias sem limite.
 
 - **Os fluxos de verificação de passkey (cadastro e login) não têm teste automatizado**, porque exigem um autenticador. Os testes cobrem challenge, regras de cadastro e sessão. Teste cadastro e login num aparelho real antes de usar.

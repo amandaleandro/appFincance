@@ -180,3 +180,56 @@ describe('editar lançamento', () => {
     expect((await list(a.cookie))[0]).toMatchObject({ description: 'novo', amountCents: 800 });
   });
 });
+
+describe('conta única: carteira como etiqueta', () => {
+  it('reimportar não duplica linhas que ela já moveu para outra carteira', async () => {
+    const u = await ctx.newUser('mix1@example.com');
+    const personal = await wallet(u.cookie, 'personal');
+    const business = await wallet(u.cookie, 'business');
+    const file = ofx({ id: 'm1', date: '20261205', amount: '-30.00', memo: 'Mercado' });
+    expect((await confirm(u.cookie, personal, file)).json).toMatchObject({ imported: 1 });
+    const [t] = await list(u.cookie);
+    const move = await ctx.call('PATCH', `/api/transactions/${t!.id}`, { cookie: u.cookie, body: { walletId: business } });
+    expect(move.status).toBe(200);
+    // o mesmo arquivo, agora apontando para a outra carteira: continua sendo duplicado
+    expect((await confirm(u.cookie, personal, file)).json).toEqual({ imported: 0, reconciled: 0, skipped: 0, duplicates: 1 });
+    expect((await confirm(u.cookie, business, file)).json).toMatchObject({ imported: 0, duplicates: 1 });
+    expect(await list(u.cookie)).toHaveLength(1);
+  });
+
+  it('concilia com lançamento manual de qualquer carteira e mantém a carteira dele', async () => {
+    const u = await ctx.newUser('mix2@example.com');
+    const personal = await wallet(u.cookie, 'personal');
+    const business = await wallet(u.cookie, 'business');
+    const manual = await addManual(u.cookie, business, 'income', 150000, '2026-12-15');
+    const res = await confirm(u.cookie, personal, ofx({ id: 'm2', date: '20261216', amount: '1500.00' }));
+    expect(res.json).toMatchObject({ imported: 0, reconciled: 1 });
+    const inBusiness = await list(u.cookie, '2026-12', business);
+    expect(inBusiness.map((t) => t.id)).toEqual([manual]);
+    expect(await list(u.cookie, '2026-12', personal)).toHaveLength(0);
+  });
+
+  it('só move para carteira própria, e não move lançamento de cobrança', async () => {
+    const a = await ctx.newUser('mix3a@example.com');
+    const b = await ctx.newUser('mix3b@example.com');
+    const wa = await wallet(a.cookie, 'personal');
+    const wb = await wallet(b.cookie, 'personal');
+    const id = await addManual(a.cookie, wa, 'expense', 500, '2026-12-02');
+    const other = await ctx.call('PATCH', `/api/transactions/${id}`, { cookie: a.cookie, body: { walletId: wb } });
+    expect(other.status).toBe(404);
+    expect((await list(a.cookie))[0]).toBeTruthy();
+
+    // lançamento vindo de cobrança paga fica no Negócio
+    const student = await ctx.call('POST', '/api/students', {
+      cookie: a.cookie,
+      body: { name: 'Aluno', planName: 'Mensal', amountCents: 10000, billingDay: 5 },
+    });
+    expect(student.status).toBe(201);
+    await ctx.call('POST', '/api/charges/generate', { cookie: a.cookie, body: { month: '2026-12' } });
+    const charge = (await ctx.call('GET', '/api/charges?month=2026-12', { cookie: a.cookie })).json.items[0];
+    await ctx.call('POST', `/api/charges/${charge.id}/pay`, { cookie: a.cookie, body: { paidOn: '2026-12-05' } });
+    const fromCharge = (await list(a.cookie)).find((t) => t.source === 'charge')!;
+    const res = await ctx.call('PATCH', `/api/transactions/${fromCharge.id}`, { cookie: a.cookie, body: { walletId: wa } });
+    expect(res.status).toBe(409);
+  });
+});

@@ -113,7 +113,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
       </p>
 
       <label className="field">
-        Carteira
+        Entrar na carteira
         <select value={walletId} onChange={(e) => void changeWallet(e.target.value)} disabled={busy}>
           {wallets.map((w) => (
             <option key={w.id} value={w.id}>
@@ -122,6 +122,10 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
           ))}
         </select>
       </label>
+      <p className="small muted">
+        Se a conta é uma só, escolha a mais comum e troque o que for do outro lado depois, tocando no lançamento no Início.
+        Duplicados e conciliações valem para as duas carteiras.
+      </p>
       <label className="field">
         Arquivo do extrato
         <input

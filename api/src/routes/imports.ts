@@ -29,7 +29,7 @@ const confirmBody = body.extend({
 const externalId = (fitid: string) => `stmt:${fitid}`;
 
 /**
- * Cruza o extrato com o que já existe na carteira:
+ * Cruza o extrato com o que já existe (em qualquer carteira, pois a conta bancária é uma só):
  * - duplicate: o identificador do banco já foi importado;
  * - match: há um lançamento manual igual (tipo e valor) até 3 dias de diferença, ainda sem vínculo;
  * - new: não existe nada parecido.
@@ -44,12 +44,8 @@ async function buildPlan(tx: Tx, walletId: string, entries: StatementEntry[]): P
       await tx
         .select({ e: transactions.externalId })
         .from(transactions)
-        .where(
-          and(
-            eq(transactions.walletId, walletId),
-            inArray(transactions.externalId, entries.map((e) => externalId(e.fitid))),
-          ),
-        )
+        // em todas as carteiras: o extrato é de uma conta só, e a carteira é só uma etiqueta
+        .where(inArray(transactions.externalId, entries.map((e) => externalId(e.fitid))))
     ).map((r) => r.e),
   );
 
@@ -59,7 +55,6 @@ async function buildPlan(tx: Tx, walletId: string, entries: StatementEntry[]): P
     .from(transactions)
     .where(
       and(
-        eq(transactions.walletId, walletId),
         eq(transactions.source, 'manual'),
         isNull(transactions.externalId),
         gte(transactions.occurredOn, addDays(dates[0]!, -MATCH_WINDOW_DAYS)),

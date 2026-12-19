@@ -213,6 +213,8 @@ const MESSAGES: Record<string, string> = {
   locked_description: 'A descrição desse lançamento não pode ser alterada.',
   invalid_category: 'Essa categoria não serve para esse tipo de lançamento.',
   goal_archived: 'Essa meta está arquivada.',
+  locked_wallet: 'Esse lançamento fica no Negócio, porque veio de uma cobrança ou parcela.',
+  conflict: 'Já existe esse mesmo lançamento do extrato na outra carteira.',
   last_passkey: 'Mantenha ao menos uma passkey.',
 };
 

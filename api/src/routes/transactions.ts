@@ -99,11 +99,15 @@ export async function transactionRoutes(app: FastifyInstance) {
     return reply.code(201).send(omitUser(created));
   });
 
-  // Só categoria e descrição: valor, data, tipo e carteira não mudam (apague e lance de novo).
+  // Categoria, descrição e carteira. Valor, data e tipo não mudam (apague e lance de novo).
   app.patch('/api/transactions/:id', async (req) => {
     const { id } = idParams.parse(req.params);
     const body = z
-      .object({ categoryId: uuidSchema.nullable().optional(), description: z.string().trim().max(200).optional() })
+      .object({
+        categoryId: uuidSchema.nullable().optional(),
+        description: z.string().trim().max(200).optional(),
+        walletId: uuidSchema.optional(),
+      })
       .refine((b) => Object.keys(b).length > 0, 'nada para alterar')
       .parse(req.body);
     const row = await withUser(req.userId, async (tx) => {
@@ -115,6 +119,20 @@ export async function transactionRoutes(app: FastifyInstance) {
       if (body.categoryId) {
         const [cat] = await tx.select().from(categories).where(eq(categories.id, body.categoryId)).limit(1);
         if (!cat || cat.kind !== current.kind) throw new HttpError(422, 'invalid_category');
+      }
+      // Trocar a carteira é só reclassificar (Negócio x Pessoal) quando a conta bancária é uma só.
+      if (body.walletId && body.walletId !== current.walletId) {
+        if (current.source === 'charge' || current.source === 'installment') throw new HttpError(409, 'locked_wallet');
+        const [target] = await tx.select({ id: wallets.id }).from(wallets).where(eq(wallets.id, body.walletId)).limit(1);
+        if (!target) throw new HttpError(404, 'not_found');
+        if (current.externalId) {
+          const [clash] = await tx
+            .select({ id: transactions.id })
+            .from(transactions)
+            .where(and(eq(transactions.walletId, target.id), eq(transactions.externalId, current.externalId)))
+            .limit(1);
+          if (clash) throw new HttpError(409, 'conflict');
+        }
       }
       const [updated] = await tx.update(transactions).set(body).where(eq(transactions.id, id)).returning();
       return updated ?? current;
