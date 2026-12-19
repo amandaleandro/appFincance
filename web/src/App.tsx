@@ -5,14 +5,16 @@ import { currentMonth } from './format';
 import { useLoad } from './hooks';
 import { AddSheet } from './screens/Add';
 import { Auth } from './screens/Auth';
+import { Dashboard } from './screens/Dashboard';
 import { Home } from './screens/Home';
 import { Installments } from './screens/Installments';
 import { More } from './screens/More';
 import { shouldWelcome, Welcome } from './screens/Welcome';
 
-type Tab = 'home' | 'installments' | 'more';
+type Tab = 'dash' | 'home' | 'installments' | 'more';
 const TABS: { id: Tab; label: string; icon: 'home' | 'receipt' | 'users' | 'doc' | 'more' }[] = [
-  { id: 'home', label: 'Início', icon: 'home' },
+  { id: 'dash', label: 'Painel', icon: 'home' },
+  { id: 'home', label: 'Lançamentos', icon: 'doc' },
   { id: 'installments', label: 'Agenda', icon: 'receipt' },
   { id: 'more', label: 'Mais', icon: 'more' },
 ];
@@ -37,7 +39,7 @@ export default function App() {
 }
 
 function Shell({ session, onLogout }: { session: Session; onLogout: () => void }) {
-  const [tab, setTab] = useState<Tab>('home');
+  const [tab, setTab] = useState<Tab>('dash');
   const [month, setMonth] = useState(currentMonth());
   const [adding, setAdding] = useState(false);
   const [welcome, setWelcome] = useState(shouldWelcome);
@@ -65,6 +67,7 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
       </header>
 
       <main className="screen">
+        {tab === 'dash' && <Dashboard version={version} onGo={setTab} />}
         {tab === 'home' && (
           <Home
             onGo={setTab}
@@ -80,7 +83,7 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
         {tab === 'more' && <More wallets={session.wallets} onChanged={changed} />}
       </main>
 
-      {tab === 'home' && (
+      {(tab === 'home' || tab === 'dash') && (
         <button type="button" className="fab" aria-label="Novo lançamento" onClick={() => setAdding(true)}>
           <Icon name="plus" size={26} />
         </button>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Goal, type GoalsData } from '../api';
-import { barClass, ErrorNote } from '../components';
+import { barClass, ErrorNote, MoneyInput } from '../components';
 import { formatBRL, parseBRL, todayISO } from '../format';
 import { useLoad } from '../hooks';
 import { EditGoal } from './EditPanels';
@@ -160,7 +160,7 @@ function GoalRow({ goal: g, onChanged, onArchive }: { goal: Goal; onChanged: () 
         >
           <label className="field">
             Quanto guardou (R$)
-            <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0,00" autoFocus />
+            <MoneyInput value={amount} onChange={setAmount} placeholder="0,00" autoFocus />
           </label>
           <div className="actions">
             <button type="submit" className="btn primary" disabled={busy}>
@@ -227,7 +227,7 @@ function NewGoal({ onSaved }: { onSaved: () => void }) {
       <div className="grid2">
         <label className="field">
           Valor (R$)
-          <input value={target} onChange={(e) => setTarget(e.target.value)} inputMode="decimal" placeholder="0,00" required />
+          <MoneyInput value={target} onChange={setTarget} placeholder="0,00" required />
         </label>
         <label className="field">
           Até quando

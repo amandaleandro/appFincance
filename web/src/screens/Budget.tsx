@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Budget as BudgetData, type BudgetSuggestions } from '../api';
-import { ErrorNote, limitClass, MonthNav } from '../components';
+import { ErrorNote, limitClass, MonthNav, MoneyInput } from '../components';
 import { currentMonth, formatBRL, parseBRL } from '../format';
 import { useLoad } from '../hooks';
 
@@ -138,7 +138,7 @@ export function BudgetScreen() {
                 >
                   <label className="field">
                     Limite mensal (R$)
-                    <input value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" placeholder="0,00" />
+                    <MoneyInput value={value} onChange={setValue} placeholder="0,00" />
                   </label>
                   <div className="actions">
                     <button type="submit" className="btn primary" disabled={busy}>

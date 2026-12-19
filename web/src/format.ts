@@ -55,3 +55,15 @@ export function whatsappLink(phone: string | null | undefined, text: string): st
   const withCountry = digits.startsWith('55') && digits.length >= 12 ? digits : `55${digits}`;
   return `https://wa.me/${withCountry}?text=${encodeURIComponent(text)}`;
 }
+
+const money = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/**
+ * Máscara de valor: só os dígitos contam e os dois últimos são os centavos
+ * ("1000000" vira "10.000,00"). Assim dá para digitar valor grande no teclado numérico do iPhone.
+ */
+export function maskMoney(raw: string): string {
+  const digits = raw.replace(/\D/g, '').replace(/^0+/, '').slice(0, 11);
+  if (!digits) return '';
+  return money.format(Number(digits) / 100);
+}

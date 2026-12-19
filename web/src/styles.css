@@ -404,7 +404,7 @@ button.icon {
   max-width: 560px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   background: var(--card);
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
@@ -933,4 +933,20 @@ a.row {
 }
 a.row .small {
   text-decoration: none;
+}
+
+.quote {
+  margin: 0.25rem 0 0;
+  font-size: 1.15rem;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.dash-h {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.between:has(.dash-h) {
+  margin: 1rem 0 0.4rem;
 }

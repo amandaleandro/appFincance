@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { currentMonth, dayMonth, parseBRL, shiftMonth, whatsappLink } from './format';
+import { currentMonth, dayMonth, maskMoney, parseBRL, shiftMonth, whatsappLink } from './format';
+import { phraseOfTheDay } from './motivation';
 
 describe('parseBRL', () => {
   it('entende formatos brasileiros e simples', () => {
@@ -44,5 +45,28 @@ describe('whatsappLink', () => {
     expect(whatsappLink('', 'x')).toBeNull();
     expect(whatsappLink('1234', 'x')).toBeNull();
     expect(whatsappLink(null, 'x')).toBeNull();
+  });
+});
+
+describe('máscara de valor', () => {
+  it('monta o valor só com dígitos, até valores grandes', () => {
+    expect(maskMoney('')).toBe('');
+    expect(maskMoney('5')).toBe('0,05');
+    expect(maskMoney('1000')).toBe('10,00');
+    expect(maskMoney('1000000')).toBe('10.000,00');
+    expect(maskMoney('10.000,00')).toBe('10.000,00');
+    expect(maskMoney('000')).toBe('');
+  });
+  it('o que a máscara gera volta certo para centavos', () => {
+    expect(parseBRL('10.000,00')).toBe(1_000_000);
+    expect(parseBRL(maskMoney('123456789'))).toBe(123_456_789);
+  });
+});
+
+describe('frase do dia', () => {
+  it('é a mesma no dia todo e muda no dia seguinte', () => {
+    const a = phraseOfTheDay(new Date(2026, 11, 19, 8));
+    expect(phraseOfTheDay(new Date(2026, 11, 19, 22))).toBe(a);
+    expect(phraseOfTheDay(new Date(2026, 11, 20, 8))).not.toBe(a);
   });
 });

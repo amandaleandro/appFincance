@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Category, type Wallet } from '../api';
-import { CategorySelect, ErrorNote } from '../components';
+import { CategorySelect, ErrorNote, MoneyInput } from '../components';
 import { parseBRL, todayISO } from '../format';
 
 interface Props {
@@ -70,11 +70,11 @@ export function AddSheet({ wallets, categories, onClose, onSaved }: Props) {
 
         <label className="field">
           Valor (R$)
-          <input
+          <MoneyInput
             className="amount-input"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            inputMode="decimal"
+            onChange={setAmount}
+           
             placeholder="0,00"
             autoFocus
             required

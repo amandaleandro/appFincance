@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Goal, type Investment } from '../api';
-import { ErrorNote } from '../components';
+import { ErrorNote, MoneyInput } from '../components';
 import { dayMonth, formatBRL, parseBRL } from '../format';
 
 const toInput = (cents: number) => (cents / 100).toFixed(2).replace('.', ',');
@@ -53,7 +53,7 @@ function HistoryRow({
       <ErrorNote message={error} />
       <label className="field">
         Valor
-        <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <MoneyInput value={amount} onChange={setAmount} />
       </label>
       <label className="field">
         Data
@@ -197,7 +197,7 @@ export function EditGoal({ goal, onDone }: { goal: Goal; onDone: () => void }) {
         </label>
         <label className="field">
           Valor da meta
-          <input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} required />
+          <MoneyInput value={target} onChange={setTarget} required />
         </label>
         <label className="field">
           Prazo

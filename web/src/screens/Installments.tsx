@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Category, type OpenInstallment, type OpenInstallments } from '../api';
-import { CategorySelect, ErrorNote, Icon } from '../components';
+import { CategorySelect, ErrorNote, Icon, MoneyInput } from '../components';
 import { dayMonth, formatBRL, monthLabel, parseBRL, todayISO } from '../format';
 import { useLoad } from '../hooks';
 
@@ -273,7 +273,7 @@ function NewInstallments({ onSaved }: { onSaved: () => void }) {
       <div className="grid2">
         <label className="field">
           {repeat === 'once' ? 'Valor (R$)' : repeat === 'monthly' ? 'Valor por mês (R$)' : 'Valor de cada (R$)'}
-          <input value={each} onChange={(e) => setEach(e.target.value)} inputMode="decimal" placeholder="0,00" required />
+          <MoneyInput value={each} onChange={setEach} placeholder="0,00" required />
         </label>
         {repeat !== 'once' && (
           <label className="field">
@@ -334,7 +334,7 @@ function EditInstallment({ item, categories, onDone }: { item: OpenInstallment; 
       </label>
       <label className="field">
         Valor desta parcela
-        <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+        <MoneyInput value={amount} onChange={setAmount} required />
       </label>
       {item.totalCount > 1 && item.number < item.totalCount && (
         <label className="row">

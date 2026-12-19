@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Category, type Tx } from '../api';
-import { CategorySelect, ErrorNote } from '../components';
+import { CategorySelect, ErrorNote, MoneyInput } from '../components';
 import { parseBRL } from '../format';
 
 export function EditTx({ tx, categories, onSaved, onDelete }: { tx: Tx; categories: Category[]; onSaved: () => void; onDelete: () => void }) {
@@ -63,7 +63,7 @@ export function EditTx({ tx, categories, onSaved, onDelete }: { tx: Tx; categori
           </div>
           <label className="field">
             Valor
-            <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+            <MoneyInput value={amount} onChange={setAmount} required />
           </label>
           <label className="field">
             Descrição

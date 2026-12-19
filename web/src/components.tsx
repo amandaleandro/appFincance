@@ -1,3 +1,4 @@
+import { maskMoney } from './format';
 import type { Category } from './api';
 import type { ReactNode } from 'react';
 import { monthLabel, shiftMonth } from './format';
@@ -125,5 +126,23 @@ export function CategorySelect({
         );
       })}
     </select>
+  );
+}
+
+/** Campo de valor com máscara: digite só números e ele monta "10.000,00". */
+export function MoneyInput({
+  value,
+  onChange,
+  ...rest
+}: { value: string; onChange: (v: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
+  return (
+    <input
+      {...rest}
+      inputMode="numeric"
+      autoComplete="off"
+      placeholder={rest.placeholder ?? '0,00'}
+      value={value && /^\d+([.,]\d{1,2})?$/.test(value) ? maskMoney(String(Math.round(Number(value.replace(',', '.')) * 100))) : value}
+      onChange={(e) => onChange(maskMoney(e.target.value))}
+    />
   );
 }

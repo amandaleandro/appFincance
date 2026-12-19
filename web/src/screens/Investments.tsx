@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Investment, type InvestmentsData } from '../api';
-import { ErrorNote } from '../components';
+import { ErrorNote, MoneyInput } from '../components';
 import { dayMonth, formatBRL, parseBRL, todayISO } from '../format';
 import { useLoad } from '../hooks';
 import { EditInvestment } from './EditPanels';
@@ -133,7 +133,7 @@ function InvestmentRow({ inv, onChanged }: { inv: Investment; onChanged: () => v
         >
           <label className="field">
             {label[mode]}
-            <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0,00" autoFocus />
+            <MoneyInput value={amount} onChange={setAmount} placeholder="0,00" autoFocus />
           </label>
           <div className="actions">
             <button type="submit" className="btn primary" disabled={busy}>
