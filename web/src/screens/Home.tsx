@@ -22,6 +22,16 @@ export function Home({ month, onMonth, version, wallets, categories, onChanged }
   const walletName = (id: string) => wallets.find((w) => w.id === id)?.name ?? '';
   const categoryName = (id: string | null) => categories.find((c) => c.id === id)?.name;
 
+  async function setCategory(id: string, categoryId: string) {
+    setError(undefined);
+    try {
+      await api.patch(`/api/transactions/${id}`, { categoryId: categoryId || null });
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
   async function remove(id: string) {
     setError(undefined);
     try {
@@ -87,16 +97,34 @@ export function Home({ month, onMonth, version, wallets, categories, onChanged }
                 {t.kind === 'income' ? '+' : '−'} {formatBRL(t.amountCents)}
               </span>
             </button>
-            {openId === t.id &&
-              (t.source === 'charge' ? (
-                <p className="small muted pad">Veio de uma cobrança paga. Para desfazer, cancele a cobrança.</p>
-              ) : (
-                <div className="pad">
+            {openId === t.id && (
+              <div className="pad stack">
+                <label className="field">
+                  Categoria
+                  <select value={t.categoryId ?? ''} onChange={(e) => setCategory(t.id, e.target.value)}>
+                    <option value="">Sem categoria</option>
+                    {categories
+                      .filter((c) => c.kind === t.kind)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                {t.source === 'charge' && (
+                  <p className="small muted">Veio de uma cobrança paga. Para desfazer, cancele a cobrança.</p>
+                )}
+                {t.source === 'installment' && (
+                  <p className="small muted">Veio de uma parcela de contrato. Para desfazer, cancele a parcela.</p>
+                )}
+                {t.source !== 'charge' && t.source !== 'installment' && (
                   <button type="button" className="btn danger-btn" onClick={() => remove(t.id)}>
                     Apagar lançamento
                   </button>
-                </div>
-              ))}
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ul>

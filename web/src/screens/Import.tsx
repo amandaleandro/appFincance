@@ -1,0 +1,224 @@
+import { useRef, useState } from 'react';
+import { api, errorMessage, type ImportItem, type ImportPreview, type ImportResult, type Wallet } from '../api';
+import { ErrorNote } from '../components';
+import { dayMonth, formatBRL } from '../format';
+
+const MAX_BYTES = 2_000_000;
+
+/** Lê o arquivo como UTF-8 e, se não for válido, como Windows-1252 (comum em OFX antigo). */
+async function readText(file: File): Promise<string> {
+  const buf = await file.arrayBuffer();
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+  } catch {
+    return new TextDecoder('windows-1252').decode(buf);
+  }
+}
+
+const STATUS: Record<ImportItem['status'], string> = {
+  new: 'Novo',
+  duplicate: 'Já importado',
+  match: 'Confere com um lançamento seu',
+};
+
+export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () => void }) {
+  const [walletId, setWalletId] = useState(wallets.find((w) => w.kind === 'personal')?.id ?? wallets[0]?.id ?? '');
+  const [content, setContent] = useState<string>();
+  const [fileName, setFileName] = useState<string>();
+  const [preview, setPreview] = useState<ImportPreview>();
+  const [overrides, setOverrides] = useState<Record<string, 'new' | 'skip'>>({});
+  const [result, setResult] = useState<ImportResult>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const input = useRef<HTMLInputElement>(null);
+
+  function reset() {
+    setContent(undefined);
+    setFileName(undefined);
+    setPreview(undefined);
+    setOverrides({});
+    setResult(undefined);
+    setError(undefined);
+    if (input.current) input.current.value = '';
+  }
+
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setError(undefined);
+    setResult(undefined);
+    setPreview(undefined);
+    setOverrides({});
+    if (file.size > MAX_BYTES) return setError('Arquivo grande demais. Exporte um período menor.');
+    setBusy(true);
+    try {
+      const text = await readText(file);
+      setContent(text);
+      setFileName(file.name);
+      setPreview(await api.post<ImportPreview>('/api/imports/preview', { walletId, content: text }));
+    } catch (err) {
+      setError(errorMessage(err));
+      setContent(undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeWallet(id: string) {
+    setWalletId(id);
+    setResult(undefined);
+    if (!content) return;
+    setBusy(true);
+    try {
+      setPreview(await api.post<ImportPreview>('/api/imports/preview', { walletId: id, content }));
+      setOverrides({});
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirm() {
+    if (!content) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      setResult(await api.post<ImportResult>('/api/imports/confirm', { walletId, content, overrides }));
+      setPreview(undefined);
+      setContent(undefined);
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const toggle = (fitid: string, value: 'new' | 'skip') =>
+    setOverrides((o) => {
+      const next = { ...o };
+      if (next[fitid] === value) delete next[fitid];
+      else next[fitid] = value;
+      return next;
+    });
+
+  const pending = preview ? preview.items.filter((i) => i.status !== 'duplicate') : [];
+
+  return (
+    <>
+      <h2>Importar extrato</h2>
+      <p className="muted">
+        Envie o arquivo OFX (ou CSV) exportado pelo Nubank. O app confere com o que você já lançou à mão e não duplica.
+        Pode repetir o mesmo arquivo sem medo.
+      </p>
+
+      <label className="field">
+        Carteira
+        <select value={walletId} onChange={(e) => void changeWallet(e.target.value)} disabled={busy}>
+          {wallets.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        Arquivo do extrato
+        <input
+          ref={input}
+          type="file"
+          accept=".ofx,.csv,.txt,text/csv,text/plain,application/x-ofx"
+          disabled={busy}
+          onChange={(e) => void pick(e.target.files?.[0])}
+        />
+      </label>
+
+      <ErrorNote message={error} />
+      {busy && <p className="muted">Lendo…</p>}
+
+      {result && (
+        <section className="card" role="status">
+          <strong>Importação concluída</strong>
+          <p>
+            {result.imported} lançada(s), {result.reconciled} conciliada(s) com lançamentos seus
+            {result.skipped > 0 ? `, ${result.skipped} pulada(s)` : ''}
+            {result.duplicates > 0 ? `, ${result.duplicates} já existiam` : ''}.
+          </p>
+          <p className="small muted">As novas entram sem categoria. Toque em um lançamento no Início para classificar.</p>
+          <button type="button" className="btn" onClick={reset}>
+            Importar outro
+          </button>
+        </section>
+      )}
+
+      {preview && (
+        <>
+          <section className="card">
+            <strong>{fileName}</strong>
+            <div className="grid3">
+              <div>
+                <div className="small muted">Novos</div>
+                <strong>{preview.counts.new}</strong>
+              </div>
+              <div>
+                <div className="small muted">Conferem</div>
+                <strong>{preview.counts.match}</strong>
+              </div>
+              <div>
+                <div className="small muted">Já importados</div>
+                <strong>{preview.counts.duplicate}</strong>
+              </div>
+            </div>
+          </section>
+
+          <ul className="list">
+            {pending.map((i) => (
+              <li key={i.fitid} className={overrides[i.fitid] === 'skip' ? 'inactive' : ''}>
+                <div className="row static">
+                  <span className="date">{dayMonth(i.date)}</span>
+                  <span className="grow">
+                    <span>{i.memo || (i.kind === 'income' ? 'Entrada' : 'Saída')}</span>
+                    <span className="small muted">
+                      {STATUS[i.status]}
+                      {i.match ? ` (${dayMonth(i.match.occurredOn)}, ${i.match.description || 'sem descrição'})` : ''}
+                    </span>
+                  </span>
+                  <span className={i.kind === 'income' ? 'ok amount' : 'amount'}>
+                    {i.kind === 'income' ? '+' : '−'} {formatBRL(i.amountCents)}
+                  </span>
+                </div>
+                <div className="pad actions">
+                  {i.status === 'match' ? (
+                    <label className="small">
+                      <input
+                        type="checkbox"
+                        checked={overrides[i.fitid] === 'new'}
+                        onChange={() => toggle(i.fitid, 'new')}
+                      />{' '}
+                      É outro lançamento, não o mesmo
+                    </label>
+                  ) : null}
+                  <label className="small">
+                    <input type="checkbox" checked={overrides[i.fitid] === 'skip'} onChange={() => toggle(i.fitid, 'skip')} />{' '}
+                    Pular
+                  </label>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          {pending.length === 0 ? (
+            <p className="muted">Tudo neste arquivo já estava importado.</p>
+          ) : (
+            <button type="button" className="btn primary wide" disabled={busy} onClick={() => void confirm()}>
+              Confirmar importação
+            </button>
+          )}
+          <button type="button" className="link" onClick={reset}>
+            Cancelar
+          </button>
+        </>
+      )}
+    </>
+  );
+}

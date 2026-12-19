@@ -52,7 +52,28 @@ export interface Tx {
   amountCents: number;
   occurredOn: string;
   description: string;
-  source: 'manual' | 'charge' | 'import';
+  source: 'manual' | 'charge' | 'import' | 'installment';
+}
+export interface ImportItem {
+  fitid: string;
+  date: string;
+  kind: 'income' | 'expense';
+  amountCents: number;
+  memo: string;
+  status: 'new' | 'duplicate' | 'match';
+  match: { id: string; occurredOn: string; description: string } | null;
+}
+export interface ImportPreview {
+  format: 'ofx' | 'csv';
+  total: number;
+  counts: { new: number; duplicate: number; match: number };
+  items: ImportItem[];
+}
+export interface ImportResult {
+  imported: number;
+  reconciled: number;
+  skipped: number;
+  duplicates: number;
 }
 export interface Student {
   id: string;
@@ -145,6 +166,11 @@ const MESSAGES: Record<string, string> = {
   installment_canceled: 'Essa parcela foi cancelada.',
   installment_paid: 'Essa parcela já foi paga.',
   contract_canceled: 'Esse contrato foi cancelado.',
+  invalid_statement: 'Não consegui ler esse arquivo. Use o OFX ou o CSV exportado pelo Nubank.',
+  empty_statement: 'O arquivo não tem nenhuma movimentação.',
+  statement_too_large: 'Arquivo grande demais. Exporte um período menor.',
+  locked_description: 'A descrição desse lançamento não pode ser alterada.',
+  invalid_category: 'Essa categoria não serve para esse tipo de lançamento.',
   last_passkey: 'Mantenha ao menos uma passkey.',
 };
 

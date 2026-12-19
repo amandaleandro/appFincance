@@ -13,6 +13,7 @@ import type { Database } from './db/client.js';
 import { HttpError } from './lib/http.js';
 import { chargeRoutes } from './routes/charges.js';
 import { contractRoutes } from './routes/contracts.js';
+import { importRoutes } from './routes/imports.js';
 import { studentRoutes } from './routes/students.js';
 import { summaryRoutes } from './routes/summary.js';
 import { transactionRoutes } from './routes/transactions.js';
@@ -106,6 +107,7 @@ export async function buildApp({ config, database, webRoot }: BuildOptions) {
     await scope.register(studentRoutes);
     await scope.register(chargeRoutes);
     await scope.register(contractRoutes);
+    await scope.register(importRoutes);
   });
 
   if (webRoot && fs.existsSync(path.join(webRoot, 'index.html'))) {

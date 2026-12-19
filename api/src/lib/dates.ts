@@ -45,3 +45,15 @@ export function splitEqual(total: number, count: number): number[] {
   const rest = total - base * count;
   return Array.from({ length: count }, (_, i) => base + (i < rest ? 1 : 0));
 }
+
+/** Soma dias a uma data YYYY-MM-DD. */
+export function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Diferença em dias inteiros entre duas datas YYYY-MM-DD (b - a). */
+export function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+}

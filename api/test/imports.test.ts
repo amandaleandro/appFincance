@@ -1,0 +1,182 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { setup } from './helpers.js';
+
+type Ctx = Awaited<ReturnType<typeof setup>>;
+let ctx: Ctx;
+
+beforeAll(async () => {
+  ctx = await setup();
+});
+afterAll(async () => {
+  await ctx.close();
+});
+
+const ofx = (...rows: { id: string; date: string; amount: string; memo?: string }[]) =>
+  `<OFX><BANKTRANLIST>${rows
+    .map(
+      (r) =>
+        `<STMTTRN><TRNTYPE>OTHER<DTPOSTED>${r.date}120000<TRNAMT>${r.amount}<FITID>${r.id}<MEMO>${r.memo ?? 'mov'}</STMTTRN>`,
+    )
+    .join('')}</BANKTRANLIST></OFX>`;
+
+async function wallet(cookie: string, kind: 'business' | 'personal' = 'personal') {
+  const res = await ctx.call('GET', '/api/wallets', { cookie });
+  return res.json.items.find((w: { kind: string }) => w.kind === kind).id as string;
+}
+async function addManual(cookie: string, walletId: string, kind: 'income' | 'expense', amountCents: number, occurredOn: string) {
+  const res = await ctx.call('POST', '/api/transactions', {
+    cookie,
+    body: { walletId, kind, amountCents, occurredOn, description: 'manual' },
+  });
+  expect(res.status).toBe(201);
+  return res.json.id as string;
+}
+async function list(cookie: string, month = '2026-12', walletId?: string) {
+  const q = walletId ? `&walletId=${walletId}` : '';
+  return (await ctx.call('GET', `/api/transactions?month=${month}${q}`, { cookie })).json.items as {
+    id: string;
+    kind: string;
+    amountCents: number;
+    source: string;
+    description: string;
+    externalId: string | null;
+    categoryId: string | null;
+  }[];
+}
+const preview = (cookie: string, walletId: string, content: string) =>
+  ctx.call('POST', '/api/imports/preview', { cookie, body: { walletId, content } });
+const confirm = (cookie: string, walletId: string, content: string, overrides: Record<string, string> = {}) =>
+  ctx.call('POST', '/api/imports/confirm', { cookie, body: { walletId, content, overrides } });
+
+describe('importação de extrato', () => {
+  it('a prévia separa novo, duplicado e conciliável, sem gravar nada', async () => {
+    const u = await ctx.newUser('imp1@example.com');
+    const w = await wallet(u.cookie);
+    const manualId = await addManual(u.cookie, w, 'expense', 4590, '2026-12-14');
+    const file = ofx(
+      { id: 'f1', date: '20261215', amount: '-45.90', memo: 'Mercado' },
+      { id: 'f2', date: '20261216', amount: '1500.00', memo: 'Pix' },
+    );
+    const res = await preview(u.cookie, w, file);
+    expect(res.status).toBe(200);
+    expect(res.json.counts).toEqual({ new: 1, duplicate: 0, match: 1 });
+    const f1 = res.json.items.find((i: { fitid: string }) => i.fitid === 'f1');
+    expect(f1).toMatchObject({ status: 'match', kind: 'expense', amountCents: 4590 });
+    expect(f1.match.id).toBe(manualId);
+    expect(await list(u.cookie)).toHaveLength(1); // nada gravado
+  });
+
+  it('confirmar concilia o manual, importa o novo e é idempotente', async () => {
+    const u = await ctx.newUser('imp2@example.com');
+    const w = await wallet(u.cookie);
+    await addManual(u.cookie, w, 'expense', 4590, '2026-12-14');
+    const file = ofx(
+      { id: 'g1', date: '20261215', amount: '-45.90' },
+      { id: 'g2', date: '20261216', amount: '1500.00', memo: 'Pix da atlética' },
+    );
+    const first = await confirm(u.cookie, w, file);
+    expect(first.json).toEqual({ imported: 1, reconciled: 1, skipped: 0, duplicates: 0 });
+    const again = await confirm(u.cookie, w, file);
+    expect(again.json).toEqual({ imported: 0, reconciled: 0, skipped: 0, duplicates: 2 });
+
+    const all = await list(u.cookie);
+    expect(all).toHaveLength(2); // o manual não foi duplicado
+    const imported = all.find((t) => t.source === 'import')!;
+    expect(imported).toMatchObject({ kind: 'income', amountCents: 150000, description: 'Pix da atlética' });
+    expect(all.find((t) => t.source === 'manual')!.externalId).toBe('stmt:g1');
+  });
+
+  it('cada lançamento manual concilia com uma única linha do extrato', async () => {
+    const u = await ctx.newUser('imp3@example.com');
+    const w = await wallet(u.cookie);
+    await addManual(u.cookie, w, 'expense', 1000, '2026-12-10');
+    const file = ofx({ id: 'h1', date: '20261210', amount: '-10.00' }, { id: 'h2', date: '20261210', amount: '-10.00' });
+    const res = await confirm(u.cookie, w, file);
+    expect(res.json).toMatchObject({ imported: 1, reconciled: 1 });
+    expect(await list(u.cookie)).toHaveLength(2);
+  });
+
+  it('não concilia fora da janela de 3 dias nem com valor ou tipo diferente', async () => {
+    const u = await ctx.newUser('imp4@example.com');
+    const w = await wallet(u.cookie);
+    await addManual(u.cookie, w, 'expense', 1000, '2026-12-01');
+    await addManual(u.cookie, w, 'income', 2000, '2026-12-20');
+    const file = ofx(
+      { id: 'i1', date: '20261205', amount: '-10.00' }, // 4 dias
+      { id: 'i2', date: '20261220', amount: '-20.00' }, // tipo diferente
+      { id: 'i3', date: '20261220', amount: '20.01' }, // valor diferente
+    );
+    const res = await preview(u.cookie, w, file);
+    expect(res.json.counts).toEqual({ new: 3, duplicate: 0, match: 0 });
+  });
+
+  it('permite tratar uma conciliação como novo ou pular uma linha', async () => {
+    const u = await ctx.newUser('imp5@example.com');
+    const w = await wallet(u.cookie);
+    await addManual(u.cookie, w, 'expense', 500, '2026-12-05');
+    const file = ofx(
+      { id: 'j1', date: '20261205', amount: '-5.00' },
+      { id: 'j2', date: '20261206', amount: '-7.00' },
+    );
+    const res = await confirm(u.cookie, w, file, { j1: 'new', j2: 'skip' });
+    expect(res.json).toEqual({ imported: 1, reconciled: 0, skipped: 1, duplicates: 0 });
+    expect(await list(u.cookie)).toHaveLength(2);
+  });
+
+  it('importar em uma carteira não toca na outra nem na de outro usuário', async () => {
+    const a = await ctx.newUser('imp6a@example.com');
+    const b = await ctx.newUser('imp6b@example.com');
+    const wa = await wallet(a.cookie);
+    const wb = await wallet(b.cookie);
+    await addManual(b.cookie, wb, 'expense', 3000, '2026-12-05');
+    const file = ofx({ id: 'k1', date: '20261205', amount: '-30.00' });
+
+    expect((await preview(a.cookie, wb, file)).status).toBe(404); // carteira alheia
+    expect((await confirm(a.cookie, wb, file)).status).toBe(404);
+    const res = await confirm(a.cookie, wa, file); // o manual do B não concilia com o A
+    expect(res.json).toMatchObject({ imported: 1, reconciled: 0 });
+    expect((await list(b.cookie))[0]!.externalId).toBeNull();
+    // o mesmo FITID em outra carteira/usuário não é duplicado
+    expect((await confirm(b.cookie, wb, file)).json).toMatchObject({ reconciled: 1 });
+  });
+
+  it('recusa arquivo inválido, exige sessão e Origin', async () => {
+    const u = await ctx.newUser('imp7@example.com');
+    const w = await wallet(u.cookie);
+    expect((await preview(u.cookie, w, 'isto não é um extrato')).status).toBe(400);
+    expect((await preview(u.cookie, w, '<OFX><STMTTRN><DTPOSTED>20261301<TRNAMT>1<FITID>x</STMTTRN></OFX>')).status).toBe(400);
+    expect((await ctx.call('POST', '/api/imports/preview', { body: { walletId: w, content: 'x' } })).status).toBe(401);
+    const noOrigin = await ctx.call('POST', '/api/imports/confirm', {
+      cookie: u.cookie,
+      origin: null,
+      body: { walletId: w, content: ofx({ id: 'z', date: '20261201', amount: '-1.00' }) },
+    });
+    expect(noOrigin.status).toBe(403);
+    expect(await list(u.cookie, '2026-12')).toHaveLength(0);
+  });
+});
+
+describe('editar lançamento', () => {
+  it('muda a categoria, respeitando o tipo, e só do próprio usuário', async () => {
+    const a = await ctx.newUser('edit1@example.com');
+    const b = await ctx.newUser('edit2@example.com');
+    const w = await wallet(a.cookie);
+    const id = await addManual(a.cookie, w, 'expense', 800, '2026-12-02');
+    const cats = (await ctx.call('GET', '/api/categories', { cookie: a.cookie })).json.items as {
+      id: string;
+      name: string;
+      kind: string;
+    }[];
+    const food = cats.find((c) => c.name === 'Alimentação')!;
+    const income = cats.find((c) => c.kind === 'income')!;
+
+    expect((await ctx.call('PATCH', `/api/transactions/${id}`, { cookie: a.cookie, body: { categoryId: food.id } })).status).toBe(200);
+    expect((await list(a.cookie))[0]!.categoryId).toBe(food.id);
+    expect((await ctx.call('PATCH', `/api/transactions/${id}`, { cookie: a.cookie, body: { categoryId: income.id } })).status).toBe(422);
+    expect((await ctx.call('PATCH', `/api/transactions/${id}`, { cookie: b.cookie, body: { description: 'invadido' } })).status).toBe(404);
+    expect((await ctx.call('PATCH', `/api/transactions/${id}`, { cookie: a.cookie, body: {} })).status).toBe(400);
+    // valor não é editável: o campo é ignorado pela validação
+    await ctx.call('PATCH', `/api/transactions/${id}`, { cookie: a.cookie, body: { description: 'novo', amountCents: 1 } });
+    expect((await list(a.cookie))[0]).toMatchObject({ description: 'novo', amountCents: 800 });
+  });
+});
