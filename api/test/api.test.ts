@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { wallets } from '../src/db/schema.js';
+import { passkeyCredentials, wallets } from '../src/db/schema.js';
 import { setup } from './helpers.js';
 
 type Ctx = Awaited<ReturnType<typeof setup>>;
@@ -251,5 +251,59 @@ describe('alunos e cobranças', () => {
     expect((await ctx.call('GET', '/api/charges?month=2020-03', { cookie: b.cookie })).json.items).toHaveLength(0);
     expect((await ctx.call('POST', `/api/charges/${chargeId}/pay`, { cookie: b.cookie, body: {} })).status).toBe(404);
     expect((await ctx.call('POST', '/api/charges/generate', { cookie: b.cookie, body: { month: '2020-03' } })).json.created).toBe(0);
+  });
+});
+
+describe('gerenciar passkeys', () => {
+  async function addKey(userId: string, id: string, label: string) {
+    await ctx.database.db
+      .insert(passkeyCredentials)
+      .values({ id, userId, publicKey: Buffer.from([1, 2, 3]), counter: 0, transports: [], label });
+  }
+
+  it('lista só as passkeys do próprio usuário, sem expor a chave', async () => {
+    const a = await ctx.newUser('pk-a@example.com');
+    const b = await ctx.newUser('pk-b@example.com');
+    await addKey(a.id, 'key-a1', 'iPhone');
+    await addKey(b.id, 'key-b1', 'Outro');
+    const res = await ctx.call('GET', '/api/auth/credentials', { cookie: a.cookie });
+    expect(res.status).toBe(200);
+    expect(res.json.items.map((c: { id: string }) => c.id)).toEqual(['key-a1']);
+    expect(JSON.stringify(res.json)).not.toContain('publicKey');
+  });
+
+  it('não deixa remover a última passkey nem a de outro usuário', async () => {
+    const a = await ctx.newUser('pk-c@example.com');
+    const b = await ctx.newUser('pk-d@example.com');
+    await addKey(a.id, 'key-c1', 'iPhone');
+    await addKey(b.id, 'key-d1', 'Do outro');
+    const last = await ctx.call('DELETE', '/api/auth/credentials/key-c1', { cookie: a.cookie });
+    expect(last.status).toBe(409);
+    expect(last.json.error).toBe('last_passkey');
+    const other = await ctx.call('DELETE', '/api/auth/credentials/key-d1', { cookie: a.cookie });
+    expect(other.status).toBe(404);
+  });
+
+  it('remove uma passkey quando há outra', async () => {
+    const a = await ctx.newUser('pk-e@example.com');
+    await addKey(a.id, 'key-e1', 'iPhone');
+    await addKey(a.id, 'key-e2', 'iPad');
+    const res = await ctx.call('DELETE', '/api/auth/credentials/key-e2', { cookie: a.cookie });
+    expect(res.status).toBe(204);
+    const list = await ctx.call('GET', '/api/auth/credentials', { cookie: a.cookie });
+    expect(list.json.items).toHaveLength(1);
+  });
+
+  it('exige sessão para listar e para iniciar o cadastro de outro aparelho', async () => {
+    expect((await ctx.call('GET', '/api/auth/credentials')).status).toBe(401);
+    expect((await ctx.call('POST', '/api/auth/credentials/options')).status).toBe(401);
+  });
+
+  it('options do novo aparelho exclui as passkeys já cadastradas', async () => {
+    const a = await ctx.newUser('pk-f@example.com');
+    await addKey(a.id, 'key-f1', 'iPhone');
+    const res = await ctx.call('POST', '/api/auth/credentials/options', { cookie: a.cookie });
+    expect(res.status).toBe(200);
+    expect(res.json.options.excludeCredentials.map((c: { id: string }) => c.id)).toContain('key-f1');
   });
 });
