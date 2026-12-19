@@ -198,9 +198,9 @@ describe('editar lançamento', () => {
     expect((await ctx.call('PATCH', `/api/transactions/${id}`, { cookie: a.cookie, body: { categoryId: income.id } })).status).toBe(422);
     expect((await ctx.call('PATCH', `/api/transactions/${id}`, { cookie: b.cookie, body: { description: 'invadido' } })).status).toBe(404);
     expect((await ctx.call('PATCH', `/api/transactions/${id}`, { cookie: a.cookie, body: {} })).status).toBe(400);
-    // valor não é editável: o campo é ignorado pela validação
+    // valor, data e tipo agora são editáveis
     await ctx.call('PATCH', `/api/transactions/${id}`, { cookie: a.cookie, body: { description: 'novo', amountCents: 1 } });
-    expect((await list(a.cookie))[0]).toMatchObject({ description: 'novo', amountCents: 800 });
+    expect((await list(a.cookie))[0]).toMatchObject({ description: 'novo', amountCents: 1 });
   });
 });
 

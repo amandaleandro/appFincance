@@ -263,6 +263,7 @@ const MESSAGES: Record<string, string> = {
   installment_transaction: 'Esse lançamento veio de uma parcela paga.',
   installment_canceled: 'Essa parcela foi cancelada.',
   installment_paid: 'Essa parcela já foi paga.',
+  locked_amount: 'Esse lançamento vem da Agenda: corrija o valor e a data lá.',
   installment_not_pending: 'Essa parcela já foi paga ou cancelada.',
   category_exists: 'Já existe uma categoria com esse nome.',
   category_has_children: 'Apague ou mova as subcategorias antes.',

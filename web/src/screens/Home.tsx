@@ -1,3 +1,4 @@
+import { EditTx } from './EditTx';
 import { useState } from 'react';
 import { api, errorMessage, type Budget, type Category, type OpenInstallments, type Summary, type Tx, type Wallet } from '../api';
 import { CategorySelect, ErrorNote, Icon, MonthNav } from '../components';
@@ -21,29 +22,8 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
   const open = useLoad(() => api.get<OpenInstallments>('/api/installments'), [version]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string>();
-  const [taught, setTaught] = useState<string | null>(null);
 
   const categoryName = (id: string | null) => categories.find((c) => c.id === id)?.name;
-
-  async function update(id: string, body: { categoryId?: string | null; walletId?: string }) {
-    setError(undefined);
-    try {
-      await api.patch(`/api/transactions/${id}`, body);
-      onChanged();
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  }
-
-  async function teach(id: string) {
-    setError(undefined);
-    try {
-      await api.post('/api/category-rules', { transactionId: id });
-      setTaught(id);
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  }
 
   async function remove(id: string) {
     setError(undefined);
@@ -137,28 +117,15 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
               </span>
             </button>
             {openId === t.id && (
-              <div className="pad stack">
-                <label className="field">
-                  Categoria
-                  <CategorySelect categories={categories} kind={t.kind} value={t.categoryId ?? ''} onChange={(id) => update(t.id, { categoryId: id || null })} />
-                </label>
-                {t.categoryId && t.description && (
-                  <button type="button" className="btn" disabled={taught === t.id} onClick={() => void teach(t.id)}>
-                    {taught === t.id ? 'Combinado! Vou lembrar' : 'Sempre classificar assim'}
-                  </button>
-                )}
-                {t.source === 'charge' && (
-                  <p className="small muted">Veio de uma cobrança paga. Para desfazer, cancele a cobrança.</p>
-                )}
-                {t.source === 'installment' && (
-                  <p className="small muted">Veio de uma parcela de contrato. Para desfazer, cancele a parcela.</p>
-                )}
-                {t.source !== 'charge' && t.source !== 'installment' && (
-                  <button type="button" className="btn danger-btn" onClick={() => remove(t.id)}>
-                    Apagar lançamento
-                  </button>
-                )}
-              </div>
+              <EditTx
+                tx={t}
+                categories={categories}
+                onSaved={() => {
+                  setOpenId(null);
+                  onChanged();
+                }}
+                onDelete={() => void remove(t.id)}
+              />
             )}
           </li>
         ))}

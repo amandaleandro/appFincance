@@ -101,3 +101,36 @@ describe('renomear e apagar categorias', () => {
     expect((await ctx.call('DELETE', `/api/categories/${food.id}`, { cookie: other.cookie })).status).toBe(404);
   });
 });
+
+describe('editar qualquer lançamento', () => {
+  it('muda valor, data, tipo e descrição; ao virar entrada, solta a categoria de saída', async () => {
+    const u = await ctx.newUser('tx1@example.com');
+    const w = (await ctx.call('GET', '/api/wallets', { cookie: u.cookie })).json.items[0].id as string;
+    const food = (await cats(u.cookie)).find((c) => c.name === 'Alimentação')!;
+    const tx = await ctx.call('POST', '/api/transactions', {
+      cookie: u.cookie,
+      body: { walletId: w, kind: 'expense', amountCents: 1000, occurredOn: '2026-12-10', description: 'x', categoryId: food.id },
+    });
+    const id = tx.json.id as string;
+    const a = await ctx.call('PATCH', `/api/transactions/${id}`, { cookie: u.cookie, body: { amountCents: 2550, occurredOn: '2026-12-11', description: 'y' } });
+    expect(a.json).toMatchObject({ amountCents: 2550, occurredOn: '2026-12-11', description: 'y', categoryId: food.id });
+    const b = await ctx.call('PATCH', `/api/transactions/${id}`, { cookie: u.cookie, body: { kind: 'income' } });
+    expect(b.json).toMatchObject({ kind: 'income', categoryId: null });
+    expect((await ctx.call('PATCH', `/api/transactions/${id}`, { cookie: u.cookie, body: { amountCents: 0 } })).status).toBe(400);
+    expect((await ctx.call('PATCH', `/api/transactions/${id}`, { cookie: u.cookie, body: { occurredOn: '31/12' } })).status).toBe(400);
+  });
+
+  it('o que veio de parcela da Agenda não muda valor, data nem tipo por aqui', async () => {
+    const u = await ctx.newUser('tx2@example.com');
+    await ctx.call('POST', '/api/contracts', {
+      cookie: u.cookie,
+      body: { name: 'Luz', direction: 'payable', schedule: { mode: 'equal', totalCents: 10000, count: 1, firstDueOn: '2026-12-05' } },
+    });
+    const inst = (await ctx.call('GET', '/api/installments', { cookie: u.cookie })).json.items[0].id as string;
+    await ctx.call('POST', `/api/installments/${inst}/pay`, { cookie: u.cookie, body: { paidOn: '2026-12-05' } });
+    const t = (await ctx.call('GET', '/api/transactions?month=2026-12', { cookie: u.cookie })).json.items[0];
+    expect((await ctx.call('PATCH', `/api/transactions/${t.id}`, { cookie: u.cookie, body: { amountCents: 5 } })).status).toBe(409);
+    const cat = (await cats(u.cookie)).find((c) => c.name === 'Moradia')!;
+    expect((await ctx.call('PATCH', `/api/transactions/${t.id}`, { cookie: u.cookie, body: { categoryId: cat.id } })).status).toBe(200);
+  });
+});

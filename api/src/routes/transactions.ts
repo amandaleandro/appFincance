@@ -151,7 +151,8 @@ export async function transactionRoutes(app: FastifyInstance) {
     return reply.code(201).send(omitUser(created));
   });
 
-  // Categoria, descrição e carteira. Valor, data e tipo não mudam (apague e lance de novo).
+  // Qualquer lançamento manual ou importado pode ser corrigido (valor, data, tipo, descrição, categoria).
+  // Os que vêm de parcela da Agenda só mudam de categoria: valor e data se corrigem na Agenda.
   app.patch('/api/transactions/:id', async (req) => {
     const { id } = idParams.parse(req.params);
     const body = z
@@ -159,6 +160,9 @@ export async function transactionRoutes(app: FastifyInstance) {
         categoryId: uuidSchema.nullable().optional(),
         description: z.string().trim().max(200).optional(),
         walletId: uuidSchema.optional(),
+        amountCents: centsSchema.min(1).optional(),
+        occurredOn: dateSchema.optional(),
+        kind: z.enum(['income', 'expense']).optional(),
       })
       .refine((b) => Object.keys(b).length > 0, 'nada para alterar')
       .parse(req.body);
@@ -168,9 +172,17 @@ export async function transactionRoutes(app: FastifyInstance) {
       if (body.description !== undefined && (current.source === 'charge' || current.source === 'installment')) {
         throw new HttpError(409, 'locked_description');
       }
+      const locked = current.source === 'charge' || current.source === 'installment';
+      if (locked && (body.amountCents !== undefined || body.occurredOn !== undefined || body.kind !== undefined)) {
+        throw new HttpError(409, 'locked_amount');
+      }
+      const kind = body.kind ?? current.kind;
+      const patch: Record<string, unknown> = { ...body };
       if (body.categoryId) {
         const [cat] = await tx.select().from(categories).where(eq(categories.id, body.categoryId)).limit(1);
-        if (!cat || cat.kind !== current.kind) throw new HttpError(422, 'invalid_category');
+        if (!cat || cat.kind !== kind) throw new HttpError(422, 'invalid_category');
+      } else if (body.kind && body.kind !== current.kind && body.categoryId === undefined) {
+        patch.categoryId = null; // a categoria antiga era do outro tipo
       }
       // Trocar a carteira é só reclassificar (Negócio x Pessoal) quando a conta bancária é uma só.
       if (body.walletId && body.walletId !== current.walletId) {
@@ -186,7 +198,7 @@ export async function transactionRoutes(app: FastifyInstance) {
           if (clash) throw new HttpError(409, 'conflict');
         }
       }
-      const [updated] = await tx.update(transactions).set(body).where(eq(transactions.id, id)).returning();
+      const [updated] = await tx.update(transactions).set(patch).where(eq(transactions.id, id)).returning();
       return updated ?? current;
     });
     await audit(
