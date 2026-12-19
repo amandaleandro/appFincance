@@ -1,3 +1,4 @@
+import { makePdf } from './pdf-fixture.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { setup } from './helpers.js';
 
@@ -49,6 +50,28 @@ const confirm = (cookie: string, walletId: string, content: string, overrides: R
   ctx.call('POST', '/api/imports/confirm', { cookie, body: { walletId, content, overrides } });
 
 describe('importação de extrato', () => {
+  it('aceita extrato em PDF: prévia, importação e reimportação sem duplicar', async () => {
+    const u = await ctx.newUser('imp-pdf@example.com');
+    const w = await wallet(u.cookie);
+    const pdf = makePdf([
+      '19/12/2026 Pagamento Mercado 1234567890 R$ -45,90 R$ 954,10',
+      '18/12/2026 Pix recebido Maria 1234567891 R$ 150,00 R$ 1.000,00',
+    ]);
+    const pv = await preview(u.cookie, w, pdf);
+    expect(pv.status).toBe(200);
+    expect(pv.json.format).toBe('pdf');
+    expect(pv.json.counts.new).toBe(2);
+    expect(await list(u.cookie)).toHaveLength(0);
+    const ok = await confirm(u.cookie, w, pdf);
+    expect(ok.json.imported).toBe(2);
+    const again = await confirm(u.cookie, w, pdf);
+    expect(again.json.imported).toBe(0);
+    expect(again.json.duplicates).toBe(2);
+    expect(await list(u.cookie)).toHaveLength(2);
+    const bad = await preview(u.cookie, w, 'pdf:base64,AAAA');
+    expect(bad.status).toBe(400);
+  });
+
   it('a prévia separa novo, duplicado e conciliável, sem gravar nada', async () => {
     const u = await ctx.newUser('imp1@example.com');
     const w = await wallet(u.cookie);

@@ -8,7 +8,7 @@ import { audit } from '../lib/audit.js';
 import { addDays, daysBetween } from '../lib/dates.js';
 import { HttpError, uuidSchema } from '../lib/http.js';
 import { closeIfDone } from './contracts.js';
-import { MAX_STATEMENT_CHARS, parseStatement, type StatementEntry } from '../lib/statement.js';
+import { MAX_STATEMENT_CHARS, parseStatementAny, type StatementEntry } from '../lib/statement.js';
 
 /** Quantos dias de diferença ainda contam como o "mesmo" lançamento (data do banco x data lançada). */
 const MATCH_WINDOW_DAYS = 3;
@@ -169,7 +169,7 @@ export async function importRoutes(app: FastifyInstance) {
   // Prévia: não grava nada.
   app.post('/api/imports/preview', route, async (req) => {
     const b = body.parse(req.body);
-    const { format, entries } = parseStatement(b.content);
+    const { format, entries } = await parseStatementAny(b.content);
     const items = await withUser(req.userId, (tx) => buildPlan(tx, b.walletId, entries));
     return {
       format,
@@ -197,7 +197,7 @@ export async function importRoutes(app: FastifyInstance) {
   // Idempotente: importar o mesmo arquivo de novo cai em "duplicate".
   app.post('/api/imports/confirm', route, async (req) => {
     const b = confirmBody.parse(req.body);
-    const { entries } = parseStatement(b.content);
+    const { entries } = await parseStatementAny(b.content);
 
     const result = await withUser(req.userId, async (tx) => {
       const items = await buildPlan(tx, b.walletId, entries);

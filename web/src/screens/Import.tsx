@@ -4,10 +4,18 @@ import { ErrorNote } from '../components';
 import { dayMonth, formatBRL } from '../format';
 
 const MAX_BYTES = 2_000_000;
+const MAX_PDF_BYTES = 1_000_000;
 
 /** Lê o arquivo como UTF-8 e, se não for válido, como Windows-1252 (comum em OFX antigo). */
 async function readText(file: File): Promise<string> {
   const buf = await file.arrayBuffer();
+  const head = new Uint8Array(buf.slice(0, 5));
+  if (String.fromCharCode(...head) === '%PDF-') {
+    let bin = '';
+    const bytes = new Uint8Array(buf);
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return `pdf:base64,${btoa(bin)}`;
+  }
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(buf);
   } catch {
@@ -49,7 +57,8 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
     setResult(undefined);
     setPreview(undefined);
     setOverrides({});
-    if (file.size > MAX_BYTES) return setError('Arquivo grande demais. Exporte um período menor.');
+    const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+    if (file.size > (isPdf ? MAX_PDF_BYTES : MAX_BYTES)) return setError('Arquivo grande demais. Exporte um período menor.');
     setBusy(true);
     try {
       const text = await readText(file);
@@ -132,7 +141,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
         <input
           ref={input}
           type="file"
-          accept=".ofx,.csv,.txt,text/csv,text/plain,application/x-ofx"
+          accept=".ofx,.csv,.txt,.pdf,text/csv,text/plain,application/x-ofx,application/pdf"
           disabled={busy}
           onChange={(e) => void pick(e.target.files?.[0])}
         />

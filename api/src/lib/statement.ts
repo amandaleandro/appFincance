@@ -231,3 +231,20 @@ export function parseStatement(content: string): { format: 'ofx' | 'csv'; entrie
   if (entries.length > MAX_ENTRIES) throw bad('statement_too_large');
   return { format, entries };
 }
+
+/** Igual a `parseStatement`, mas também aceita PDF (enviado como "pdf:base64,..."). */
+export async function parseStatementAny(
+  content: string,
+): Promise<{ format: 'ofx' | 'csv' | 'pdf'; entries: StatementEntry[] }> {
+  const { isPdfContent, parsePdfStatement } = await import('./pdf-statement.js');
+  if (!isPdfContent(content)) return parseStatement(content);
+  if (content.length > MAX_STATEMENT_CHARS) throw bad('statement_too_large');
+  const ids = new Set<string>();
+  const entries = (await parsePdfStatement(content)).filter((e) => {
+    if (e.amountCents === 0 || ids.has(e.fitid)) return false;
+    ids.add(e.fitid);
+    return true;
+  });
+  if (entries.length === 0) throw bad('empty_statement');
+  return { format: 'pdf', entries };
+}

@@ -66,7 +66,7 @@ export interface ImportItem {
   bill: { installmentId: string; name: string; number: number; totalCount: number; dueOn: string } | null;
 }
 export interface ImportPreview {
-  format: 'ofx' | 'csv';
+  format: 'ofx' | 'csv' | 'pdf';
   total: number;
   counts: { new: number; duplicate: number; match: number; bill: number };
   items: ImportItem[];
@@ -250,7 +250,8 @@ const MESSAGES: Record<string, string> = {
   installment_canceled: 'Essa parcela foi cancelada.',
   installment_paid: 'Essa parcela já foi paga.',
   contract_canceled: 'Esse contrato foi cancelado.',
-  invalid_statement: 'Não consegui ler esse arquivo. Use o OFX ou o CSV exportado pelo Nubank.',
+  invalid_statement: 'Não consegui ler esse arquivo. Tente o OFX ou o CSV; se for PDF, precisa ser o baixado do app (não foto ou escaneado).',
+  pdf_ambiguous: 'Não consegui saber o que é entrada e o que é saída nesse PDF. Use o OFX ou o CSV.',
   empty_statement: 'O arquivo não tem nenhuma movimentação.',
   statement_too_large: 'Arquivo grande demais. Exporte um período menor.',
   locked_description: 'A descrição desse lançamento não pode ser alterada.',
