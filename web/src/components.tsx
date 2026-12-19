@@ -78,3 +78,9 @@ export function ErrorNote({ message }: { message?: string }) {
 /** Largura da barra em passos de 10%, porque a CSP não permite estilo inline. */
 export const barClass = (done: number, total: number) =>
   `w${total > 0 ? Math.min(100, Math.max(0, Math.round((done / total) * 10) * 10)) : 0}`;
+
+/** Barra com cor: laranja a partir de 80% e vermelha ao passar do limite. */
+export const limitClass = (spent: number, limit: number) =>
+  `${barClass(spent, limit)} ${spent > limit ? 'over' : limit > 0 && spent / limit >= 0.8 ? 'warn' : ''}`.trim();
+
+export const percent = (done: number, total: number) => (total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0);

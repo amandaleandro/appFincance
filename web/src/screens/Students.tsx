@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Student } from '../api';
-import { ErrorNote } from '../components';
+import { ErrorNote, initial } from '../components';
 import { formatBRL, parseBRL } from '../format';
 import { useLoad } from '../hooks';
 
@@ -45,6 +45,7 @@ export function Students({ version, onChanged }: { version: number; onChanged: (
         {list.data?.items.map((s) => (
           <li key={s.id} className={s.active ? '' : 'inactive'}>
             <div className="row static">
+              <span className="avatar">{initial(s.name)}</span>
               <span className="grow">
                 <span>{s.name}</span>
                 <span className="small muted">
@@ -55,7 +56,7 @@ export function Students({ version, onChanged }: { version: number; onChanged: (
               <span className="amount">{formatBRL(s.amountCents)}</span>
             </div>
             <div className="pad">
-              <button type="button" className="link" onClick={() => toggle(s)}>
+              <button type="button" className="link tiny" onClick={() => toggle(s)}>
                 {s.active ? 'Desativar' : 'Reativar'}
               </button>
             </div>

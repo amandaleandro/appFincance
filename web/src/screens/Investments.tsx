@@ -37,10 +37,10 @@ export function Investments() {
       )}
 
       {data.data && active.length > 0 && (
-        <section className="card">
-          <div className="muted">Total investido</div>
-          <div className="big">{formatBRL(data.data.total.valueCents)}</div>
-          <div className="small muted">Aplicado (líquido): {formatBRL(data.data.total.investedCents)}</div>
+        <section className="hero calm">
+          <div className="hero-label">Total investido</div>
+          <div className="hero-value">{formatBRL(data.data.total.valueCents)}</div>
+          <div className="hero-sub">Aplicado (líquido): {formatBRL(data.data.total.investedCents)}</div>
         </section>
       )}
       {data.data && items.length === 0 && !adding && <p className="muted">Nenhum investimento ainda.</p>}

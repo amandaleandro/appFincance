@@ -51,10 +51,10 @@ export function Goals() {
       )}
 
       {plan && active.some((g) => !g.reached) && (
-        <section className="card">
-          <div className="muted">Para cumprir tudo no prazo</div>
-          <div className="big">{formatBRL(plan.totalMonthlyNeededCents)} por mês</div>
-          {plan.hasExpiredGoal && <p className="small danger">Há meta com prazo vencido. Ajuste a data ou arquive.</p>}
+        <section className="hero calm">
+          <div className="hero-label">Para cumprir tudo no prazo, guarde</div>
+          <div className="hero-value mid">{formatBRL(plan.totalMonthlyNeededCents)} por mês</div>
+          {plan.hasExpiredGoal && <p className="small">Há meta com prazo vencido. Ajuste a data ou arquive.</p>}
           <p className="small muted">
             {plan.averageSurplusCents === null
               ? 'Sem meses fechados com lançamentos para estimar sua sobra.'

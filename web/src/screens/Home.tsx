@@ -76,21 +76,21 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
       {s && (
         <div className="flow">
           <div className="flow-item">
-            <span className="flow-icon in">
+            <span className="flow-icon tone-in">
               <Icon name="down" size={16} />
             </span>
             <span className="small muted">Entrou</span>
             <strong className="ok">{formatBRL(totalIncome)}</strong>
           </div>
           <div className="flow-item">
-            <span className="flow-icon out">
+            <span className="flow-icon tone-out">
               <Icon name="up" size={16} />
             </span>
             <span className="small muted">Saiu</span>
             <strong>{formatBRL(totalExpense)}</strong>
           </div>
           <div className="flow-item">
-            <span className="flow-icon net">
+            <span className="flow-icon tone-net">
               <Icon name="wallet" size={16} />
             </span>
             <span className="small muted">Sobrou</span>
@@ -158,7 +158,7 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
         {txs.data?.items.map((t) => (
           <li key={t.id}>
             <button type="button" className="row" onClick={() => setOpenId(openId === t.id ? null : t.id)}>
-              <span className={t.kind === 'income' ? 'badge in' : 'badge out'}>
+              <span className={t.kind === 'income' ? 'badge tone-in' : 'badge tone-out'}>
                 <Icon name={t.kind === 'income' ? 'down' : 'up'} size={18} />
               </span>
               <span className="grow">

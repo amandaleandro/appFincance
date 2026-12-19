@@ -7,7 +7,7 @@ import {
   type ContractSummary,
   type InstallmentStatus,
 } from '../api';
-import { barClass, ErrorNote } from '../components';
+import { barClass, ErrorNote, Icon } from '../components';
 import { dayMonth, formatBRL, monthLabel, parseBRL, todayISO } from '../format';
 import { useLoad } from '../hooks';
 
@@ -65,6 +65,9 @@ export function Contracts({ version, onChanged }: { version: number; onChanged: 
         {data?.items.map((c) => (
           <li key={c.id} className={c.status === 'active' ? '' : 'inactive'}>
             <button type="button" className="row" onClick={() => setOpenId(c.id)}>
+              <span className={c.direction === 'receivable' ? 'badge tone-in' : 'badge tone-out'}>
+                <Icon name={c.direction === 'receivable' ? 'down' : 'up'} size={18} />
+              </span>
               <span className="grow">
                 <span>{c.name}</span>
                 <span className="small muted">
@@ -97,7 +100,8 @@ function Projection({ data }: { data: ContractList }) {
   const late = data.overdue.inCents + data.overdue.outCents > 0;
   return (
     <div className="card">
-      <strong>Próximos meses (parcelas pendentes)</strong>
+      <strong>Próximos meses</strong>
+      <div className="small muted">Parcelas que ainda faltam pagar ou receber</div>
       {late && (
         <p className="note danger">
           Atrasado: {formatBRL(data.overdue.inCents)} a receber e {formatBRL(data.overdue.outCents)} a pagar.

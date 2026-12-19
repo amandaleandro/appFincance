@@ -590,17 +590,17 @@ button.icon {
   margin-bottom: 0.15rem;
 }
 
-.in {
+.tone-in {
   background: var(--ok-soft);
   color: var(--ok);
 }
 
-.out {
+.tone-out {
   background: var(--danger-soft);
   color: var(--danger);
 }
 
-.net {
+.tone-net {
   background: var(--brand-soft);
   color: var(--brand);
 }
@@ -704,4 +704,87 @@ button.icon {
 
 button:active {
   opacity: 0.85;
+}
+
+.hero.negative {
+  background: linear-gradient(135deg, #b42318 0%, #991b1b 100%);
+  box-shadow: 0 8px 24px rgb(180 35 24 / 0.28);
+}
+
+.hero.calm {
+  background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+  box-shadow: 0 8px 24px rgb(29 78 216 / 0.25);
+}
+
+.hero-value.mid {
+  font-size: 2rem;
+}
+
+.progress {
+  height: 8px;
+  border-radius: 4px;
+}
+
+.progress.warn > span {
+  background: #d97706;
+}
+
+.progress.over > span {
+  background: var(--danger);
+}
+
+.pct {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.link.tiny {
+  min-height: 32px;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.pill {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.pill.in {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.pill.out {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.list li.sub {
+  padding-bottom: 0.25rem;
+}
+
+.btn.small-btn {
+  min-height: 38px;
+  padding: 0 0.85rem;
+  font-size: 0.9rem;
+}
+
+.hero .muted,
+.hero .small {
+  color: inherit;
+  opacity: 0.88;
+}
+
+.btn + .list,
+.btn + ul.list {
+  margin-top: 0.75rem;
+}
+
+p.muted + .btn {
+  margin-top: 0.25rem;
 }

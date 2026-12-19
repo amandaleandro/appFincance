@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Budget as BudgetData, type BudgetSuggestions } from '../api';
-import { barClass, ErrorNote, MonthNav } from '../components';
+import { ErrorNote, limitClass, MonthNav } from '../components';
 import { currentMonth, formatBRL, parseBRL } from '../format';
 import { useLoad } from '../hooks';
 
@@ -74,12 +74,12 @@ export function BudgetScreen() {
       {info && <p className="note">{info}</p>}
 
       {daily && (
-        <section className="card">
-          <div className="muted">Hoje você pode gastar</div>
-          <div className={daily.availableTodayCents < 0 ? 'big danger' : 'big'}>
+        <section className={daily.availableTodayCents < 0 ? 'hero negative' : 'hero'}>
+          <div className="hero-label">Hoje você pode gastar</div>
+          <div className="hero-value">
             {daily.availableTodayCents < 0 ? `−${formatBRL(-daily.availableTodayCents)}` : formatBRL(daily.availableTodayCents)}
           </div>
-          <div className="small muted">
+          <div className="hero-sub">
             {daily.availableTodayCents < 0 ? 'Você passou da cota de hoje. ' : ''}
             Cota diária {formatBRL(daily.allowanceCents)} · {daily.daysLeft} dia(s) até o fim do mês ·{' '}
             {daily.remainingCents >= 0 ? `sobram ${formatBRL(daily.remainingCents)}` : `estourou ${formatBRL(-daily.remainingCents)}`} no mês
@@ -123,7 +123,7 @@ export function BudgetScreen() {
               </button>
               {c.limitCents !== null && (
                 <div className="pad">
-                  <div className={`progress ${barClass(c.spentCents, c.limitCents)}`} role="presentation">
+                  <div className={`progress ${limitClass(c.spentCents, c.limitCents)}`} role="presentation">
                     <span />
                   </div>
                 </div>
