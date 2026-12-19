@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Budget, type Category, type OpenInstallments, type Summary, type Tx, type Wallet } from '../api';
-import { ErrorNote, Icon, MonthNav } from '../components';
+import { CategorySelect, ErrorNote, Icon, MonthNav } from '../components';
 import { currentMonth, dayMonth, formatBRL } from '../format';
 import { useLoad } from '../hooks';
 
@@ -144,16 +144,7 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
                 </label>
                 <label className="field">
                   Categoria
-                  <select value={t.categoryId ?? ''} onChange={(e) => update(t.id, { categoryId: e.target.value || null })}>
-                    <option value="">Sem categoria</option>
-                    {categories
-                      .filter((c) => c.kind === t.kind)
-                      .map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                  </select>
+                  <CategorySelect categories={categories} kind={t.kind} value={t.categoryId ?? ''} onChange={(id) => update(t.id, { categoryId: id || null })} />
                 </label>
                 {t.source === 'charge' && (
                   <p className="small muted">Veio de uma cobrança paga. Para desfazer, cancele a cobrança.</p>

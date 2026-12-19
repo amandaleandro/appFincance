@@ -82,7 +82,7 @@ describe('importação de extrato', () => {
     );
     const res = await preview(u.cookie, w, file);
     expect(res.status).toBe(200);
-    expect(res.json.counts).toEqual({ new: 1, duplicate: 0, match: 1, bill: 0 });
+    expect(res.json.counts).toEqual({ new: 1, duplicate: 0, match: 1, bill: 0, own: 0 });
     const f1 = res.json.items.find((i: { fitid: string }) => i.fitid === 'f1');
     expect(f1).toMatchObject({ status: 'match', kind: 'expense', amountCents: 4590 });
     expect(f1.match.id).toBe(manualId);
@@ -98,9 +98,9 @@ describe('importação de extrato', () => {
       { id: 'g2', date: '20261216', amount: '1500.00', memo: 'Pix da atlética' },
     );
     const first = await confirm(u.cookie, w, file);
-    expect(first.json).toEqual({ imported: 1, reconciled: 1, billsPaid: 0, skipped: 0, duplicates: 0 });
+    expect(first.json).toEqual({ imported: 1, reconciled: 1, billsPaid: 0, skipped: 0, transfers: 0, duplicates: 0 });
     const again = await confirm(u.cookie, w, file);
-    expect(again.json).toEqual({ imported: 0, reconciled: 0, billsPaid: 0, skipped: 0, duplicates: 2 });
+    expect(again.json).toEqual({ imported: 0, reconciled: 0, billsPaid: 0, skipped: 0, transfers: 0, duplicates: 2 });
 
     const all = await list(u.cookie);
     expect(all).toHaveLength(2); // o manual não foi duplicado
@@ -130,7 +130,7 @@ describe('importação de extrato', () => {
       { id: 'i3', date: '20261220', amount: '20.01' }, // valor diferente
     );
     const res = await preview(u.cookie, w, file);
-    expect(res.json.counts).toEqual({ new: 3, duplicate: 0, match: 0, bill: 0 });
+    expect(res.json.counts).toEqual({ new: 3, duplicate: 0, match: 0, bill: 0, own: 0 });
   });
 
   it('permite tratar uma conciliação como novo ou pular uma linha', async () => {
@@ -142,7 +142,7 @@ describe('importação de extrato', () => {
       { id: 'j2', date: '20261206', amount: '-7.00' },
     );
     const res = await confirm(u.cookie, w, file, { j1: 'new', j2: 'skip' });
-    expect(res.json).toEqual({ imported: 1, reconciled: 0, billsPaid: 0, skipped: 1, duplicates: 0 });
+    expect(res.json).toEqual({ imported: 1, reconciled: 0, billsPaid: 0, skipped: 1, transfers: 0, duplicates: 0 });
     expect(await list(u.cookie)).toHaveLength(2);
   });
 
@@ -215,7 +215,7 @@ describe('conta única: carteira como etiqueta', () => {
     const move = await ctx.call('PATCH', `/api/transactions/${t!.id}`, { cookie: u.cookie, body: { walletId: business } });
     expect(move.status).toBe(200);
     // o mesmo arquivo, agora apontando para a outra carteira: continua sendo duplicado
-    expect((await confirm(u.cookie, personal, file)).json).toEqual({ imported: 0, reconciled: 0, billsPaid: 0, skipped: 0, duplicates: 1 });
+    expect((await confirm(u.cookie, personal, file)).json).toEqual({ imported: 0, reconciled: 0, billsPaid: 0, skipped: 0, transfers: 0, duplicates: 1 });
     expect((await confirm(u.cookie, business, file)).json).toMatchObject({ imported: 0, duplicates: 1 });
     expect(await list(u.cookie)).toHaveLength(1);
   });
@@ -254,6 +254,70 @@ describe('conta única: carteira como etiqueta', () => {
     const fromCharge = (await list(a.cookie)).find((t) => t.source === 'charge')!;
     const res = await ctx.call('PATCH', `/api/transactions/${fromCharge.id}`, { cookie: a.cookie, body: { walletId: wa } });
     expect(res.status).toBe(409);
+  });
+
+  describe('transferências próprias e categoria automática', () => {
+    const rename = (id: string, name: string) => ctx.owner.query('update users set display_name = $1 where id = $2', [name, id]);
+
+    it('Pix entre as próprias contas fica de fora da conta, a menos que ela peça', async () => {
+      const u = await ctx.newUser('own1@example.com');
+      await rename(u.id, 'Maria Souza Lima');
+      const w = await wallet(u.cookie);
+      const file = ofx(
+        { id: 'o1', date: '20261210', amount: '-50.00', memo: 'Pix enviado Maria Souza Lima' },
+        { id: 'o2', date: '20261210', amount: '50.00', memo: 'Pix recebido MARIA SOUZA LIMA' },
+        { id: 'o3', date: '20261211', amount: '-10.00', memo: 'Padaria da esquina' },
+        { id: 'o4', date: '20261211', amount: '-5.00', memo: 'Pix enviado Maria' },
+      );
+      const pv = await preview(u.cookie, w, file);
+      expect(pv.json.counts.own).toBe(2);
+      expect(pv.json.items.map((i: { own: boolean }) => i.own)).toEqual([true, true, false, false]);
+      const ok = await confirm(u.cookie, w, file);
+      expect(ok.json).toMatchObject({ imported: 2, transfers: 2 });
+      expect(await list(u.cookie, '2026-12')).toHaveLength(2);
+      const forced = await confirm(u.cookie, w, file, { o1: 'new', o2: 'new' });
+      expect(forced.json).toMatchObject({ imported: 2, transfers: 0, duplicates: 2 });
+    });
+
+    it('sugere categoria por palavra clara e só quando a pessoa tem a categoria', async () => {
+      const u = await ctx.newUser('cat1@example.com');
+      const w = await wallet(u.cookie);
+      const file = ofx(
+        { id: 'c1', date: '20261210', amount: '-30.00', memo: 'Pagamento com Pix SUPERMERCADOS BH' },
+        { id: 'c2', date: '20261210', amount: '-20.00', memo: 'Pagamento Mercado Livre' },
+        { id: 'c3', date: '20261210', amount: '-12.00', memo: 'Pix enviado Fulano de Tal' },
+        { id: 'c4', date: '20261210', amount: '2.84', memo: 'Rendimentos' },
+      );
+      const pv = await preview(u.cookie, w, file);
+      expect(pv.json.items.map((i: { category: string | null }) => i.category)).toEqual([
+        'Alimentação › Mercado',
+        null,
+        null,
+        'Outras receitas › Rendimentos',
+      ]);
+      await confirm(u.cookie, w, file);
+      const cats = (await ctx.call('GET', '/api/categories', { cookie: u.cookie })).json.items as { id: string; name: string }[];
+      const mercado = cats.find((c) => c.name === 'Mercado')!.id;
+      const rows = await list(u.cookie, '2026-12');
+      expect(rows.filter((r) => r.categoryId === mercado)).toHaveLength(1);
+      expect(rows.filter((r) => r.categoryId === null)).toHaveLength(2);
+    });
+
+    it('PDF: o titular do cabeçalho também vale como nome da própria pessoa', async () => {
+      const u = await ctx.newUser('own2@example.com');
+      const w = await wallet(u.cookie);
+      const pdf = makePdf([
+        'EXTRATO DE CONTA',
+        'Joana Pereira Alves',
+        'Data Descricao ID da operacao Valor Saldo',
+        '10-12-2026 Pix enviado Joana Pereira Alves 187607182003 R$ -40,00 R$ 960,00',
+        '10-12-2026 Pagamento com Pix DROGARIA TESTE 187607182004 R$ -10,00 R$ 950,00',
+      ]);
+      const pv = await preview(u.cookie, w, pdf);
+      expect(pv.status).toBe(200);
+      expect(pv.json.items.map((i: { own: boolean }) => i.own)).toEqual([true, false]);
+      expect(pv.json.items[1].category).toBe('Saúde › Farmácia');
+    });
   });
 
   describe('contas a pagar', () => {

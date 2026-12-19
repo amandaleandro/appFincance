@@ -44,6 +44,7 @@ export interface Category {
   id: string;
   name: string;
   kind: 'income' | 'expense';
+  parentId: string | null;
 }
 export interface Tx {
   id: string;
@@ -64,11 +65,13 @@ export interface ImportItem {
   status: 'new' | 'duplicate' | 'match' | 'bill';
   match: { id: string; occurredOn: string; description: string } | null;
   bill: { installmentId: string; name: string; number: number; totalCount: number; dueOn: string } | null;
+  own: boolean;
+  category: string | null;
 }
 export interface ImportPreview {
   format: 'ofx' | 'csv' | 'pdf';
   total: number;
-  counts: { new: number; duplicate: number; match: number; bill: number };
+  counts: { new: number; duplicate: number; match: number; bill: number; own: number };
   items: ImportItem[];
 }
 export interface ImportResult {
@@ -76,6 +79,7 @@ export interface ImportResult {
   reconciled: number;
   billsPaid: number;
   skipped: number;
+  transfers: number;
   duplicates: number;
 }
 export interface Budget {
@@ -104,6 +108,7 @@ export interface Savings {
     sharePct: number;
     avgCents: number | null;
     overAvgPct: number | null;
+    children: { categoryId: string; name: string; spentCents: number }[];
   }[];
   commitments: { contractId: string; name: string; remaining: number; nextDueOn: string; nextCents: number; totalCents: number }[];
 }

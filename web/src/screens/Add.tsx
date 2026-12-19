@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Category, type Wallet } from '../api';
-import { ErrorNote } from '../components';
+import { CategorySelect, ErrorNote } from '../components';
 import { parseBRL, todayISO } from '../format';
 
 interface Props {
@@ -102,14 +102,7 @@ export function AddSheet({ wallets, categories, onClose, onSaved }: Props) {
 
         <label className="field">
           Categoria
-          <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            <option value="">Sem categoria</option>
-            {options.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <CategorySelect categories={categories} kind={kind} value={categoryId} onChange={setCategoryId} />
         </label>
 
         <details className="more-details">

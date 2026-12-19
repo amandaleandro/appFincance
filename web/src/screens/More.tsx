@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Wallet } from '../api';
 import { Icon } from '../components';
 import { BudgetScreen } from './Budget';
+import { Categories } from './Categories';
 import { Goals } from './Goals';
 import { Import } from './Import';
 import { Investments } from './Investments';
@@ -9,7 +10,7 @@ import { Preferences } from './Preferences';
 import { Savings } from './Savings';
 import { Security } from './Security';
 
-type View = 'menu' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'prefs' | 'security';
+type View = 'menu' | 'categories' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'prefs' | 'security';
 
 export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () => void }) {
   const [view, setView] = useState<View>('menu');
@@ -27,6 +28,18 @@ export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () 
               <span className="grow">
                 <span>Economizar</span>
                 <span className="small muted">Para onde vai o dinheiro e onde dá para cortar</span>
+              </span>
+              <Icon name="chevron" size={18} />
+            </button>
+          </li>
+          <li>
+            <button type="button" className="row" onClick={() => setView('categories')}>
+              <span className="menu-icon">
+                <Icon name="sliders" size={20} />
+              </span>
+              <span className="grow">
+                <span>Categorias</span>
+                <span className="small muted">Categorias e subcategorias dos seus gastos</span>
               </span>
               <Icon name="chevron" size={18} />
             </button>
@@ -112,6 +125,7 @@ export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () 
       <button type="button" className="link" onClick={() => setView('menu')}>
         ‹ Voltar
       </button>
+      {view === 'categories' && <Categories onChanged={onChanged} />}
       {view === 'savings' && <Savings />}
       {view === 'budget' && <BudgetScreen />}
       {view === 'goals' && <Goals />}

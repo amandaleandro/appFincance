@@ -1,3 +1,4 @@
+import type { Category } from './api';
 import type { ReactNode } from 'react';
 import { monthLabel, shiftMonth } from './format';
 
@@ -84,3 +85,44 @@ export const limitClass = (spent: number, limit: number) =>
   `${barClass(spent, limit)} ${spent > limit ? 'over' : limit > 0 && spent / limit >= 0.8 ? 'warn' : ''}`.trim();
 
 export const percent = (done: number, total: number) => (total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0);
+
+/** Lista de categorias do tipo escolhido, com as subcategorias agrupadas embaixo da categoria. */
+export function CategorySelect({
+  categories,
+  kind,
+  value,
+  onChange,
+}: {
+  categories: Category[];
+  kind: 'income' | 'expense';
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const mine = categories.filter((c) => c.kind === kind);
+  const tops = mine.filter((c) => c.parentId === null);
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Sem categoria</option>
+      {tops.map((t) => {
+        const subs = mine.filter((c) => c.parentId === t.id);
+        if (subs.length === 0) {
+          return (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          );
+        }
+        return (
+          <optgroup key={t.id} label={t.name}>
+            <option value={t.id}>{t.name} (geral)</option>
+            {subs.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </optgroup>
+        );
+      })}
+    </select>
+  );
+}

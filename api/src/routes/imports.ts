@@ -3,11 +3,12 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/client.js';
-import { transactions, wallets } from '../db/schema.js';
+import { categories, transactions, users, wallets } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { addDays, daysBetween } from '../lib/dates.js';
 import { HttpError, uuidSchema } from '../lib/http.js';
 import { closeIfDone } from './contracts.js';
+import { mentionsHolder, suggestCategory } from '../lib/categorize.js';
 import { MAX_STATEMENT_CHARS, parseStatementAny, type StatementEntry } from '../lib/statement.js';
 
 /** Quantos dias de diferença ainda contam como o "mesmo" lançamento (data do banco x data lançada). */
@@ -34,6 +35,9 @@ interface PlanItem {
   status: Status;
   match?: { id: string; occurredOn: string; description: string };
   bill?: Bill;
+  /** Pix entre contas da própria pessoa: não é gasto nem ganho, fica de fora a menos que ela peça. */
+  own?: boolean;
+  category?: { id: string; name: string };
 }
 
 const body = z.object({ walletId: uuidSchema, content: z.string().min(1).max(MAX_STATEMENT_CHARS) });
@@ -50,7 +54,13 @@ const externalId = (fitid: string) => `stmt:${fitid}`;
  * - new: não existe nada parecido.
  * Cada lançamento manual concilia com no máximo uma linha do extrato.
  */
-async function buildPlan(tx: Tx, walletId: string, entries: StatementEntry[]): Promise<PlanItem[]> {
+async function buildPlan(
+  tx: Tx,
+  userId: string,
+  walletId: string,
+  entries: StatementEntry[],
+  holder: string | null,
+): Promise<PlanItem[]> {
   const [wallet] = await tx.select({ id: wallets.id }).from(wallets).where(eq(wallets.id, walletId)).limit(1);
   if (!wallet) throw new HttpError(404, 'not_found');
 
@@ -105,7 +115,13 @@ async function buildPlan(tx: Tx, walletId: string, entries: StatementEntry[]): P
     }
   }
 
+  // Pix entre as próprias contas (nome do titular na descrição) não entra na conta.
+  const [me] = await tx.select({ name: users.displayName }).from(users).where(eq(users.id, userId)).limit(1);
+  const holders = [me?.name, holder].filter((h): h is string => !!h);
+  for (const item of items) if (item.status === 'new' && mentionsHolder(item.entry.memo, holders)) item.own = true;
+
   await matchBills(tx, items);
+  await suggestCategories(tx, items);
   return items;
 }
 
@@ -116,7 +132,7 @@ async function buildPlan(tx: Tx, walletId: string, entries: StatementEntry[]): P
  * para a mesma saída, não sugere nada (melhor não baixar a conta errada). Cada parcela casa uma vez.
  */
 async function matchBills(tx: Tx, items: PlanItem[]) {
-  const expenses = items.filter((i) => i.status === 'new');
+  const expenses = items.filter((i) => i.status === 'new' && !i.own);
   if (expenses.length === 0) return;
   const dates = expenses.map((i) => i.entry.date).sort();
   const rows = (
@@ -164,6 +180,20 @@ async function matchBills(tx: Tx, items: PlanItem[]) {
   }
 }
 
+/** Sugere a categoria pela descrição (só palavras claras) e só se a pessoa tiver essa categoria. */
+async function suggestCategories(tx: Tx, items: PlanItem[]) {
+  const cats = await tx.select({ id: categories.id, name: categories.name, kind: categories.kind, parentId: categories.parentId }).from(categories);
+  for (const item of items) {
+    if (item.status !== 'new' || item.own) continue;
+    const hit = suggestCategory(item.entry.memo, item.kind);
+    if (!hit) continue;
+    const parent = cats.find((c) => c.kind === item.kind && c.parentId === null && c.name === hit[0]);
+    if (!parent) continue;
+    const child = cats.find((c) => c.parentId === parent.id && c.name === hit[1]);
+    item.category = child ? { id: child.id, name: `${parent.name} › ${child.name}` } : { id: parent.id, name: parent.name };
+  }
+}
+
 const count = (items: PlanItem[], status: Status) => items.filter((i) => i.status === status).length;
 
 export async function importRoutes(app: FastifyInstance) {
@@ -176,8 +206,8 @@ export async function importRoutes(app: FastifyInstance) {
   // Prévia: não grava nada.
   app.post('/api/imports/preview', route, async (req) => {
     const b = body.parse(req.body);
-    const { format, entries } = await parseStatementAny(b.content);
-    const items = await withUser(req.userId, (tx) => buildPlan(tx, b.walletId, entries));
+    const { format, entries, holder } = await parseStatementAny(b.content);
+    const items = await withUser(req.userId, (tx) => buildPlan(tx, req.userId, b.walletId, entries, holder));
     return {
       format,
       total: items.length,
@@ -186,6 +216,7 @@ export async function importRoutes(app: FastifyInstance) {
         duplicate: count(items, 'duplicate'),
         match: count(items, 'match'),
         bill: count(items, 'bill'),
+        own: items.filter((i) => i.own).length,
       },
       items: items.map((i) => ({
         fitid: i.entry.fitid,
@@ -196,6 +227,8 @@ export async function importRoutes(app: FastifyInstance) {
         status: i.status,
         match: i.match ?? null,
         bill: i.bill ?? null,
+        own: i.own ?? false,
+        category: i.category?.name ?? null,
       })),
     };
   });
@@ -204,19 +237,24 @@ export async function importRoutes(app: FastifyInstance) {
   // Idempotente: importar o mesmo arquivo de novo cai em "duplicate".
   app.post('/api/imports/confirm', route, async (req) => {
     const b = confirmBody.parse(req.body);
-    const { entries } = await parseStatementAny(b.content);
+    const { entries, holder } = await parseStatementAny(b.content);
 
     const result = await withUser(req.userId, async (tx) => {
-      const items = await buildPlan(tx, b.walletId, entries);
+      const items = await buildPlan(tx, req.userId, b.walletId, entries, holder);
       let imported = 0;
       let reconciled = 0;
       let billsPaid = 0;
       let skipped = 0;
+      let transfers = 0;
       for (const item of items) {
         const override = b.overrides[item.entry.fitid];
         if (item.status === 'duplicate') continue;
         if (override === 'skip') {
           skipped++;
+          continue;
+        }
+        if (item.own && override !== 'new') {
+          transfers++;
           continue;
         }
         if (item.status === 'match' && override !== 'new' && item.match) {
@@ -258,14 +296,14 @@ export async function importRoutes(app: FastifyInstance) {
           }
         }
         const res = await tx.execute(sql`
-          insert into transactions (user_id, wallet_id, kind, amount_cents, occurred_on, description, source, external_id)
-          values (${req.userId}, ${b.walletId}, ${item.kind}, ${item.cents}, ${item.entry.date}::date,
+          insert into transactions (user_id, wallet_id, category_id, kind, amount_cents, occurred_on, description, source, external_id)
+          values (${req.userId}, ${b.walletId}, ${item.category?.id ?? null}::uuid, ${item.kind}, ${item.cents}, ${item.entry.date}::date,
                   ${item.entry.memo || (item.kind === 'income' ? 'Entrada' : 'Saída')}, 'import', ${externalId(item.entry.fitid)})
           on conflict (user_id, wallet_id, external_id) where external_id is not null do nothing
           returning id`);
         if (res.rows.length > 0) imported++;
       }
-      return { imported, reconciled, billsPaid, skipped, duplicates: count(items, 'duplicate') };
+      return { imported, reconciled, billsPaid, skipped, transfers, duplicates: count(items, 'duplicate') };
     });
 
     await audit(app.database, { userId: req.userId, action: 'import.confirm', ip: req.ip, meta: result }, req.log);

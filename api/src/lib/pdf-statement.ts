@@ -204,6 +204,15 @@ export async function pdfToLines(content: string): Promise<PdfLine[]> {
   return lines;
 }
 
-export async function parsePdfStatement(content: string): Promise<StatementEntry[]> {
-  return parsePdfLines(await pdfToLines(content));
+/** Nome do titular: a linha que vem logo depois de "EXTRATO DE CONTA", se parecer um nome. */
+export function pdfHolder(lines: PdfLine[]): string | null {
+  const texts = lines.map((l) => l.text.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const i = texts.findIndex((t) => /^extrato de conta/i.test(t));
+  const next = i >= 0 ? texts[i + 1] : undefined;
+  return next && !/\d/.test(next) && next.split(' ').length >= 2 && next.length <= 80 ? next : null;
+}
+
+export async function parsePdfStatement(content: string): Promise<{ entries: StatementEntry[]; holder: string | null }> {
+  const lines = await pdfToLines(content);
+  return { entries: parsePdfLines(lines), holder: pdfHolder(lines) };
 }

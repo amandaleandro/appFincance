@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Category, type OpenInstallment, type OpenInstallments } from '../api';
-import { ErrorNote, Icon } from '../components';
+import { CategorySelect, ErrorNote, Icon } from '../components';
 import { dayMonth, formatBRL, monthLabel, parseBRL, todayISO } from '../format';
 import { useLoad } from '../hooks';
 
@@ -241,16 +241,7 @@ function NewInstallments({ onSaved }: { onSaved: () => void }) {
       </label>
       <label className="field">
         Categoria
-        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-          <option value="">Sem categoria</option>
-          {(cats.data?.items ?? [])
-            .filter((c) => c.kind === (incoming ? 'income' : 'expense'))
-            .map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-        </select>
+        <CategorySelect categories={cats.data?.items ?? []} kind={incoming ? 'income' : 'expense'} value={categoryId} onChange={setCategoryId} />
       </label>
       <div className="seg" role="group" aria-label="Repetição">
         <button type="button" className={repeat === 'once' ? 'active' : ''} onClick={() => setRepeat('once')}>

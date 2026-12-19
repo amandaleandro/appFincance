@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -28,8 +28,9 @@ export async function spendingAverages(tx: Tx, userId: string, today: string) {
   const from = addMonths(thisMonth, -3);
   const rows = (
     await tx.execute(sql`
-      select to_char(t.occurred_on, 'YYYY-MM') as month, t.kind, t.category_id, sum(t.amount_cents) as cents
+      select to_char(t.occurred_on, 'YYYY-MM') as month, t.kind, coalesce(c.parent_id, t.category_id) as category_id, sum(t.amount_cents) as cents
       from transactions t join wallets w on w.id = t.wallet_id
+      left join categories c on c.id = t.category_id
       where ${scope} and t.occurred_on >= ${from}::date and t.occurred_on < ${thisMonth}::date
       group by 1, 2, 3`)
   ).rows as Row[];
@@ -70,10 +71,12 @@ export async function budgetRoutes(app: FastifyInstance) {
           from categories c
           left join budgets b on b.category_id = c.id
           left join (
-            select t.* from transactions t join wallets w on w.id = t.wallet_id
+            select t.*, coalesce(tc.parent_id, tc.id) as root_id
+            from transactions t join wallets w on w.id = t.wallet_id
+            left join categories tc on tc.id = t.category_id
             where ${scope} and t.kind = 'expense'
-          ) t on t.category_id = c.id
-          where c.kind = 'expense'
+          ) t on t.root_id = c.id
+          where c.kind = 'expense' and c.parent_id is null
           group by c.id, b.limit_cents
           order by (b.limit_cents is null), c.name`)
       ).rows as Row[];
@@ -128,31 +131,45 @@ export async function budgetRoutes(app: FastifyInstance) {
       const avg = await spendingAverages(tx, req.userId, today);
       const spent = (
         await tx.execute(sql`
-          select t.category_id, c.name, sum(t.amount_cents) as cents
+          select t.category_id, c.name, c.parent_id, p.name as parent_name, sum(t.amount_cents) as cents
           from transactions t
           join wallets w on w.id = t.wallet_id
           left join categories c on c.id = t.category_id
+          left join categories p on p.id = c.parent_id
           where ${scope} and t.kind = 'expense' and t.occurred_on >= ${from}::date and t.occurred_on < ${to}::date
-          group by t.category_id, c.name`)
+          group by t.category_id, c.name, c.parent_id, p.name`)
       ).rows as Row[];
       const totalSpent = spent.reduce((a, r) => a + num(r.cents), 0);
       const uncategorized = spent.filter((r) => r.category_id === null).reduce((a, r) => a + num(r.cents), 0);
-      const cats = spent
-        .filter((r) => r.category_id !== null && num(r.cents) > 0)
-        .map((r) => {
-          const id = String(r.category_id);
-          const cents = num(r.cents);
+
+      // Soma as subcategorias na categoria de topo e guarda o detalhe de cada uma.
+      const roots = new Map<string, { name: string; cents: number; children: { categoryId: string; name: string; spentCents: number }[] }>();
+      for (const r of spent) {
+        if (r.category_id === null || num(r.cents) <= 0) continue;
+        const rootId = String(r.parent_id ?? r.category_id);
+        const entry = roots.get(rootId) ?? { name: String(r.parent_name ?? r.name), cents: 0, children: [] };
+        entry.cents += num(r.cents);
+        entry.children.push({
+          categoryId: String(r.category_id),
+          name: r.parent_id === null ? 'Sem subcategoria' : String(r.name),
+          spentCents: num(r.cents),
+        });
+        roots.set(rootId, entry);
+      }
+      const cats = [...roots.entries()]
+        .map(([id, r]) => {
           const average = avg.basisMonths ? Math.round((avg.byCategory.get(id) ?? 0) / avg.basisMonths) : null;
           return {
             categoryId: id,
-            name: String(r.name),
-            spentCents: cents,
-            sharePct: totalSpent ? Math.round((cents / totalSpent) * 100) : 0,
+            name: r.name,
+            spentCents: r.cents,
+            sharePct: totalSpent ? Math.round((r.cents / totalSpent) * 100) : 0,
             avgCents: average,
-            overAvgPct: average && average > 0 ? Math.round(((cents - average) / average) * 100) : null,
+            overAvgPct: average && average > 0 ? Math.round(((r.cents - average) / average) * 100) : null,
+            children: r.children.sort((x, y) => y.spentCents - x.spentCents),
           };
         })
-        .sort((a, b) => b.spentCents - a.spentCents);
+        .sort((x, y) => y.spentCents - x.spentCents);
 
       const commitments = (
         await tx.execute(sql`
@@ -188,7 +205,10 @@ export async function budgetRoutes(app: FastifyInstance) {
     const today = todayIn(app.config.TIMEZONE);
     return withUser(req.userId, async (tx) => {
       const avg = await spendingAverages(tx, req.userId, today);
-      const cats = await tx.select({ id: categories.id, name: categories.name }).from(categories).where(eq(categories.kind, 'expense'));
+      const cats = await tx
+        .select({ id: categories.id, name: categories.name })
+        .from(categories)
+        .where(and(eq(categories.kind, 'expense'), isNull(categories.parentId)));
       return {
         basisMonths: avg.basisMonths,
         items: cats
@@ -209,7 +229,8 @@ export async function budgetRoutes(app: FastifyInstance) {
     await withUser(req.userId, async (tx) => {
       const [cat] = await tx.select().from(categories).where(eq(categories.id, categoryId)).limit(1);
       if (!cat) throw new HttpError(404, 'not_found');
-      if (cat.kind !== 'expense') throw new HttpError(422, 'invalid_category');
+      // limite só em categoria de topo: ele vale para ela e para as subcategorias
+      if (cat.kind !== 'expense' || cat.parentId !== null) throw new HttpError(422, 'invalid_category');
       await tx
         .insert(budgets)
         .values({ userId: req.userId, categoryId, limitCents })

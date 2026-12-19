@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, lt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { ensureDefaultCategories } from '../auth/seed.js';
 import { categories, transactions, wallets } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { monthBounds, todayIn } from '../lib/dates.js';
@@ -19,7 +20,7 @@ export async function transactionRoutes(app: FastifyInstance) {
   app.get('/api/categories', async (req) => {
     const items = await withUser(req.userId, (tx) =>
       tx
-        .select({ id: categories.id, name: categories.name, kind: categories.kind })
+        .select({ id: categories.id, name: categories.name, kind: categories.kind, parentId: categories.parentId })
         .from(categories)
         .orderBy(asc(categories.kind), asc(categories.name)),
     );
@@ -28,15 +29,27 @@ export async function transactionRoutes(app: FastifyInstance) {
 
   app.post('/api/categories', async (req, reply) => {
     const body = z
-      .object({ name: z.string().trim().min(1).max(60), kind: z.enum(['income', 'expense']) })
+      .object({ name: z.string().trim().min(1).max(60), kind: z.enum(['income', 'expense']), parentId: uuidSchema.nullish() })
       .parse(req.body);
-    const [row] = await withUser(req.userId, (tx) =>
-      tx
+    const row = await withUser(req.userId, async (tx) => {
+      if (body.parentId) {
+        const [parent] = await tx.select().from(categories).where(eq(categories.id, body.parentId)).limit(1);
+        // um nível só: o pai precisa ser uma categoria de topo do mesmo tipo
+        if (!parent || parent.parentId !== null || parent.kind !== body.kind) throw new HttpError(422, 'invalid_category');
+      }
+      const [created] = await tx
         .insert(categories)
-        .values({ userId: req.userId, name: body.name, kind: body.kind })
-        .returning({ id: categories.id, name: categories.name, kind: categories.kind }),
-    );
+        .values({ userId: req.userId, name: body.name, kind: body.kind, parentId: body.parentId ?? null })
+        .returning({ id: categories.id, name: categories.name, kind: categories.kind, parentId: categories.parentId });
+      return created;
+    });
     return reply.code(201).send(row);
+  });
+
+  // Cria o que falta da árvore padrão (subcategorias inclusive), sem mexer no que já existe.
+  app.post('/api/categories/defaults', async (req) => {
+    const added = await withUser(req.userId, (tx) => ensureDefaultCategories(tx, req.userId));
+    return { added };
   });
 
   app.get('/api/transactions', async (req) => {

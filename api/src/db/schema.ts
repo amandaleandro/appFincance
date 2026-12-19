@@ -76,6 +76,7 @@ export const categories = pgTable('categories', {
   userId: uuid('user_id').notNull(),
   name: text('name').notNull(),
   kind: text('kind').notNull().$type<'income' | 'expense'>(),
+  parentId: uuid('parent_id'),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 

@@ -9,6 +9,7 @@ const CUTS = [10, 20, 30] as const;
 export function Savings() {
   const [month, setMonth] = useState(currentMonth());
   const [cut, setCut] = useState<(typeof CUTS)[number]>(10);
+  const [open, setOpen] = useState<string | null>(null);
   const data = useLoad(() => api.get<SavingsData>(`/api/savings?month=${month}`), [month]);
   const d = data.data;
 
@@ -49,21 +50,39 @@ export function Savings() {
           )}
 
           <h3>Para onde foi</h3>
+          <p className="small muted">Toque numa categoria para ver as subcategorias.</p>
           <ul className="list">
             {d.categories.map((c) => (
-              <li key={c.categoryId} className="pad stack-tight">
-                <div className="between">
-                  <span>{c.name}</span>
-                  <strong className="amount">{formatBRL(c.spentCents)}</strong>
-                </div>
-                <div className={`progress ${barClass(c.sharePct, 100)}`} role="presentation">
-                  <span />
-                </div>
-                <span className="small muted">
-                  {c.sharePct}% do total
-                  {c.avgCents !== null && c.avgCents > 0 ? ` · média ${formatBRL(c.avgCents)}` : ''}
-                  {c.overAvgPct !== null && c.overAvgPct >= 20 ? ` · ${c.overAvgPct}% acima da média` : ''}
-                </span>
+              <li key={c.categoryId} className="stack-tight">
+                <button
+                  type="button"
+                  className="row stack-tight"
+                  disabled={c.children.length <= 1 && c.children[0]?.name === 'Sem subcategoria'}
+                  onClick={() => setOpen(open === c.categoryId ? null : c.categoryId)}
+                >
+                  <span className="between">
+                    <span>{c.name}</span>
+                    <strong className="amount">{formatBRL(c.spentCents)}</strong>
+                  </span>
+                  <span className={`progress ${barClass(c.sharePct, 100)}`} role="presentation">
+                    <span />
+                  </span>
+                  <span className="small muted">
+                    {c.sharePct}% do total
+                    {c.avgCents !== null && c.avgCents > 0 ? ` · média ${formatBRL(c.avgCents)}` : ''}
+                    {c.overAvgPct !== null && c.overAvgPct >= 20 ? ` · ${c.overAvgPct}% acima da média` : ''}
+                  </span>
+                </button>
+                {open === c.categoryId && (
+                  <ul className="plain pad">
+                    {c.children.map((k) => (
+                      <li key={k.categoryId} className="between small">
+                        <span>{k.name}</span>
+                        <span>{formatBRL(k.spentCents)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>

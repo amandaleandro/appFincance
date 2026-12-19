@@ -156,6 +156,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
           <p>
             {result.imported} lançada(s), {result.reconciled} conciliada(s) com lançamentos seus, {result.billsPaid} da Agenda dado(s) como pago(s)/recebido(s)
             {result.skipped > 0 ? `, ${result.skipped} pulada(s)` : ''}
+            {result.transfers > 0 ? `, ${result.transfers} transferência(s) entre contas suas ficaram de fora` : ''}
             {result.duplicates > 0 ? `, ${result.duplicates} já existiam` : ''}.
           </p>
           <p className="small muted">As novas entram sem categoria. Toque em um lançamento no Início para classificar.</p>
@@ -182,6 +183,12 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
                 <div className="small muted">Já importados</div>
                 <strong>{preview.counts.duplicate}</strong>
               </div>
+              {preview.counts.own > 0 && (
+                <div>
+                  <div className="small muted">Entre contas suas</div>
+                  <strong>{preview.counts.own}</strong>
+                </div>
+              )}
             </div>
           </section>
 
@@ -193,9 +200,10 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
                   <span className="grow">
                     <span>{i.memo || (i.kind === 'income' ? 'Entrada' : 'Saída')}</span>
                     <span className="small muted">
-                      {STATUS[i.status]}
+                      {i.own ? 'Transferência entre contas suas: não conta como gasto nem ganho' : STATUS[i.status]}
                       {i.match ? ` (${dayMonth(i.match.occurredOn)}, ${i.match.description || 'sem descrição'})` : ''}
                     </span>
+                    {i.category && !i.own && <span className="small">Categoria: {i.category}</span>}
                     {i.bill && (
                       <span className="small">
                         {i.bill.name}
@@ -209,6 +217,11 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
                   </span>
                 </div>
                 <div className="pad actions">
+                  {i.own ? (
+                    <label className="small">
+                      <input type="checkbox" checked={overrides[i.fitid] === 'new'} onChange={() => toggle(i.fitid, 'new')} /> Contar mesmo assim
+                    </label>
+                  ) : null}
                   {i.status === 'match' || i.status === 'bill' ? (
                     <label className="small">
                       <input
