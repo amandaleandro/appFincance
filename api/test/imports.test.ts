@@ -59,7 +59,7 @@ describe('importação de extrato', () => {
     );
     const res = await preview(u.cookie, w, file);
     expect(res.status).toBe(200);
-    expect(res.json.counts).toEqual({ new: 1, duplicate: 0, match: 1 });
+    expect(res.json.counts).toEqual({ new: 1, duplicate: 0, match: 1, bill: 0 });
     const f1 = res.json.items.find((i: { fitid: string }) => i.fitid === 'f1');
     expect(f1).toMatchObject({ status: 'match', kind: 'expense', amountCents: 4590 });
     expect(f1.match.id).toBe(manualId);
@@ -75,9 +75,9 @@ describe('importação de extrato', () => {
       { id: 'g2', date: '20261216', amount: '1500.00', memo: 'Pix da atlética' },
     );
     const first = await confirm(u.cookie, w, file);
-    expect(first.json).toEqual({ imported: 1, reconciled: 1, skipped: 0, duplicates: 0 });
+    expect(first.json).toEqual({ imported: 1, reconciled: 1, billsPaid: 0, skipped: 0, duplicates: 0 });
     const again = await confirm(u.cookie, w, file);
-    expect(again.json).toEqual({ imported: 0, reconciled: 0, skipped: 0, duplicates: 2 });
+    expect(again.json).toEqual({ imported: 0, reconciled: 0, billsPaid: 0, skipped: 0, duplicates: 2 });
 
     const all = await list(u.cookie);
     expect(all).toHaveLength(2); // o manual não foi duplicado
@@ -107,7 +107,7 @@ describe('importação de extrato', () => {
       { id: 'i3', date: '20261220', amount: '20.01' }, // valor diferente
     );
     const res = await preview(u.cookie, w, file);
-    expect(res.json.counts).toEqual({ new: 3, duplicate: 0, match: 0 });
+    expect(res.json.counts).toEqual({ new: 3, duplicate: 0, match: 0, bill: 0 });
   });
 
   it('permite tratar uma conciliação como novo ou pular uma linha', async () => {
@@ -119,7 +119,7 @@ describe('importação de extrato', () => {
       { id: 'j2', date: '20261206', amount: '-7.00' },
     );
     const res = await confirm(u.cookie, w, file, { j1: 'new', j2: 'skip' });
-    expect(res.json).toEqual({ imported: 1, reconciled: 0, skipped: 1, duplicates: 0 });
+    expect(res.json).toEqual({ imported: 1, reconciled: 0, billsPaid: 0, skipped: 1, duplicates: 0 });
     expect(await list(u.cookie)).toHaveLength(2);
   });
 
@@ -192,7 +192,7 @@ describe('conta única: carteira como etiqueta', () => {
     const move = await ctx.call('PATCH', `/api/transactions/${t!.id}`, { cookie: u.cookie, body: { walletId: business } });
     expect(move.status).toBe(200);
     // o mesmo arquivo, agora apontando para a outra carteira: continua sendo duplicado
-    expect((await confirm(u.cookie, personal, file)).json).toEqual({ imported: 0, reconciled: 0, skipped: 0, duplicates: 1 });
+    expect((await confirm(u.cookie, personal, file)).json).toEqual({ imported: 0, reconciled: 0, billsPaid: 0, skipped: 0, duplicates: 1 });
     expect((await confirm(u.cookie, business, file)).json).toMatchObject({ imported: 0, duplicates: 1 });
     expect(await list(u.cookie)).toHaveLength(1);
   });
@@ -231,5 +231,100 @@ describe('conta única: carteira como etiqueta', () => {
     const fromCharge = (await list(a.cookie)).find((t) => t.source === 'charge')!;
     const res = await ctx.call('PATCH', `/api/transactions/${fromCharge.id}`, { cookie: a.cookie, body: { walletId: wa } });
     expect(res.status).toBe(409);
+  });
+
+  describe('contas a pagar', () => {
+    const bill = async (cookie: string, name: string, each: number, count: number, first: string, direction = 'payable') => {
+      const res = await ctx.call('POST', '/api/contracts', {
+        cookie,
+        body: { name, direction, schedule: { mode: 'equal', totalCents: each * count, count, firstDueOn: first } },
+      });
+      expect(res.status).toBe(201);
+      return res.json.id as string;
+    };
+    const installments = async (cookie: string) => (await ctx.call('GET', '/api/installments', { cookie })).json.items as {
+      id: string;
+      name: string;
+      number: number;
+      dueOn: string;
+    }[];
+
+    it('sugere a baixa só com valor igual e data próxima, sem gravar na prévia', async () => {
+      const u = await ctx.newUser('bill1@example.com');
+      const w = await wallet(u.cookie);
+      await bill(u.cookie, 'Aluguel', 100000, 2, '2026-12-10');
+      const file = ofx(
+        { id: 'b1', date: '20261212', amount: '-1000.00', memo: 'PIX aluguel' },
+        { id: 'b2', date: '20261220', amount: '-1000.00', memo: 'longe do vencimento' },
+        { id: 'b3', date: '20261210', amount: '-999.99', memo: 'valor diferente' },
+      );
+      const res = await preview(u.cookie, w, file);
+      const byId = Object.fromEntries(res.json.items.map((i: { fitid: string }) => [i.fitid, i]));
+      expect(byId.b1.status).toBe('bill');
+      expect(byId.b1.bill).toMatchObject({ name: 'Aluguel', number: 1, totalCount: 2, dueOn: '2026-12-10' });
+      expect(byId.b2.status).toBe('new');
+      expect(byId.b3.status).toBe('new');
+      expect(res.json.counts.bill).toBe(1);
+      expect(await installments(u.cookie)).toHaveLength(2); // nada mudou
+      expect(await list(u.cookie)).toHaveLength(0);
+    });
+
+    it('ao confirmar, baixa a parcela e cria um único lançamento; reimportar não duplica', async () => {
+      const u = await ctx.newUser('bill2@example.com');
+      const w = await wallet(u.cookie);
+      await bill(u.cookie, 'Celular', 15000, 1, '2026-12-22');
+      const file = ofx({ id: 'c1', date: '20261221', amount: '-150.00', memo: 'Vivo' });
+      const done = await confirm(u.cookie, w, file);
+      expect(done.json).toMatchObject({ imported: 0, billsPaid: 1, duplicates: 0 });
+      const txs = await list(u.cookie);
+      expect(txs).toHaveLength(1);
+      expect(txs[0]).toMatchObject({ kind: 'expense', amountCents: 15000, source: 'installment', externalId: 'stmt:c1' });
+      expect(await installments(u.cookie)).toHaveLength(0);
+      const again = await confirm(u.cookie, w, file);
+      expect(again.json).toMatchObject({ imported: 0, billsPaid: 0, duplicates: 1 });
+      expect(await list(u.cookie)).toHaveLength(1);
+    });
+
+    it('"é outro lançamento" importa como gasto comum e deixa a parcela em aberto', async () => {
+      const u = await ctx.newUser('bill3@example.com');
+      const w = await wallet(u.cookie);
+      await bill(u.cookie, 'Maquininha', 8990, 1, '2026-12-10');
+      const file = ofx({ id: 'd1', date: '20261210', amount: '-89.90' });
+      const done = await confirm(u.cookie, w, file, { d1: 'new' });
+      expect(done.json).toMatchObject({ imported: 1, billsPaid: 0 });
+      expect((await list(u.cookie))[0]).toMatchObject({ source: 'import' });
+      expect(await installments(u.cookie)).toHaveLength(1);
+    });
+
+    it('empate entre contas iguais não sugere nada, e a mesma parcela não casa duas saídas', async () => {
+      const u = await ctx.newUser('bill4@example.com');
+      const w = await wallet(u.cookie);
+      await bill(u.cookie, 'Conta A', 5000, 1, '2026-12-10');
+      await bill(u.cookie, 'Conta B', 5000, 1, '2026-12-10');
+      const tie = await preview(u.cookie, w, ofx({ id: 'e1', date: '20261210', amount: '-50.00' }));
+      expect(tie.json.items[0].status).toBe('new');
+
+      const v = await ctx.newUser('bill5@example.com');
+      const wv = await wallet(v.cookie);
+      await bill(v.cookie, 'Única', 5000, 1, '2026-12-10');
+      const two = await preview(
+        v.cookie,
+        wv,
+        ofx({ id: 'f1', date: '20261210', amount: '-50.00' }, { id: 'f2', date: '20261211', amount: '-50.00' }),
+      );
+      expect(two.json.items.map((i: { status: string }) => i.status).sort()).toEqual(['bill', 'new']);
+    });
+
+    it('ignora contas a receber, canceladas e de outro usuário', async () => {
+      const a = await ctx.newUser('bill6@example.com');
+      const b = await ctx.newUser('bill7@example.com');
+      const w = await wallet(a.cookie);
+      await bill(a.cookie, 'Receber', 7000, 1, '2026-12-10', 'receivable');
+      const canc = await bill(a.cookie, 'Cancelada', 7000, 1, '2026-12-10');
+      await ctx.call('PATCH', `/api/contracts/${canc}`, { cookie: a.cookie, body: { status: 'canceled' } });
+      await bill(b.cookie, 'De outro', 7000, 1, '2026-12-10');
+      const res = await preview(a.cookie, w, ofx({ id: 'g1', date: '20261210', amount: '-70.00' }));
+      expect(res.json.items[0].status).toBe('new');
+    });
   });
 });

@@ -61,18 +61,20 @@ export interface ImportItem {
   kind: 'income' | 'expense';
   amountCents: number;
   memo: string;
-  status: 'new' | 'duplicate' | 'match';
+  status: 'new' | 'duplicate' | 'match' | 'bill';
   match: { id: string; occurredOn: string; description: string } | null;
+  bill: { installmentId: string; name: string; number: number; totalCount: number; dueOn: string } | null;
 }
 export interface ImportPreview {
   format: 'ofx' | 'csv';
   total: number;
-  counts: { new: number; duplicate: number; match: number };
+  counts: { new: number; duplicate: number; match: number; bill: number };
   items: ImportItem[];
 }
 export interface ImportResult {
   imported: number;
   reconciled: number;
+  billsPaid: number;
   skipped: number;
   duplicates: number;
 }

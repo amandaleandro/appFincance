@@ -145,3 +145,5 @@ gcloud run deploy appfin --image IMAGEM --region southamerica-east1 --allow-unau
 ## Navegação (simplificada)
 
 O app tem três abas: **Início** (quanto entrou, saiu e sobrou), **A pagar** (contas e parcelas: lançar avulso, parcelado ou mensal e dar baixa com "Paguei") e **Mais**. As telas de alunos, cobranças mensais e contratos deixaram de aparecer; o código e a API continuam no repositório e o "Lançar" da aba Parcelas usa a mesma estrutura de contratos.
+
+**Conciliação com contas a pagar:** ao importar o extrato, uma saída só é ligada a uma parcela a pagar se o valor for exatamente o mesmo e a data estiver até 5 dias do vencimento. Empate entre parcelas iguais não sugere nada. A prévia não grava nada; ao confirmar, a parcela fica paga e a linha do extrato vira o lançamento (sem duplicar), e reimportar o arquivo cai em "já importado".

@@ -7,18 +7,33 @@ import { transactions, wallets } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { addDays, daysBetween } from '../lib/dates.js';
 import { HttpError, uuidSchema } from '../lib/http.js';
+import { closeIfDone } from './contracts.js';
 import { MAX_STATEMENT_CHARS, parseStatement, type StatementEntry } from '../lib/statement.js';
 
 /** Quantos dias de diferença ainda contam como o "mesmo" lançamento (data do banco x data lançada). */
 const MATCH_WINDOW_DAYS = 3;
 
-type Status = 'new' | 'duplicate' | 'match';
+/**
+ * Conta a pagar: o valor tem de ser exatamente o da parcela e a data do extrato, no máximo
+ * 5 dias antes ou depois do vencimento. Fora disso nada é sugerido nem alterado.
+ */
+const BILL_WINDOW_DAYS = 5;
+
+type Status = 'new' | 'duplicate' | 'match' | 'bill';
+interface Bill {
+  installmentId: string;
+  name: string;
+  number: number;
+  totalCount: number;
+  dueOn: string;
+}
 interface PlanItem {
   entry: StatementEntry;
   kind: 'income' | 'expense';
   cents: number;
   status: Status;
   match?: { id: string; occurredOn: string; description: string };
+  bill?: Bill;
 }
 
 const body = z.object({ walletId: uuidSchema, content: z.string().min(1).max(MAX_STATEMENT_CHARS) });
@@ -89,7 +104,57 @@ async function buildPlan(tx: Tx, walletId: string, entries: StatementEntry[]): P
       item.match = { id: best.id, occurredOn: best.occurredOn, description: best.description };
     }
   }
+
+  await matchBills(tx, items);
   return items;
+}
+
+/**
+ * Parcelas pendentes de contas a pagar (contratos ativos) que casam com saídas ainda "novas".
+ * Exige valor igual e data dentro da janela. Se mais de uma parcela empata em distância de data
+ * para a mesma saída, não sugere nada (melhor não baixar a conta errada). Cada parcela casa uma vez.
+ */
+async function matchBills(tx: Tx, items: PlanItem[]) {
+  const expenses = items.filter((i) => i.status === 'new' && i.kind === 'expense');
+  if (expenses.length === 0) return;
+  const dates = expenses.map((i) => i.entry.date).sort();
+  const rows = (
+    await tx.execute(sql`
+      select i.id, i.number, i.due_on, i.amount_cents, c.name,
+        (select count(*) from installments x where x.contract_id = i.contract_id and x.status <> 'canceled') as total_count
+      from installments i
+      join contracts c on c.id = i.contract_id
+      where i.status = 'pending' and c.status = 'active' and c.direction = 'payable'
+        and i.due_on >= ${addDays(dates[0]!, -BILL_WINDOW_DAYS)}::date
+        and i.due_on <= ${addDays(dates[dates.length - 1]!, BILL_WINDOW_DAYS)}::date`)
+  ).rows as Record<string, string | number>[];
+  const bills = rows.map((r) => ({
+    installmentId: String(r.id),
+    name: String(r.name),
+    number: Number(r.number),
+    totalCount: Number(r.total_count),
+    dueOn: String(r.due_on).slice(0, 10),
+    cents: Number(r.amount_cents),
+  }));
+  const used = new Set<string>();
+  for (const item of [...expenses].sort((a, b) => a.entry.date.localeCompare(b.entry.date))) {
+    const near = bills
+      .filter((b) => !used.has(b.installmentId) && b.cents === item.cents)
+      .map((b) => ({ b, diff: Math.abs(daysBetween(b.dueOn, item.entry.date)) }))
+      .filter((x) => x.diff <= BILL_WINDOW_DAYS)
+      .sort((x, y) => x.diff - y.diff);
+    const best = near[0];
+    if (!best || (near[1] && near[1].diff === best.diff)) continue;
+    used.add(best.b.installmentId);
+    item.status = 'bill';
+    item.bill = {
+      installmentId: best.b.installmentId,
+      name: best.b.name,
+      number: best.b.number,
+      totalCount: best.b.totalCount,
+      dueOn: best.b.dueOn,
+    };
+  }
 }
 
 const count = (items: PlanItem[], status: Status) => items.filter((i) => i.status === status).length;
@@ -109,7 +174,12 @@ export async function importRoutes(app: FastifyInstance) {
     return {
       format,
       total: items.length,
-      counts: { new: count(items, 'new'), duplicate: count(items, 'duplicate'), match: count(items, 'match') },
+      counts: {
+        new: count(items, 'new'),
+        duplicate: count(items, 'duplicate'),
+        match: count(items, 'match'),
+        bill: count(items, 'bill'),
+      },
       items: items.map((i) => ({
         fitid: i.entry.fitid,
         date: i.entry.date,
@@ -118,6 +188,7 @@ export async function importRoutes(app: FastifyInstance) {
         memo: i.entry.memo,
         status: i.status,
         match: i.match ?? null,
+        bill: i.bill ?? null,
       })),
     };
   });
@@ -132,6 +203,7 @@ export async function importRoutes(app: FastifyInstance) {
       const items = await buildPlan(tx, b.walletId, entries);
       let imported = 0;
       let reconciled = 0;
+      let billsPaid = 0;
       let skipped = 0;
       for (const item of items) {
         const override = b.overrides[item.entry.fitid];
@@ -149,6 +221,33 @@ export async function importRoutes(app: FastifyInstance) {
           if (updated.length > 0) reconciled++;
           continue;
         }
+        if (item.status === 'bill' && override !== 'new' && item.bill) {
+          // Trava a parcela e confere de novo: se mudou desde a prévia, cai na importação normal.
+          const [inst] = (
+            await tx.execute(sql`
+              select i.id, i.contract_id from installments i
+              where i.id = ${item.bill.installmentId} and i.status = 'pending' and i.amount_cents = ${item.cents}
+              for update`)
+          ).rows as { id: string; contract_id: string }[];
+          if (inst) {
+            const description = `${item.bill.name} (${item.bill.number}/${item.bill.totalCount})`.slice(0, 200);
+            const made = await tx.execute(sql`
+              insert into transactions (user_id, wallet_id, kind, amount_cents, occurred_on, description, source, external_id)
+              values (${req.userId}, ${b.walletId}, 'expense', ${item.cents}, ${item.entry.date}::date,
+                      ${description}, 'installment', ${externalId(item.entry.fitid)})
+              on conflict (user_id, wallet_id, external_id) where external_id is not null do nothing
+              returning id`);
+            const trxId = (made.rows[0] as { id: string } | undefined)?.id;
+            if (trxId) {
+              await tx.execute(sql`
+                update installments set status = 'paid', paid_on = ${item.entry.date}::date, transaction_id = ${trxId}::uuid
+                where id = ${inst.id}`);
+              await closeIfDone(tx, inst.contract_id);
+              billsPaid++;
+            }
+            continue;
+          }
+        }
         const res = await tx.execute(sql`
           insert into transactions (user_id, wallet_id, kind, amount_cents, occurred_on, description, source, external_id)
           values (${req.userId}, ${b.walletId}, ${item.kind}, ${item.cents}, ${item.entry.date}::date,
@@ -157,7 +256,7 @@ export async function importRoutes(app: FastifyInstance) {
           returning id`);
         if (res.rows.length > 0) imported++;
       }
-      return { imported, reconciled, skipped, duplicates: count(items, 'duplicate') };
+      return { imported, reconciled, billsPaid, skipped, duplicates: count(items, 'duplicate') };
     });
 
     await audit(app.database, { userId: req.userId, action: 'import.confirm', ip: req.ip, meta: result }, req.log);

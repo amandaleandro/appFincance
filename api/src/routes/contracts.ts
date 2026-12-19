@@ -324,7 +324,7 @@ export async function contractRoutes(app: FastifyInstance) {
 }
 
 /** Contrato ativo sem nenhuma parcela pendente passa a "encerrado". */
-async function closeIfDone(
+export async function closeIfDone(
   tx: { execute: (q: ReturnType<typeof sql>) => Promise<{ rows: unknown[] }> },
   contractId: string,
 ) {

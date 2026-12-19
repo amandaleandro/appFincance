@@ -19,6 +19,7 @@ const STATUS: Record<ImportItem['status'], string> = {
   new: 'Novo',
   duplicate: 'Já importado',
   match: 'Confere com um lançamento seu',
+  bill: 'Confere com uma conta a pagar',
 };
 
 export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () => void }) {
@@ -108,7 +109,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
     <>
       <h2>Importar extrato</h2>
       <p className="muted">
-        Envie o arquivo OFX (ou CSV) exportado pelo Nubank. O app confere com o que você já lançou à mão e não duplica.
+        Envie o arquivo OFX ou CSV do Nubank ou do Mercado Pago. O app confere com o que você já lançou à mão e com as contas a pagar (mesmo valor e data perto do vencimento) e não duplica. Nada muda até você confirmar.
         Pode repetir o mesmo arquivo sem medo.
       </p>
 
@@ -144,7 +145,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
         <section className="card" role="status">
           <strong>Importação concluída</strong>
           <p>
-            {result.imported} lançada(s), {result.reconciled} conciliada(s) com lançamentos seus
+            {result.imported} lançada(s), {result.reconciled} conciliada(s) com lançamentos seus, {result.billsPaid} conta(s) a pagar dada(s) como paga(s)
             {result.skipped > 0 ? `, ${result.skipped} pulada(s)` : ''}
             {result.duplicates > 0 ? `, ${result.duplicates} já existiam` : ''}.
           </p>
@@ -166,7 +167,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
               </div>
               <div>
                 <div className="small muted">Conferem</div>
-                <strong>{preview.counts.match}</strong>
+                <strong>{preview.counts.match + preview.counts.bill}</strong>
               </div>
               <div>
                 <div className="small muted">Já importados</div>
@@ -186,20 +187,27 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
                       {STATUS[i.status]}
                       {i.match ? ` (${dayMonth(i.match.occurredOn)}, ${i.match.description || 'sem descrição'})` : ''}
                     </span>
+                    {i.bill && (
+                      <span className="small">
+                        {i.bill.name}
+                        {i.bill.totalCount > 1 ? `, parcela ${i.bill.number} de ${i.bill.totalCount}` : ''}: mesmo valor, vence{' '}
+                        {dayMonth(i.bill.dueOn)}. Ao confirmar, a conta fica paga.
+                      </span>
+                    )}
                   </span>
                   <span className={i.kind === 'income' ? 'ok amount' : 'amount'}>
                     {i.kind === 'income' ? '+' : '−'} {formatBRL(i.amountCents)}
                   </span>
                 </div>
                 <div className="pad actions">
-                  {i.status === 'match' ? (
+                  {i.status === 'match' || i.status === 'bill' ? (
                     <label className="small">
                       <input
                         type="checkbox"
                         checked={overrides[i.fitid] === 'new'}
                         onChange={() => toggle(i.fitid, 'new')}
                       />{' '}
-                      É outro lançamento, não o mesmo
+                      {i.status === 'bill' ? 'É outro gasto, não essa conta' : 'É outro lançamento, não o mesmo'}
                     </label>
                   ) : null}
                   <label className="small">
