@@ -74,13 +74,11 @@ function parseOfx(text: string): StatementEntry[] {
 
 // ------------------------------------------------------------------ CSV
 
-function parseCsvRows(text: string): string[][] {
+function parseCsvRows(text: string, sep: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
   let quoted = false;
-  const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
-  const sep = firstLine.split(';').length > firstLine.split(',').length ? ';' : ',';
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]!;
     if (quoted) {
@@ -116,41 +114,104 @@ const norm = (s: string) =>
 
 function csvDate(raw: string): string | null {
   const s = raw.trim();
-  const br = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(s);
+  const br = /^(\d{2})[/-](\d{2})[/-](\d{4})/.exec(s);
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
   const date = br ? `${br[3]}-${br[2]}-${br[1]}` : iso ? `${iso[1]}-${iso[2]}-${iso[3]}` : '';
   return isValidDate(date) ? date : null;
 }
 
-function parseCsv(text: string): StatementEntry[] {
-  const rows = parseCsvRows(text);
-  const header = (rows[0] ?? []).map(norm);
-  const col = (...names: string[]) => header.findIndex((h) => names.includes(h));
-  const iDate = col('data', 'date');
-  const iAmount = col('valor', 'amount');
-  const iId = col('identificador', 'id');
-  const iMemo = col('descricao', 'description', 'titulo', 'title');
-  if (iDate < 0 || iAmount < 0) throw bad();
+// Nomes de coluna aceitos (já sem acento e em minúsculas). Cobre o CSV da conta do Nubank e os
+// layouts de extrato do Mercado Pago; o cabeçalho pode vir depois de linhas de resumo.
+const DATE_COLS = ['data', 'date', 'release_date', 'data da liberacao', 'data da operacao', 'data do lancamento'];
+const AMOUNT_COLS = ['valor', 'amount', 'transaction_net_amount', 'valor liquido', 'net_amount'];
+const CREDIT_COLS = ['net_credit_amount', 'credito', 'creditos', 'entrada', 'entradas'];
+const DEBIT_COLS = ['net_debit_amount', 'debito', 'debitos', 'saida', 'saidas'];
+const ID_COLS = ['identificador', 'id', 'reference_id', 'source_id', 'id da operacao', 'id da transacao', 'numero da operacao'];
+const MEMO_COLS = ['descricao', 'description', 'titulo', 'title', 'transaction_type', 'tipo de transacao', 'tipo de operacao', 'detalhe'];
 
-  const seen = new Map<string, number>();
-  const entries: StatementEntry[] = [];
-  for (const row of rows.slice(1)) {
-    const date = csvDate(row[iDate] ?? '');
-    const amountCents = parseAmountCents(row[iAmount] ?? '');
-    if (!date || amountCents === null) throw bad();
-    const memo = clean(iMemo >= 0 ? (row[iMemo] ?? '') : '');
-    let fitid = iId >= 0 ? (row[iId] ?? '').trim() : '';
-    if (!fitid) {
-      // Sem identificador, o hash do conteúdo mantém a reimportação idempotente; a ordem separa linhas idênticas.
-      const key = `${date}|${amountCents}|${memo}`;
-      const n = (seen.get(key) ?? 0) + 1;
-      seen.set(key, n);
-      fitid = `h-${createHash('sha256').update(`${key}|${n}`).digest('hex').slice(0, 32)}`;
+interface Layout {
+  header: number;
+  date: number;
+  amount: number;
+  credit: number;
+  debit: number;
+  id: number;
+  memo: number;
+}
+
+function findLayout(rows: string[][]): Layout | null {
+  for (let i = 0; i < Math.min(rows.length, 40); i++) {
+    const names = rows[i]!.map(norm);
+    const col = (list: string[]) => names.findIndex((n) => list.includes(n));
+    const date = col(DATE_COLS);
+    const amount = col(AMOUNT_COLS);
+    const credit = col(CREDIT_COLS);
+    const debit = col(DEBIT_COLS);
+    if (date >= 0 && (amount >= 0 || (credit >= 0 && debit >= 0))) {
+      return { header: i, date, amount, credit, debit, id: col(ID_COLS), memo: col(MEMO_COLS) };
     }
-    if (fitid.length > 100) throw bad();
-    entries.push({ fitid, date, amountCents, memo });
   }
-  return entries;
+  return null;
+}
+
+function parseCsv(text: string): StatementEntry[] {
+  let layout: Layout | null = null;
+  let rows: string[][] = [];
+  for (const sep of [';', ',', '\t']) {
+    rows = parseCsvRows(text, sep);
+    layout = findLayout(rows);
+    if (layout) break;
+  }
+  if (!layout) throw bad();
+
+  const raw: { id: string; date: string; amountCents: number; memo: string }[] = [];
+  for (const row of rows.slice(layout.header + 1)) {
+    const dateCell = (row[layout.date] ?? '').trim();
+    if (!dateCell) continue; // linhas de resumo ou rodapé
+    const date = csvDate(dateCell);
+    if (!date) {
+      // Rodapé tipo "Total;;" (sem valor) é ignorado; data inválida numa linha com valor é erro.
+      const hasValue =
+        layout.amount >= 0
+          ? (row[layout.amount] ?? '').trim() !== ''
+          : (row[layout.credit] ?? '').trim() !== '' || (row[layout.debit] ?? '').trim() !== '';
+      if (!hasValue) continue;
+      throw bad();
+    }
+    let amountCents: number | null;
+    if (layout.amount >= 0) {
+      amountCents = parseAmountCents(row[layout.amount] ?? '');
+    } else {
+      const credit = (row[layout.credit] ?? '').trim();
+      const debit = (row[layout.debit] ?? '').trim();
+      const c = credit ? parseAmountCents(credit) : 0;
+      const d = debit ? parseAmountCents(debit) : 0;
+      amountCents = c === null || d === null ? null : Math.abs(c) - Math.abs(d);
+    }
+    if (amountCents === null) throw bad();
+    raw.push({
+      id: layout.id >= 0 ? (row[layout.id] ?? '').trim() : '',
+      date,
+      amountCents,
+      memo: clean(layout.memo >= 0 ? (row[layout.memo] ?? '') : ''),
+    });
+  }
+
+  // Identificador repetido (ex.: venda e tarifa com a mesma referência) não pode apagar linhas:
+  // quando se repete, entra data, valor e ordem. Reimportar o mesmo arquivo gera os mesmos ids.
+  const idCount = new Map<string, number>();
+  for (const r of raw) if (r.id) idCount.set(r.id, (idCount.get(r.id) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return raw.map((r) => {
+    let fitid = r.id;
+    const key = fitid ? `${fitid}|${r.date}|${r.amountCents}` : `${r.date}|${r.amountCents}|${r.memo}`;
+    const n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
+    if (!fitid) fitid = `h-${createHash('sha256').update(`${key}|${n}`).digest('hex').slice(0, 32)}`;
+    else if ((idCount.get(fitid) ?? 0) > 1) fitid = `${fitid}:${r.date}:${r.amountCents}:${n}`;
+    if (fitid.length > 100) throw bad();
+    return { fitid, date: r.date, amountCents: r.amountCents, memo: r.memo };
+  });
 }
 
 // ------------------------------------------------------------------ entrada

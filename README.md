@@ -12,7 +12,7 @@ Estão prontas as **Fases 1 e 2** (núcleo, cobranças, contratos e parcelas) e 
 - **Alunos** com plano, valor e dia de vencimento (1 a 28).
 - **Cobranças:** gera o mês para todos os alunos ativos (idempotente), marca como paga (cria a receita na carteira Negócio, sem duplicar) e abre o WhatsApp com a mensagem de lembrete pronta. "Atrasada" é calculada, não gravada.
 - **Contratos e parcelas:** contratos a receber (atléticas, eventos) ou a pagar (aluguel de quadra, equipamento), em parcelas iguais (a soma fecha no centavo, com o dia do vencimento preservado mês a mês) ou uma a uma, com data e valor próprios. "Recebi" e "Paguei" criam o lançamento na carteira, sem duplicar. Atraso é calculado. O contrato se encerra sozinho quando não resta parcela pendente. Cancelar o contrato cancela só o que está pendente. Há uma projeção de entradas e saídas dos próximos 6 meses.
-- **Importar extrato (OFX ou CSV do Nubank):** a prévia separa o que é novo, o que já foi importado e o que confere com um lançamento manual (mesmo tipo e valor, até 3 dias de diferença). Duplicados e conciliações valem em qualquer carteira. Confirmar concilia os manuais, em vez de duplicar, e importa o resto sem categoria. Repetir o mesmo arquivo não duplica, porque cada linha do banco tem identificador único. Dá para classificar qualquer lançamento pelo Início.
+- **Importar extrato (OFX ou CSV do Nubank ou do Mercado Pago):** a prévia separa o que é novo, o que já foi importado e o que confere com um lançamento manual (mesmo tipo e valor, até 3 dias de diferença). Duplicados e conciliações valem em qualquer carteira. Confirmar concilia os manuais, em vez de duplicar, e importa o resto sem categoria. Repetir o mesmo arquivo não duplica, porque cada linha do banco tem identificador único. Dá para classificar qualquer lançamento pelo Início.
 - **Orçamento:** limite mensal por categoria (carteira Pessoal), sugestão de limites pela média dos meses fechados e o cartão "hoje você pode gastar" (o que sobra do limite do mês, sem contar hoje, dividido pelos dias que faltam).
 - **Como contar meu dinheiro:** configuração que decide se orçamento, "posso gastar hoje" e sobra das metas contam as duas carteiras (padrão, não exige classificar nada) ou só a Pessoal.
 - **Investimentos:** serve para qualquer tipo. Ela registra aplicações e resgates e, quando quiser, informa o valor de hoje; o rendimento é a diferença. Sem o valor de hoje o app não inventa rendimento. Não mexe nas carteiras.
@@ -86,15 +86,46 @@ cd ../web && npm test
 
 ## Deploy (sugestão: Cloud Run + Cloud SQL)
 
-- Imagem pelo `Dockerfile`. Variáveis: `NODE_ENV=production`, `ORIGIN=https://seu.dominio`, `RP_ID=seu.dominio`, `TRUST_PROXY=true`, `DATABASE_URL` (como `app_runtime`).
-- Segredos (`DATABASE_URL`, `MIGRATION_DATABASE_URL`, `APP_RUNTIME_PASSWORD`) no Secret Manager. Nada disso entra no repositório.
-- Migrações: `npm run migrate:prod` com o usuário dono, num job separado do serviço.
-- Ligue backup automático e recuperação pontual (PITR) no Cloud SQL.
+**Verificado:** a API compilada, com só as dependências de produção, rodando com `NODE_ENV=production`: migrações, `/api/health`, o app web na mesma origem, rota desconhecida do app caindo no `index.html`, `/api/*` inexistente dando 404, POST sem `Origin` recusado (403), HSTS, CSP, `no-store` na API e `sw.js` sem cache longo.
+**Não verificado:** o `Dockerfile` (não havia Docker onde isto foi feito), o Cloud Run/Cloud SQL de verdade e o passkey em iPhone real. O primeiro deploy é, na prática, o teste.
+
+Passos sugeridos (ajuste nomes, projeto e região):
+
+```bash
+# 1. Banco: Cloud SQL Postgres 16, com backup automático e PITR ligados
+gcloud sql instances create appfin --database-version=POSTGRES_16 --region=southamerica-east1 \
+  --tier=db-f1-micro --backup --enable-point-in-time-recovery
+gcloud sql databases create appfin --instance=appfin
+
+# 2. Segredos (valores só aqui, nunca no repositório)
+printf '%s' "$SENHA_RUNTIME" | gcloud secrets create app-runtime-password --data-file=-
+printf '%s' "postgres://app_runtime:$SENHA_RUNTIME@/appfin?host=/cloudsql/PROJETO:southamerica-east1:appfin" \
+  | gcloud secrets create database-url --data-file=-
+printf '%s' "postgres://dono:SENHA_DONO@/appfin?host=/cloudsql/PROJETO:southamerica-east1:appfin" \
+  | gcloud secrets create migration-database-url --data-file=-
+
+# 3. Imagem e migrações (job separado, com o usuário dono)
+gcloud builds submit --tag southamerica-east1-docker.pkg.dev/PROJETO/app/appfin .
+gcloud run jobs create appfin-migrate --image IMAGEM --command node --args dist/db/migrate.js \
+  --set-secrets MIGRATION_DATABASE_URL=migration-database-url:latest,APP_RUNTIME_PASSWORD=app-runtime-password:latest \
+  --set-cloudsql-instances PROJETO:southamerica-east1:appfin
+gcloud run jobs execute appfin-migrate --wait
+
+# 4. Serviço. ORIGIN e RP_ID precisam ser a URL final (o passkey fica preso a esse domínio)
+gcloud run deploy appfin --image IMAGEM --region southamerica-east1 --allow-unauthenticated \
+  --set-env-vars NODE_ENV=production,TRUST_PROXY=true,ORIGIN=https://SEU.DOMINIO,RP_ID=SEU.DOMINIO \
+  --set-secrets DATABASE_URL=database-url:latest \
+  --add-cloudsql-instances PROJETO:southamerica-east1:appfin
+```
+
+- Sem domínio próprio, use a URL `*.run.app` que o Cloud Run devolve (já é HTTPS). **Trocar de domínio depois invalida os passkeys**; por isso gere os códigos de recuperação antes.
+- O primeiro cadastro é livre; depois disso, novos só com `ALLOW_REGISTRATION=true`. Cadastre a Larissa e deixe desligado.
+- Teste o passkey no iPhone dela, pelo Safari, e use "Adicionar à Tela de Início".
 
 ## Roadmap
 
 1. **Fase 1 (pronta):** núcleo, alunos e cobranças.
-2. **Fase 2 (pronta):** contratos com atléticas, parcelas a receber e a pagar, projeção de caixa. Falta o webhook do Asaas para Pix recebido.
+2. **Fase 2 (pronta):** contratos com atléticas, parcelas a receber e a pagar, projeção de caixa.  Recebimentos são marcados à mão ("Recebi"); não há integração de Pix.
 3. **Fase 3 (pronta):** orçamento, "posso gastar hoje", metas, investimentos e importação do extrato com conciliação.
 4. **Fase 4:** agregador de banco (Pluggy ou Belvo), só se a importação manual não bastar.
 

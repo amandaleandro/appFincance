@@ -105,3 +105,52 @@ describe('CSV', () => {
     expect(() => parseStatement('Data,Valor\n')).toThrow();
   });
 });
+
+describe('CSV estilo Mercado Pago (layouts prováveis)', () => {
+  it('cabeçalho depois do resumo, ponto e vírgula, data dd-mm-aaaa e valores 1.234,56', () => {
+    const csv = [
+      'INITIAL_BALANCE;CREDITS;DEBITS;FINAL_BALANCE',
+      '100,00;1.500,00;-45,90;1.554,10',
+      '',
+      'RELEASE_DATE;TRANSACTION_TYPE;REFERENCE_ID;TRANSACTION_NET_AMOUNT;PARTIAL_BALANCE',
+      '15-12-2026;Pix recebido Atlética;123456789;1.500,00;1.600,00',
+      '16-12-2026;Compra Mercado Livre;987654321;-45,90;1.554,10',
+    ].join('\n');
+    const { format, entries } = parseStatement(csv);
+    expect(format).toBe('csv');
+    expect(entries).toEqual([
+      { fitid: '123456789', date: '2026-12-15', amountCents: 150000, memo: 'Pix recebido Atlética' },
+      { fitid: '987654321', date: '2026-12-16', amountCents: -4590, memo: 'Compra Mercado Livre' },
+    ]);
+  });
+
+  it('colunas separadas de crédito e débito', () => {
+    const csv = 'Data;Descrição;ID da operação;Crédito;Débito\n01/12/2026;Venda;111;250,00;\n02/12/2026;Tarifa;222;;12,50\n03/12/2026;Saque;333;;-40,00';
+    expect(parseStatement(csv).entries.map((e) => [e.date, e.amountCents, e.fitid])).toEqual([
+      ['2026-12-01', 25000, '111'],
+      ['2026-12-02', -1250, '222'],
+      ['2026-12-03', -4000, '333'],
+    ]);
+  });
+
+  it('identificador repetido não apaga linhas e continua estável ao reimportar', () => {
+    const csv = 'Data;Valor;ID;Descrição\n01/12/2026;100,00;777;Venda\n01/12/2026;-5,00;777;Tarifa\n01/12/2026;-5,00;777;Tarifa';
+    const a = parseStatement(csv).entries;
+    const b = parseStatement(csv).entries;
+    expect(a).toHaveLength(3);
+    expect(new Set(a.map((e) => e.fitid)).size).toBe(3);
+    expect(a.map((e) => e.fitid)).toEqual(b.map((e) => e.fitid));
+  });
+
+  it('ignora linhas sem data (rodapé) e recusa data inválida', () => {
+    expect(parseStatement('Data;Valor\n01/12/2026;10,00\n;\nTotal;;').entries).toHaveLength(1);
+    expect(() => parseStatement('Data;Valor\n32/12/2026;10,00')).toThrow();
+  });
+
+  it('o CSV do Nubank com vírgula continua funcionando', () => {
+    expect(parseStatement('Data,Valor,Identificador,Descrição\n15/12/2026,-45.90,id-1,Mercado').entries[0]).toMatchObject({
+      fitid: 'id-1',
+      amountCents: -4590,
+    });
+  });
+});
