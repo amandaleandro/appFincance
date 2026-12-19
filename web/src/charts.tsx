@@ -3,6 +3,14 @@ import { formatBRL } from './format';
 /** Cores das fatias (classes em styles.css, para valer no modo escuro e sem estilo inline). */
 export const swatch = (i: number) => `sw${i % 8}`;
 
+/** Cor fixa por categoria (a mesma em toda a tela), a partir do nome da categoria principal. */
+export function categoryColor(name: string | undefined): string {
+  if (!name) return 'sw6';
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return swatch(h);
+}
+
 export interface Slice {
   label: string;
   value: number;

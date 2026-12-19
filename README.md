@@ -166,3 +166,10 @@ O app tem três abas: **Início** (quanto entrou, saiu e sobrou), **A pagar** (c
 - **Editar**: parcelas pendentes da Agenda (valor, vencimento, "repetir nas próximas"), nome e categoria do item; categorias podem ser renomeadas e apagadas (os lançamentos ficam sem categoria).
 - Uma carteira só na interface. As rotas e tabelas antigas de alunos e cobranças foram removidas da API (as tabelas continuam no banco, sem uso).
 - **Aplicação e resgate no extrato**: linhas como "Aplicação RDB", "Caixinha", "Resgate" são detectadas na importação e podem ir direto para um investimento (movimento com o identificador do banco, sem duplicar). Elas não contam como gasto nem ganho. Sem escolher investimento, seguem como lançamento comum.
+
+## Painel, Agenda e relatórios
+
+- **Relatórios** (Mais › Relatórios): mês, ano ou período, com gráficos, comparação com o período anterior, PDF (imprimir) e extrato em CSV por período.
+- **Colar do Notas** (Mais › Colar do Notas): lê texto livre (`05/12 aluguel 1.200,00`, títulos de mês, "Entradas"/"Saídas"), mostra a prévia e não duplica o que já existe. Aceita datas passadas.
+- **Painel**: gráficos dos últimos meses e por categoria, sugestão de contas que se repetem (`GET /api/recurring-suggestions`), comemoração de meta e botão de esconder valores (guardado só no aparelho).
+- **Agenda** em lista ou calendário. Cada categoria principal tem uma cor fixa nas listas.

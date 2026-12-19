@@ -331,3 +331,13 @@ export interface NoteResult {
   skipped: number;
   ignored: number;
 }
+
+export interface RecurringSuggestion {
+  name: string;
+  kind: 'income' | 'expense';
+  amountCents: number;
+  months: number;
+  lastOn: string;
+  day: number;
+  categoryId: string | null;
+}

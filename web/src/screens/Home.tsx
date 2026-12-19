@@ -1,6 +1,7 @@
 import { EditTx } from './EditTx';
 import { useState } from 'react';
 import { api, errorMessage, type Budget, type Category, type OpenInstallments, type Summary, type Tx, type Wallet } from '../api';
+import { categoryColor } from '../charts';
 import { CategorySelect, ErrorNote, Icon, MonthNav } from '../components';
 import { currentMonth, dayMonth, formatBRL } from '../format';
 import { useLoad } from '../hooks';
@@ -24,6 +25,10 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
   const [error, setError] = useState<string>();
 
   const categoryName = (id: string | null) => categories.find((c) => c.id === id)?.name;
+  const rootName = (id: string | null) => {
+    const c = categories.find((x) => x.id === id);
+    return (c?.parentId ? categories.find((x) => x.id === c.parentId) : c)?.name;
+  };
 
   async function remove(id: string) {
     setError(undefined);
@@ -109,6 +114,7 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
               <span className="grow">
                 <span>{t.description || categoryName(t.categoryId) || (t.kind === 'income' ? 'Entrada' : 'Saída')}</span>
                 <span className="small muted">
+                  {t.categoryId && <span className={`dot ${categoryColor(rootName(t.categoryId))}`} />}
                   {[dayMonth(t.occurredOn), categoryName(t.categoryId)].filter(Boolean).join(' · ')}
                 </span>
               </span>

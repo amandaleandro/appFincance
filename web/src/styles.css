@@ -961,7 +961,7 @@ a.row .small {
   stroke: var(--line);
 }
 .donut-center {
-  font-size: 4.6px;
+  font-size: 4px;
   font-weight: 700;
   fill: currentColor;
 }
@@ -1052,3 +1052,31 @@ a.row .small {
   color: inherit;
   resize: vertical;
 }
+
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-head { text-align: center; }
+.cal-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border: 1px solid transparent; border-radius: 10px; background: none; color: inherit; font: inherit; }
+.cal-day:disabled { opacity: 0.55; }
+.cal-day:not(:disabled) { background: var(--card); border-color: var(--line); cursor: pointer; }
+.cal-day.today { font-weight: 700; border-color: var(--accent, #0f766e); }
+.cal-day.picked { background: var(--accent, #0f766e); color: #fff; }
+.cal-dots { display: flex; gap: 3px; min-height: 6px; }
+.cal-dots i { width: 6px; height: 6px; border-radius: 50%; display: block; }
+.cal-dots i.in { background: #16a34a; }
+.cal-dots i.out { background: #d4574a; }
+.row .dot { margin-right: 6px; vertical-align: middle; }
+
+.party { position: relative; overflow: hidden; text-align: center; padding: 1rem; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.party .piece { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; opacity: 0; animation: fall 2.6s ease-in forwards; }
+.party .piece:nth-child(1) { left: 6%; background: #f59e0b; animation-delay: 0s; }
+.party .piece:nth-child(2) { left: 18%; background: #0f766e; animation-delay: 0.2s; }
+.party .piece:nth-child(3) { left: 30%; background: #ec4899; animation-delay: 0.05s; }
+.party .piece:nth-child(4) { left: 42%; background: #3b82f6; animation-delay: 0.35s; }
+.party .piece:nth-child(5) { left: 54%; background: #f59e0b; animation-delay: 0.15s; }
+.party .piece:nth-child(6) { left: 66%; background: #8b5cf6; animation-delay: 0.3s; }
+.party .piece:nth-child(7) { left: 78%; background: #ec4899; animation-delay: 0.1s; }
+.party .piece:nth-child(8) { left: 90%; background: #84cc16; animation-delay: 0.25s; }
+@keyframes fall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(180px) rotate(300deg); } }
+@media (prefers-reduced-motion: reduce) { .party .piece { display: none; } }
+a.btn { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; color: inherit; }
+.hero .link { color: #fff; opacity: 0.9; }

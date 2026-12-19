@@ -11,6 +11,7 @@ export function Installments({ version, onChanged }: { version: number; onChange
   const [editId, setEditId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string>();
+  const [view, setView] = useState<'list' | 'calendar'>('list');
 
   async function act(id: string, action: () => Promise<unknown>) {
     setBusyId(id);
@@ -157,13 +158,25 @@ export function Installments({ version, onChanged }: { version: number; onChange
         </div>
       )}
 
-      {overdue.length > 0 && (
+      {items.length > 0 && (
+        <div className="seg kind" role="group" aria-label="Forma de ver">
+          <button type="button" className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>
+            Lista
+          </button>
+          <button type="button" className={view === 'calendar' ? 'on' : ''} onClick={() => setView('calendar')}>
+            Calendário
+          </button>
+        </div>
+      )}
+      {view === 'calendar' && items.length > 0 && <AgendaCalendar items={items} row={row} />}
+
+      {view === 'list' && overdue.length > 0 && (
         <>
           <h3 className="danger">Atrasadas</h3>
           <ul className="list">{overdue.map(row)}</ul>
         </>
       )}
-      {[...byMonth.entries()].map(([month, rows]) => (
+      {view === 'list' && [...byMonth.entries()].map(([month, rows]) => (
         <section key={month}>
           <h3>{monthLabel(month)}</h3>
           <ul className="list">{rows.map(row)}</ul>
@@ -354,5 +367,76 @@ function EditInstallment({ item, categories, onDone }: { item: OpenInstallment; 
         Salvar
       </button>
     </form>
+  );
+}
+
+const WEEK = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+
+/** Mês em grade: pontos verdes (entra) e vermelhos (sai) nos dias com vencimento; tocar no dia lista o que vence nele. */
+function AgendaCalendar({ items, row }: { items: OpenInstallment[]; row: (i: OpenInstallment) => React.ReactNode }) {
+  const today = todayISO();
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [picked, setPicked] = useState<string | null>(null);
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const first = new Date(Date.UTC(y, m - 1, 1));
+  const lead = first.getUTCDay();
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const shift = (n: number) => {
+    const d = new Date(Date.UTC(y, m - 1 + n, 1));
+    setMonth(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
+    setPicked(null);
+  };
+  const on = (iso: string) => items.filter((i) => i.dueOn === iso);
+  const cells = [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, k) => k + 1)];
+  const dayItems = picked ? on(picked) : [];
+  return (
+    <section className="stack">
+      <div className="between">
+        <button type="button" className="btn" aria-label="Mês anterior" onClick={() => shift(-1)}>
+          ‹
+        </button>
+        <strong>{monthLabel(month)}</strong>
+        <button type="button" className="btn" aria-label="Próximo mês" onClick={() => shift(1)}>
+          ›
+        </button>
+      </div>
+      <div className="cal" role="grid">
+        {WEEK.map((w, i) => (
+          <span key={i} className="cal-head small muted">
+            {w}
+          </span>
+        ))}
+        {cells.map((d, i) => {
+          if (d === null) return <span key={`e${i}`} />;
+          const iso = `${month}-${String(d).padStart(2, '0')}`;
+          const list = on(iso);
+          const hasIn = list.some((x) => x.direction === 'receivable');
+          const hasOut = list.some((x) => x.direction === 'payable');
+          return (
+            <button
+              key={iso}
+              type="button"
+              className={`cal-day${iso === today ? ' today' : ''}${iso === picked ? ' picked' : ''}`}
+              disabled={list.length === 0}
+              onClick={() => setPicked(iso === picked ? null : iso)}
+              aria-label={`Dia ${d}${list.length ? `, ${list.length} vencimento(s)` : ''}`}
+            >
+              <span>{d}</span>
+              <span className="cal-dots">
+                {hasIn && <i className="in" />}
+                {hasOut && <i className="out" />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {picked && (
+        <>
+          <h3>{dayMonth(picked)}</h3>
+          <ul className="list">{dayItems.map(row)}</ul>
+        </>
+      )}
+      {!picked && <p className="small muted">Toque em um dia marcado para ver o que vence nele.</p>}
+    </section>
   );
 }

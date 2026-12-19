@@ -139,7 +139,7 @@ export function Reports() {
           ) : (
             <>
               <div className="chart-row">
-                <Donut slices={slices} center={formatBRL(r.totals.expenseCents).replace('R$ ', '')} />
+                <Donut slices={slices} center={formatBRL(r.totals.expenseCents).replace(/R\$\s?/, '')} />
                 <ul className="legend">
                   {slices.map((s, i) => (
                     <li key={s.label}>

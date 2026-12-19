@@ -1,4 +1,5 @@
-import { api, type GoalsData, type Report, type InvestmentsData, type OpenInstallment, type OpenInstallments } from '../api';
+import { useState } from 'react';
+import { api, errorMessage, type RecurringSuggestion, type GoalsData, type Report, type InvestmentsData, type OpenInstallment, type OpenInstallments } from '../api';
 import { barClass, ErrorNote } from '../components';
 import { Bars, Donut, swatch } from '../charts';
 import { dayMonth, formatBRL, lastDayOf, setValuesHidden, shortMonth, todayISO, valuesHidden } from '../format';
@@ -23,6 +24,58 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
     return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
   })();
   const rep = useLoad(() => api.get<Report>(`/api/reports?from=${sixAgo}-01&to=${lastDayOf(month)}`), [version]);
+  const sugg = useLoad(() => api.get<{ items: RecurringSuggestion[] }>('/api/recurring-suggestions'), [version]);
+  const [dismissed, setDismissed] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('dismissedRecurring') ?? '[]') as string[];
+    } catch {
+      return [];
+    }
+  });
+  const [createdMsg, setCreatedMsg] = useState<string>();
+  const [suggError, setSuggError] = useState<string>();
+  const [celebrated, setCelebrated] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('celebratedGoals') ?? '[]') as string[];
+    } catch {
+      return [];
+    }
+  });
+  const remember = (key: string, list: string[]) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(list.slice(-200)));
+    } catch {
+      /* sem armazenamento */
+    }
+  };
+  async function createRecurring(r: RecurringSuggestion) {
+    setSuggError(undefined);
+    const now = todayISO();
+    const [y, m] = now.split('-').map(Number) as [number, number];
+    const day = Math.min(r.day, 28);
+    let first = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (first <= now) {
+      const d = new Date(Date.UTC(y, m, day));
+      first = d.toISOString().slice(0, 10);
+    }
+    try {
+      await api.post('/api/contracts', {
+        name: r.name,
+        direction: r.kind === 'income' ? 'receivable' : 'payable',
+        categoryId: r.categoryId,
+        schedule: { mode: 'equal', totalCents: r.amountCents * 12, count: 12, firstDueOn: first },
+      });
+      dismiss(r);
+      setCreatedMsg(`“${r.name}” entrou na Agenda pelos próximos 12 meses.`);
+    } catch (err) {
+      setSuggError(errorMessage(err));
+    }
+  }
+  const dismiss = (r: RecurringSuggestion) => {
+    const next = [...dismissed, `${r.kind}|${r.name}`];
+    setDismissed(next);
+    remember('dismissedRecurring', next);
+  };
   const open = useLoad(() => api.get<OpenInstallments>('/api/installments'), [version]);
 
   const today = todayISO();
@@ -82,6 +135,53 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
       </section>
       <ErrorNote message={goals.error ?? invs.error ?? open.error} />
 
+      {activeGoals.filter((g) => g.reached).map((g) => (
+        <section key={g.id} className="party" role="status">
+          {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+            <span key={n} className="piece" />
+          ))}
+          <strong>Meta alcançada! 🎉</strong>
+          <p>
+            Você completou “{g.name}” com {formatBRL(g.savedCents)}. Parabéns!
+          </p>
+          {!celebrated.includes(g.id) && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                const next = [...celebrated, g.id];
+                setCelebrated(next);
+                remember('celebratedGoals', next);
+              }}
+            >
+              Valeu!
+            </button>
+          )}
+        </section>
+      )).filter((_, i) => i < 2)}
+
+      {createdMsg && <p className="small ok" role="status">{createdMsg}</p>}
+      <ErrorNote message={suggError} />
+      {(sugg.data?.items ?? [])
+        .filter((r) => !dismissed.includes(`${r.kind}|${r.name}`))
+        .slice(0, 2)
+        .map((r) => (
+          <section key={`${r.kind}|${r.name}`} className="card stack-tight">
+            <strong>Parece que se repete</strong>
+            <p className="small">
+              “{r.name}” apareceu em {r.months} meses, por volta de {formatBRL(r.amountCents)}. Quer colocar na Agenda todo mês?
+            </p>
+            <div className="actions">
+              <button type="button" className="btn primary" onClick={() => void createRecurring(r)}>
+                Colocar na Agenda
+              </button>
+              <button type="button" className="btn" onClick={() => dismiss(r)}>
+                Agora não
+              </button>
+            </div>
+          </section>
+        ))}
+
       <div className="between">
         <h3 className="dash-h">A pagar (próx. {WINDOW_DAYS} dias)</h3>
         <strong>{formatBRL(sum(toPay))}</strong>
@@ -107,7 +207,7 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
           <div className="chart-row">
             <Donut
               slices={rep.data.expenseByCategory.slice(0, 6).map((c) => ({ label: c.name, value: c.cents }))}
-              center={formatBRL(rep.data.totals.expenseCents).replace('R$ ', '')}
+              center={formatBRL(rep.data.totals.expenseCents).replace(/R\$\s?/, '')}
             />
             <ul className="legend">
               {rep.data.expenseByCategory.slice(0, 6).map((c, i) => (

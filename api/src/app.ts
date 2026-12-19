@@ -19,6 +19,7 @@ import { goalRoutes } from './routes/goals.js';
 import { importRoutes } from './routes/imports.js';
 import { investmentRoutes } from './routes/investments.js';
 import { noteRoutes } from './routes/notes.js';
+import { recurringRoutes } from './routes/recurring.js';
 import { reportRoutes } from './routes/reports.js';
 import { settingsRoutes } from './routes/settings.js';
 import { summaryRoutes } from './routes/summary.js';
@@ -119,6 +120,7 @@ export async function buildApp({ config, database, webRoot }: BuildOptions) {
     await scope.register(accountRoutes);
     await scope.register(reportRoutes);
     await scope.register(noteRoutes);
+    await scope.register(recurringRoutes);
     await scope.register(categoryRuleRoutes);
   });
 
