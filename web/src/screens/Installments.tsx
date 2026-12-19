@@ -176,7 +176,7 @@ function addMonthsISO(date: string, n: number): string {
 }
 
 function NewInstallments({ onSaved }: { onSaved: () => void }) {
-  const [direction, setDirection] = useState<'receivable' | 'payable'>('receivable');
+  const [direction, setDirection] = useState<'receivable' | 'payable'>('payable');
   const [name, setName] = useState('');
   const [each, setEach] = useState('');
   const [count, setCount] = useState(1);
@@ -223,7 +223,7 @@ function NewInstallments({ onSaved }: { onSaved: () => void }) {
       </div>
       <label className="field">
         O que é
-        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} placeholder="Ex.: Atlética UFU" />
+        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} placeholder="Ex.: Aluguel, maquininha, celular" />
       </label>
       <div className="grid2">
         <label className="field">
