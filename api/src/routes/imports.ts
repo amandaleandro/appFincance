@@ -110,26 +110,28 @@ async function buildPlan(tx: Tx, walletId: string, entries: StatementEntry[]): P
 }
 
 /**
- * Parcelas pendentes de contas a pagar (contratos ativos) que casam com saídas ainda "novas".
+ * Parcelas pendentes (contratos ativos) que casam com linhas do extrato ainda "novas":
+ * saída com conta a pagar, entrada com valor a receber.
  * Exige valor igual e data dentro da janela. Se mais de uma parcela empata em distância de data
  * para a mesma saída, não sugere nada (melhor não baixar a conta errada). Cada parcela casa uma vez.
  */
 async function matchBills(tx: Tx, items: PlanItem[]) {
-  const expenses = items.filter((i) => i.status === 'new' && i.kind === 'expense');
+  const expenses = items.filter((i) => i.status === 'new');
   if (expenses.length === 0) return;
   const dates = expenses.map((i) => i.entry.date).sort();
   const rows = (
     await tx.execute(sql`
-      select i.id, i.number, i.due_on, i.amount_cents, c.name,
+      select i.id, i.number, i.due_on, i.amount_cents, c.name, c.direction,
         (select count(*) from installments x where x.contract_id = i.contract_id and x.status <> 'canceled') as total_count
       from installments i
       join contracts c on c.id = i.contract_id
-      where i.status = 'pending' and c.status = 'active' and c.direction = 'payable'
+      where i.status = 'pending' and c.status = 'active'
         and i.due_on >= ${addDays(dates[0]!, -BILL_WINDOW_DAYS)}::date
         and i.due_on <= ${addDays(dates[dates.length - 1]!, BILL_WINDOW_DAYS)}::date`)
   ).rows as Record<string, string | number>[];
   const bills = rows.map((r) => ({
     installmentId: String(r.id),
+    direction: String(r.direction),
     name: String(r.name),
     number: Number(r.number),
     totalCount: Number(r.total_count),
@@ -139,7 +141,12 @@ async function matchBills(tx: Tx, items: PlanItem[]) {
   const used = new Set<string>();
   for (const item of [...expenses].sort((a, b) => a.entry.date.localeCompare(b.entry.date))) {
     const near = bills
-      .filter((b) => !used.has(b.installmentId) && b.cents === item.cents)
+      .filter(
+        (b) =>
+          !used.has(b.installmentId) &&
+          b.cents === item.cents &&
+          b.direction === (item.kind === 'expense' ? 'payable' : 'receivable'),
+      )
       .map((b) => ({ b, diff: Math.abs(daysBetween(b.dueOn, item.entry.date)) }))
       .filter((x) => x.diff <= BILL_WINDOW_DAYS)
       .sort((x, y) => x.diff - y.diff);
@@ -225,15 +232,17 @@ export async function importRoutes(app: FastifyInstance) {
           // Trava a parcela e confere de novo: se mudou desde a prévia, cai na importação normal.
           const [inst] = (
             await tx.execute(sql`
-              select i.id, i.contract_id from installments i
+              select i.id, i.contract_id, c.category_id from installments i
+              join contracts c on c.id = i.contract_id
               where i.id = ${item.bill.installmentId} and i.status = 'pending' and i.amount_cents = ${item.cents}
-              for update`)
-          ).rows as { id: string; contract_id: string }[];
+                and c.direction = ${item.kind === 'expense' ? 'payable' : 'receivable'}
+              for update of i`)
+          ).rows as { id: string; contract_id: string; category_id: string | null }[];
           if (inst) {
             const description = `${item.bill.name} (${item.bill.number}/${item.bill.totalCount})`.slice(0, 200);
             const made = await tx.execute(sql`
-              insert into transactions (user_id, wallet_id, kind, amount_cents, occurred_on, description, source, external_id)
-              values (${req.userId}, ${b.walletId}, 'expense', ${item.cents}, ${item.entry.date}::date,
+              insert into transactions (user_id, wallet_id, category_id, kind, amount_cents, occurred_on, description, source, external_id)
+              values (${req.userId}, ${b.walletId}, ${inst.category_id}::uuid, ${item.kind}, ${item.cents}, ${item.entry.date}::date,
                       ${description}, 'installment', ${externalId(item.entry.fitid)})
               on conflict (user_id, wallet_id, external_id) where external_id is not null do nothing
               returning id`);

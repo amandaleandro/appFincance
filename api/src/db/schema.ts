@@ -125,6 +125,7 @@ export const contracts = pgTable('contracts', {
   direction: text('direction').notNull().$type<'receivable' | 'payable'>(),
   status: text('status').notNull().default('active').$type<'active' | 'closed' | 'canceled'>(),
   notes: text('notes'),
+  categoryId: uuid('category_id'),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 

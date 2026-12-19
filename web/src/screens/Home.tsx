@@ -47,7 +47,9 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
   }
 
   const s = summary.data;
-  const overduePay = (open.data?.items ?? []).filter((i) => i.direction === 'payable' && i.overdue);
+  const overduePay = (open.data?.items ?? []).filter((i) => i.overdue);
+  const overdueOut = overduePay.filter((i) => i.direction === 'payable').reduce((n, i) => n + i.amountCents, 0);
+  const overdueIn = overduePay.filter((i) => i.direction === 'receivable').reduce((n, i) => n + i.amountCents, 0);
   const totalIncome = s?.wallets.reduce((n, w) => n + w.incomeMonthCents, 0) ?? 0;
   const totalExpense = s?.wallets.reduce((n, w) => n + w.expenseMonthCents, 0) ?? 0;
   return (
@@ -90,9 +92,11 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
           </span>
           <span className="grow">
             <strong>
-              {overduePay.length} {overduePay.length === 1 ? 'conta atrasada' : 'contas atrasadas'}
+              {overduePay.length} {overduePay.length === 1 ? 'item atrasado' : 'itens atrasados'}
             </strong>
-            <span className="small muted">{formatBRL(overduePay.reduce((n, i) => n + i.amountCents, 0))} para pagar</span>
+            <span className="small muted">
+              {[overdueOut > 0 && `${formatBRL(overdueOut)} para pagar`, overdueIn > 0 && `${formatBRL(overdueIn)} para receber`].filter(Boolean).join(' · ')}
+            </span>
           </span>
           <Icon name="chevron" size={18} />
         </button>

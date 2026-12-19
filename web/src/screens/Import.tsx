@@ -27,7 +27,7 @@ const STATUS: Record<ImportItem['status'], string> = {
   new: 'Novo',
   duplicate: 'Já importado',
   match: 'Confere com um lançamento seu',
-  bill: 'Confere com uma conta a pagar',
+  bill: 'Confere com algo da Agenda',
 };
 
 export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () => void }) {
@@ -118,7 +118,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
     <>
       <h2>Importar extrato</h2>
       <p className="muted">
-        Envie o arquivo OFX ou CSV do Nubank ou do Mercado Pago. O app confere com o que você já lançou à mão e com as contas a pagar (mesmo valor e data perto do vencimento) e não duplica. Nada muda até você confirmar.
+        Envie o arquivo OFX ou CSV do Nubank ou do Mercado Pago. O app confere com o que você já lançou à mão e com o que está na Agenda: contas a pagar e valores a receber (mesmo valor e data perto do vencimento) e não duplica. Nada muda até você confirmar.
         Pode repetir o mesmo arquivo sem medo.
       </p>
 
@@ -154,7 +154,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
         <section className="card" role="status">
           <strong>Importação concluída</strong>
           <p>
-            {result.imported} lançada(s), {result.reconciled} conciliada(s) com lançamentos seus, {result.billsPaid} conta(s) a pagar dada(s) como paga(s)
+            {result.imported} lançada(s), {result.reconciled} conciliada(s) com lançamentos seus, {result.billsPaid} da Agenda dado(s) como pago(s)/recebido(s)
             {result.skipped > 0 ? `, ${result.skipped} pulada(s)` : ''}
             {result.duplicates > 0 ? `, ${result.duplicates} já existiam` : ''}.
           </p>
@@ -200,7 +200,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
                       <span className="small">
                         {i.bill.name}
                         {i.bill.totalCount > 1 ? `, parcela ${i.bill.number} de ${i.bill.totalCount}` : ''}: mesmo valor, vence{' '}
-                        {dayMonth(i.bill.dueOn)}. Ao confirmar, a conta fica paga.
+                        {dayMonth(i.bill.dueOn)}. Ao confirmar, isso fica como pago/recebido.
                       </span>
                     )}
                   </span>

@@ -92,6 +92,21 @@ export interface Budget {
     remainingCents: number;
   } | null;
 }
+export interface Savings {
+  month: string;
+  basisMonths: number;
+  spentCents: number;
+  uncategorizedCents: number;
+  categories: {
+    categoryId: string;
+    name: string;
+    spentCents: number;
+    sharePct: number;
+    avgCents: number | null;
+    overAvgPct: number | null;
+  }[];
+  commitments: { contractId: string; name: string; remaining: number; nextDueOn: string; nextCents: number; totalCents: number }[];
+}
 export interface BudgetSuggestions {
   basisMonths: number;
   items: { categoryId: string; name: string; avgCents: number }[];

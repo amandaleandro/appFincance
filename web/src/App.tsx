@@ -12,7 +12,7 @@ import { More } from './screens/More';
 type Tab = 'home' | 'installments' | 'more';
 const TABS: { id: Tab; label: string; icon: 'home' | 'receipt' | 'users' | 'doc' | 'more' }[] = [
   { id: 'home', label: 'Início', icon: 'home' },
-  { id: 'installments', label: 'A pagar', icon: 'receipt' },
+  { id: 'installments', label: 'Agenda', icon: 'receipt' },
   { id: 'more', label: 'Mais', icon: 'more' },
 ];
 

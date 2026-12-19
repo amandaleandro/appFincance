@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, errorMessage, type OpenInstallment, type OpenInstallments } from '../api';
+import { api, errorMessage, type Category, type OpenInstallment, type OpenInstallments } from '../api';
 import { ErrorNote, Icon } from '../components';
 import { dayMonth, formatBRL, monthLabel, parseBRL, todayISO } from '../format';
 import { useLoad } from '../hooks';
@@ -26,9 +26,13 @@ export function Installments({ version, onChanged }: { version: number; onChange
   }
 
   const data = list.data;
-  const items = (data?.items ?? []).filter((i) => i.direction === 'payable');
-  const totalCents = items.reduce((n, i) => n + i.amountCents, 0);
-  const overdueCents = items.filter((i) => i.overdue).reduce((n, i) => n + i.amountCents, 0);
+  const items = data?.items ?? [];
+  const sumOf = (dir: 'payable' | 'receivable', onlyOverdue = false) =>
+    items.filter((i) => i.direction === dir && (!onlyOverdue || i.overdue)).reduce((n, i) => n + i.amountCents, 0);
+  const toPay = sumOf('payable');
+  const toReceive = sumOf('receivable');
+  const overduePay = sumOf('payable', true);
+  const overdueReceive = sumOf('receivable', true);
   const overdue = items.filter((i) => i.overdue);
   const byMonth = new Map<string, OpenInstallment[]>();
   for (const i of items.filter((x) => !x.overdue)) {
@@ -37,11 +41,12 @@ export function Installments({ version, onChanged }: { version: number; onChange
   }
 
   const row = (i: OpenInstallment) => {
+    const incoming = i.direction === 'receivable';
     return (
       <li key={i.id}>
         <button type="button" className="row" onClick={() => setOpenId(openId === i.id ? null : i.id)}>
-          <span className="badge tone-out">
-            <Icon name="up" size={18} />
+          <span className={incoming ? 'badge tone-in' : 'badge tone-out'}>
+            <Icon name={incoming ? 'down' : 'up'} size={18} />
           </span>
           <span className="grow">
             <span>{i.name}</span>
@@ -50,7 +55,7 @@ export function Installments({ version, onChanged }: { version: number; onChange
               {i.overdue ? 'venceu' : 'vence'} {dayMonth(i.dueOn)}
             </span>
           </span>
-          <span className="amount">{formatBRL(i.amountCents)}</span>
+          <span className={incoming ? 'amount in' : 'amount'}>{formatBRL(i.amountCents)}</span>
         </button>
         {openId === i.id && (
           <div className="pad actions">
@@ -60,7 +65,7 @@ export function Installments({ version, onChanged }: { version: number; onChange
               disabled={busyId === i.id}
               onClick={() => void act(i.id, () => api.post(`/api/installments/${i.id}/pay`, { paidOn: todayISO() }))}
             >
-              Paguei
+              {incoming ? 'Recebi' : 'Paguei'}
             </button>
             <button
               type="button"
@@ -92,7 +97,7 @@ export function Installments({ version, onChanged }: { version: number; onChange
   return (
     <>
       <div className="between">
-        <h2>Contas a pagar</h2>
+        <h2>Agenda</h2>
         <button type="button" className="btn" onClick={() => setAdding((v) => !v)}>
           {adding ? 'Fechar' : 'Lançar'}
         </button>
@@ -111,26 +116,28 @@ export function Installments({ version, onChanged }: { version: number; onChange
       {data && items.length > 0 && (
         <div className="flow two">
           <div className="flow-item">
-            <span className="flow-icon tone-out">
-              <Icon name="up" size={16} />
+            <span className="flow-icon tone-in">
+              <Icon name="down" size={16} />
             </span>
-            <span className="small muted">Falta pagar</span>
-            <strong>{formatBRL(totalCents)}</strong>
+            <span className="small muted">A receber</span>
+            <strong>{formatBRL(toReceive)}</strong>
+            {overdueReceive > 0 && <span className="small danger">{formatBRL(overdueReceive)} atrasado</span>}
           </div>
           <div className="flow-item">
             <span className="flow-icon tone-out">
-              <Icon name="alert" size={16} />
+              <Icon name="up" size={16} />
             </span>
-            <span className="small muted">Atrasado</span>
-            <strong className={overdueCents > 0 ? 'danger' : ''}>{formatBRL(overdueCents)}</strong>
+            <span className="small muted">A pagar</span>
+            <strong>{formatBRL(toPay)}</strong>
+            {overduePay > 0 && <span className="small danger">{formatBRL(overduePay)} atrasado</span>}
           </div>
         </div>
       )}
 
       {data && items.length === 0 && !adding && (
         <div className="empty">
-          <p>Nenhuma conta a pagar.</p>
-          <p className="small muted">Toque em Lançar para registrar aluguel, maquininha ou qualquer parcela.</p>
+          <p>Nada previsto.</p>
+          <p className="small muted">Toque em Lançar para registrar uma entrada ou saída que vai acontecer: parcelada ou todo mês.</p>
         </div>
       )}
 
@@ -159,27 +166,36 @@ function addMonthsISO(date: string, n: number): string {
   return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
 }
 
+type Repeat = 'once' | 'installments' | 'monthly';
+
 function NewInstallments({ onSaved }: { onSaved: () => void }) {
+  const [direction, setDirection] = useState<'receivable' | 'payable'>('payable');
+  const [repeat, setRepeat] = useState<Repeat>('installments');
   const [name, setName] = useState('');
   const [each, setEach] = useState('');
-  const [count, setCount] = useState(1);
+  const [count, setCount] = useState(3);
   const [firstDue, setFirstDue] = useState(todayISO());
+  const [categoryId, setCategoryId] = useState('');
+  const cats = useLoad(() => api.get<{ items: Category[] }>('/api/categories'), []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
   const eachCents = parseBRL(each);
-  const valid = count >= 1 && count <= 60 && Number.isInteger(count);
+  const times = repeat === 'once' ? 1 : count;
+  const valid = Number.isInteger(times) && times >= 1 && times <= 60;
+  const incoming = direction === 'receivable';
 
   async function save() {
-    if (!eachCents) return setError('Informe o valor de cada parcela.');
-    if (!valid) return setError('Quantas parcelas: de 1 a 60.');
+    if (!eachCents) return setError('Informe o valor.');
+    if (!valid) return setError('Quantidade de 1 a 60.');
     setBusy(true);
     setError(undefined);
     try {
       await api.post('/api/contracts', {
         name: name.trim(),
-        direction: 'payable',
-        schedule: { mode: 'equal', totalCents: eachCents * count, count, firstDueOn: firstDue },
+        direction,
+        categoryId: categoryId || null,
+        schedule: { mode: 'equal', totalCents: eachCents * times, count: times, firstDueOn: firstDue },
       });
       onSaved();
     } catch (err) {
@@ -187,6 +203,15 @@ function NewInstallments({ onSaved }: { onSaved: () => void }) {
       setBusy(false);
     }
   }
+
+  const summary = () => {
+    if (!eachCents || !valid) return 'Escolha como se repete e preencha o valor.';
+    const verb = incoming ? 'entra' : 'sai';
+    if (repeat === 'once') return `${formatBRL(eachCents)} ${verb} em ${dayMonth(firstDue)}.`;
+    const last = dayMonth(addMonthsISO(firstDue, times - 1));
+    if (repeat === 'monthly') return `${formatBRL(eachCents)} ${verb} todo mês, ${times} meses, de ${dayMonth(firstDue)} até ${last}.`;
+    return `${times} parcelas de ${formatBRL(eachCents)}, de ${dayMonth(firstDue)} até ${last}. Total ${formatBRL(eachCents * times)}.`;
+  };
 
   return (
     <form
@@ -196,36 +221,68 @@ function NewInstallments({ onSaved }: { onSaved: () => void }) {
         void save();
       }}
     >
-      <label className="field">
-        O que é
-        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} placeholder="Ex.: Aluguel, maquininha, celular" />
-      </label>
-      <div className="grid2">
-        <label className="field">
-          Valor de cada (R$)
-          <input value={each} onChange={(e) => setEach(e.target.value)} inputMode="decimal" placeholder="0,00" required />
-        </label>
-        <label className="field">
-          Quantas vezes
-          <input type="number" min={1} max={60} value={count} onChange={(e) => setCount(Number(e.target.value))} />
-        </label>
+      <div className="seg kind" role="group" aria-label="Tipo">
+        <button type="button" className={incoming ? 'active income' : ''} onClick={() => { setDirection('receivable'); setCategoryId(''); }}>
+          Vai entrar
+        </button>
+        <button type="button" className={!incoming ? 'active expense' : ''} onClick={() => { setDirection('payable'); setCategoryId(''); }}>
+          Vai sair
+        </button>
       </div>
       <label className="field">
-        Primeiro vencimento
+        O que é
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+          maxLength={120}
+          placeholder={incoming ? 'Ex.: Mensalidade, salário, aluguel que recebo' : 'Ex.: Aluguel, maquininha, celular'}
+        />
+      </label>
+      <label className="field">
+        Categoria
+        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+          <option value="">Sem categoria</option>
+          {(cats.data?.items ?? [])
+            .filter((c) => c.kind === (incoming ? 'income' : 'expense'))
+            .map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+        </select>
+      </label>
+      <div className="seg" role="group" aria-label="Repetição">
+        <button type="button" className={repeat === 'once' ? 'active' : ''} onClick={() => setRepeat('once')}>
+          Uma vez
+        </button>
+        <button type="button" className={repeat === 'installments' ? 'active' : ''} onClick={() => setRepeat('installments')}>
+          Parcelado
+        </button>
+        <button type="button" className={repeat === 'monthly' ? 'active' : ''} onClick={() => { setRepeat('monthly'); setCount(12); }}>
+          Todo mês
+        </button>
+      </div>
+      <div className="grid2">
+        <label className="field">
+          {repeat === 'once' ? 'Valor (R$)' : repeat === 'monthly' ? 'Valor por mês (R$)' : 'Valor de cada (R$)'}
+          <input value={each} onChange={(e) => setEach(e.target.value)} inputMode="decimal" placeholder="0,00" required />
+        </label>
+        {repeat !== 'once' && (
+          <label className="field">
+            {repeat === 'monthly' ? 'Por quantos meses' : 'Quantas vezes'}
+            <input type="number" min={2} max={60} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+          </label>
+        )}
+      </div>
+      <label className="field">
+        {repeat === 'once' ? 'Data' : 'Primeiro vencimento'}
         <input type="date" value={firstDue} onChange={(e) => setFirstDue(e.target.value)} required />
       </label>
-      {eachCents && valid ? (
-        <p className="small muted">
-          {count === 1
-            ? `1 parcela de ${formatBRL(eachCents)} em ${dayMonth(firstDue)}.`
-            : `${count} parcelas de ${formatBRL(eachCents)}, todo mês, de ${dayMonth(firstDue)} até ${dayMonth(addMonthsISO(firstDue, count - 1))}. Total ${formatBRL(eachCents * count)}.`}
-        </p>
-      ) : (
-        <p className="small muted">1 vez é uma conta avulsa. Para algo mensal, ponha por quantos meses.</p>
-      )}
+      <p className="small muted">{summary()}</p>
       <ErrorNote message={error} />
       <button type="submit" className="btn primary wide" disabled={busy}>
-        {busy ? 'Salvando…' : 'Lançar parcelas'}
+        {busy ? 'Salvando…' : 'Lançar'}
       </button>
     </form>
   );

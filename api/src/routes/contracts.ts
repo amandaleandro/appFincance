@@ -1,7 +1,7 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { contracts, installments, transactions, wallets } from '../db/schema.js';
+import { categories, contracts, installments, transactions, wallets } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { addMonths, splitEqual, todayIn } from '../lib/dates.js';
 import { dateSchema, HttpError, idParams, MAX_CENTS, omitUser, uuidSchema } from '../lib/http.js';
@@ -27,6 +27,7 @@ const createBody = z.object({
   counterparty: z.string().trim().max(120).nullish(),
   direction: z.enum(['receivable', 'payable']),
   notes: z.string().trim().max(500).nullish(),
+  categoryId: uuidSchema.nullish(),
   schedule: scheduleSchema,
 });
 
@@ -168,6 +169,10 @@ export async function contractRoutes(app: FastifyInstance) {
     if (plan.some((p) => p.amountCents < 1)) throw new HttpError(400, 'validation');
 
     const contractId = await withUser(req.userId, async (tx) => {
+      if (body.categoryId) {
+        const [cat] = await tx.select().from(categories).where(eq(categories.id, body.categoryId)).limit(1);
+        if (!cat || cat.kind !== (body.direction === 'receivable' ? 'income' : 'expense')) throw new HttpError(422, 'invalid_category');
+      }
       const [created] = await tx
         .insert(contracts)
         .values({
@@ -176,6 +181,7 @@ export async function contractRoutes(app: FastifyInstance) {
           counterparty: body.counterparty || null,
           direction: body.direction,
           notes: body.notes || null,
+          categoryId: body.categoryId ?? null,
         })
         .returning({ id: contracts.id });
       if (!created) throw new HttpError(500, 'internal');
@@ -276,7 +282,7 @@ export async function contractRoutes(app: FastifyInstance) {
         .values({
           userId: req.userId,
           walletId: wallet.id,
-          categoryId: null,
+          categoryId: contract.categoryId,
           kind: contract.direction === 'receivable' ? 'income' : 'expense',
           amountCents: inst.amountCents,
           occurredOn: paidOn,

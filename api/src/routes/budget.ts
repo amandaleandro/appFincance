@@ -117,6 +117,72 @@ export async function budgetRoutes(app: FastifyInstance) {
     });
   });
 
+  // Onde dá para economizar: gasto do mês por categoria contra a média dos 3 meses fechados,
+  // o que ainda está sem categoria e os compromissos já agendados na Agenda.
+  app.get('/api/savings', async (req) => {
+    const { month } = z.object({ month: monthSchema }).parse(req.query);
+    const { from, to } = monthBounds(month);
+    const today = todayIn(app.config.TIMEZONE);
+    return withUser(req.userId, async (tx) => {
+      const scope = await scopeFilter(tx, req.userId);
+      const avg = await spendingAverages(tx, req.userId, today);
+      const spent = (
+        await tx.execute(sql`
+          select t.category_id, c.name, sum(t.amount_cents) as cents
+          from transactions t
+          join wallets w on w.id = t.wallet_id
+          left join categories c on c.id = t.category_id
+          where ${scope} and t.kind = 'expense' and t.occurred_on >= ${from}::date and t.occurred_on < ${to}::date
+          group by t.category_id, c.name`)
+      ).rows as Row[];
+      const totalSpent = spent.reduce((a, r) => a + num(r.cents), 0);
+      const uncategorized = spent.filter((r) => r.category_id === null).reduce((a, r) => a + num(r.cents), 0);
+      const cats = spent
+        .filter((r) => r.category_id !== null && num(r.cents) > 0)
+        .map((r) => {
+          const id = String(r.category_id);
+          const cents = num(r.cents);
+          const average = avg.basisMonths ? Math.round((avg.byCategory.get(id) ?? 0) / avg.basisMonths) : null;
+          return {
+            categoryId: id,
+            name: String(r.name),
+            spentCents: cents,
+            sharePct: totalSpent ? Math.round((cents / totalSpent) * 100) : 0,
+            avgCents: average,
+            overAvgPct: average && average > 0 ? Math.round(((cents - average) / average) * 100) : null,
+          };
+        })
+        .sort((a, b) => b.spentCents - a.spentCents);
+
+      const commitments = (
+        await tx.execute(sql`
+          select c.id, c.name, count(*)::int as remaining, min(i.due_on) as next_due,
+                 (array_agg(i.amount_cents order by i.due_on))[1] as next_cents, sum(i.amount_cents) as total
+          from installments i join contracts c on c.id = i.contract_id
+          where i.status = 'pending' and c.status = 'active' and c.direction = 'payable'
+          group by c.id, c.name
+          order by (array_agg(i.amount_cents order by i.due_on))[1] desc
+          limit 8`)
+      ).rows as Row[];
+
+      return {
+        month,
+        basisMonths: avg.basisMonths,
+        spentCents: totalSpent,
+        uncategorizedCents: uncategorized,
+        categories: cats.slice(0, 8),
+        commitments: commitments.map((r) => ({
+          contractId: String(r.id),
+          name: String(r.name),
+          remaining: num(r.remaining),
+          nextDueOn: String(r.next_due).slice(0, 10),
+          nextCents: num(r.next_cents),
+          totalCents: num(r.total),
+        })),
+      };
+    });
+  });
+
   // Sugestão de limites: média por categoria dos 3 meses fechados anteriores.
   app.get('/api/budget/suggestions', async (req) => {
     const today = todayIn(app.config.TIMEZONE);

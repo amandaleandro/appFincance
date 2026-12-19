@@ -100,16 +100,6 @@ export function AddSheet({ wallets, categories, onClose, onSaved }: Props) {
           <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} />
         </label>
 
-        <details className="more-details">
-          <summary>Mais detalhes (categoria, carteira, data)</summary>
-        <div className="seg" role="group" aria-label="Carteira">
-          {wallets.map((w) => (
-            <button key={w.id} type="button" className={w.id === walletId ? 'active' : ''} onClick={() => setWalletId(w.id)}>
-              {w.name}
-            </button>
-          ))}
-        </div>
-
         <label className="field">
           Categoria
           <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
@@ -121,6 +111,16 @@ export function AddSheet({ wallets, categories, onClose, onSaved }: Props) {
             ))}
           </select>
         </label>
+
+        <details className="more-details">
+          <summary>Mais detalhes (carteira e data)</summary>
+        <div className="seg" role="group" aria-label="Carteira">
+          {wallets.map((w) => (
+            <button key={w.id} type="button" className={w.id === walletId ? 'active' : ''} onClick={() => setWalletId(w.id)}>
+              {w.name}
+            </button>
+          ))}
+        </div>
 
         <label className="field">
           Data

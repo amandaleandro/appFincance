@@ -338,7 +338,7 @@ describe('conta única: carteira como etiqueta', () => {
       expect(two.json.items.map((i: { status: string }) => i.status).sort()).toEqual(['bill', 'new']);
     });
 
-    it('ignora contas a receber, canceladas e de outro usuário', async () => {
+    it('saída não casa com valor a receber; canceladas e de outro usuário também são ignoradas', async () => {
       const a = await ctx.newUser('bill6@example.com');
       const b = await ctx.newUser('bill7@example.com');
       const w = await wallet(a.cookie);
@@ -348,6 +348,25 @@ describe('conta única: carteira como etiqueta', () => {
       await bill(b.cookie, 'De outro', 7000, 1, '2026-12-10');
       const res = await preview(a.cookie, w, ofx({ id: 'g1', date: '20261210', amount: '-70.00' }));
       expect(res.json.items[0].status).toBe('new');
+    });
+
+    it('entrada casa com valor a receber (e só com ele): dá baixa e cria uma entrada', async () => {
+      const u = await ctx.newUser('bill8@example.com');
+      const w = await wallet(u.cookie);
+      const rec = await bill(u.cookie, 'Mensalidade Ana', 15000, 2, '2026-12-20', 'receivable');
+      await bill(u.cookie, 'Conta de luz', 15000, 1, '2026-12-20', 'payable');
+      const file = ofx({ id: 'r1', date: '20261219', amount: '150.00', memo: 'Pix Ana' });
+      const pv = await preview(u.cookie, w, file);
+      expect(pv.json.items[0].status).toBe('bill');
+      expect(pv.json.items[0].bill.name).toBe('Mensalidade Ana');
+      const ok = await confirm(u.cookie, w, file);
+      expect(ok.json).toMatchObject({ imported: 0, billsPaid: 1 });
+      const tx = await list(u.cookie, '2026-12');
+      expect(tx).toHaveLength(1);
+      expect(tx[0]).toMatchObject({ kind: 'income', amountCents: 15000, source: 'installment' });
+      const open = await installments(u.cookie);
+      expect(open.map((i) => `${i.name}:${i.number}`).sort()).toEqual(['Conta de luz:1', 'Mensalidade Ana:2']);
+      expect(rec).toBeTruthy();
     });
   });
 });
