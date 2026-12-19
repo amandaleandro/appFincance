@@ -1,0 +1,72 @@
+# VPS production configuration. Generate distinct, URL-safe random hex passwords
+# on the server in an untracked .env file (chmod 600).
+# Required: APPFIN_DOMAIN, APPFIN_DB_OWNER_PASSWORD, APPFIN_DB_RUNTIME_PASSWORD
+# Optional: APPFIN_HOST_PORT (default 3107)
+# Run: docker compose -f compose.prod.yml up -d --build
+# A separate HTTPS reverse proxy must forward to 127.0.0.1:APPFIN_HOST_PORT.
+# Restrict access during initial account enrollment: the first registration is open.
+name: appfincance
+
+x-app-image: &app-image
+  image: appfincance:local
+  build:
+    context: .
+    dockerfile: Dockerfile
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app_owner
+      POSTGRES_PASSWORD: ${APPFIN_DB_OWNER_PASSWORD:?Set APPFIN_DB_OWNER_PASSWORD}
+      POSTGRES_DB: appfin
+    volumes:
+      - appfin_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app_owner -d appfin"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    <<: *app-image
+    restart: "no"
+    command: ["node", "dist/db/migrate.js"]
+    environment:
+      MIGRATION_DATABASE_URL: postgres://app_owner:${APPFIN_DB_OWNER_PASSWORD:?Set APPFIN_DB_OWNER_PASSWORD}@db:5432/appfin
+      APP_RUNTIME_PASSWORD: ${APPFIN_DB_RUNTIME_PASSWORD:?Set APPFIN_DB_RUNTIME_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *app-image
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DATABASE_URL: postgres://app_runtime:${APPFIN_DB_RUNTIME_PASSWORD:?Set APPFIN_DB_RUNTIME_PASSWORD}@db:5432/appfin
+      RP_ID: ${APPFIN_DOMAIN:?Set APPFIN_DOMAIN}
+      ORIGIN: https://${APPFIN_DOMAIN:?Set APPFIN_DOMAIN}
+      ALLOW_REGISTRATION: "false"
+      TRUST_PROXY: "true"
+      TIMEZONE: America/Sao_Paulo
+    ports:
+      - "127.0.0.1:${APPFIN_HOST_PORT:-3107}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  appfin_data:
