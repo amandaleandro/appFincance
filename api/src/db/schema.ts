@@ -1,0 +1,127 @@
+import {
+  bigint,
+  boolean,
+  customType,
+  date,
+  jsonb,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+// A fonte da verdade do esquema é migrations/*.sql (inclui RLS e FKs compostas).
+// Este arquivo só dá tipos às consultas.
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return 'bytea';
+  },
+});
+
+const cents = (name: string) => bigint(name, { mode: 'number' });
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  email: text('email').notNull(),
+  displayName: text('display_name').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const passkeyCredentials = pgTable('passkey_credentials', {
+  id: text('id').primaryKey(),
+  userId: uuid('user_id').notNull(),
+  publicKey: bytea('public_key').notNull(),
+  counter: bigint('counter', { mode: 'number' }).notNull().default(0),
+  transports: text('transports').array().notNull().default([]),
+  label: text('label').notNull().default('Passkey'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  lastUsedAt: ts('last_used_at'),
+});
+
+export const webauthnChallenges = pgTable('webauthn_challenges', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind').notNull(),
+  challenge: text('challenge').notNull(),
+  userId: uuid('user_id'),
+  email: text('email'),
+  displayName: text('display_name'),
+  expiresAt: ts('expires_at').notNull(),
+});
+
+export const sessions = pgTable('sessions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  tokenHash: text('token_hash').notNull(),
+  userAgent: text('user_agent'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  lastSeenAt: ts('last_seen_at').notNull().defaultNow(),
+  expiresAt: ts('expires_at').notNull(),
+});
+
+export const wallets = pgTable('wallets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  kind: text('kind').notNull().$type<'business' | 'personal'>(),
+  name: text('name').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const categories = pgTable('categories', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  name: text('name').notNull(),
+  kind: text('kind').notNull().$type<'income' | 'expense'>(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const transactions = pgTable('transactions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  walletId: uuid('wallet_id').notNull(),
+  categoryId: uuid('category_id'),
+  kind: text('kind').notNull().$type<'income' | 'expense'>(),
+  amountCents: cents('amount_cents').notNull(),
+  occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
+  description: text('description').notNull().default(''),
+  source: text('source').notNull().default('manual').$type<'manual' | 'charge' | 'import'>(),
+  externalId: text('external_id'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const students = pgTable('students', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  name: text('name').notNull(),
+  phone: text('phone'),
+  planName: text('plan_name').notNull().default('Mensal'),
+  amountCents: cents('amount_cents').notNull(),
+  billingDay: smallint('billing_day').notNull(),
+  active: boolean('active').notNull().default(true),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const charges = pgTable('charges', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  studentId: uuid('student_id').notNull(),
+  dueOn: date('due_on', { mode: 'string' }).notNull(),
+  amountCents: cents('amount_cents').notNull(),
+  status: text('status').notNull().default('pending').$type<'pending' | 'paid' | 'canceled'>(),
+  paidOn: date('paid_on', { mode: 'string' }),
+  transactionId: uuid('transaction_id'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const auditLog = pgTable('audit_log', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  userId: uuid('user_id'),
+  action: text('action').notNull(),
+  entity: text('entity'),
+  entityId: text('entity_id'),
+  meta: jsonb('meta').notNull().default({}),
+  ip: text('ip'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});

@@ -1,0 +1,57 @@
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/** Centavos (inteiro) para "R$ 1.234,56". O app nunca usa ponto flutuante para dinheiro. */
+export const formatBRL = (cents: number): string => brl.format(cents / 100);
+
+/** Texto digitado ("1.234,56", "12,5", "12.50") para centavos. `null` se inválido ou zero. */
+export function parseBRL(input: string): number | null {
+  let s = input.replace(/[^\d.,]/g, '');
+  if (!s) return null;
+  if (s.includes(',')) {
+    s = s.replace(/\./g, '').replace(',', '.');
+  } else if (s.includes('.')) {
+    const decimals = s.length - s.lastIndexOf('.') - 1;
+    const dots = s.split('.').length - 1;
+    if (decimals > 2 || dots > 1) s = s.replace(/\./g, ''); // ponto como milhar
+  }
+  const value = Number(s);
+  if (!Number.isFinite(value)) return null;
+  const cents = Math.round(value * 100);
+  return cents > 0 ? cents : null;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+export function currentMonth(now = new Date()): string {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+}
+
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+}
+
+export function monthLabel(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const label = new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+export function todayISO(now = new Date()): string {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** "2026-12-05" para "05/12". */
+export function dayMonth(iso: string): string {
+  const [, m, d] = iso.split('-');
+  return `${d}/${m}`;
+}
+
+/** Link do WhatsApp com a mensagem pronta. `null` se o telefone não parecer válido. */
+export function whatsappLink(phone: string | null | undefined, text: string): string | null {
+  const digits = (phone ?? '').replace(/\D/g, '');
+  if (digits.length < 10) return null;
+  const withCountry = digits.startsWith('55') && digits.length >= 12 ? digits : `55${digits}`;
+  return `https://wa.me/${withCountry}?text=${encodeURIComponent(text)}`;
+}

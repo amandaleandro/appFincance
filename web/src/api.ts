@@ -1,0 +1,111 @@
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+  ) {
+    super(code);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    credentials: 'same-origin',
+    headers: body !== undefined ? { 'content-type': 'application/json' } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 204) return undefined as T;
+  const data = (await res.json().catch(() => null)) as { error?: string } | null;
+  if (!res.ok) {
+    if (res.status === 401 && path !== '/api/me') window.dispatchEvent(new Event('session-expired'));
+    throw new ApiError(res.status, data?.error ?? 'error');
+  }
+  return data as T;
+}
+
+export const api = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
+  del: (path: string) => request<void>('DELETE', path),
+};
+
+export interface Wallet {
+  id: string;
+  kind: 'business' | 'personal';
+  name: string;
+}
+export interface Session {
+  user: { id: string; email: string; displayName: string };
+  wallets: Wallet[];
+}
+export interface Category {
+  id: string;
+  name: string;
+  kind: 'income' | 'expense';
+}
+export interface Tx {
+  id: string;
+  walletId: string;
+  categoryId: string | null;
+  kind: 'income' | 'expense';
+  amountCents: number;
+  occurredOn: string;
+  description: string;
+  source: 'manual' | 'charge' | 'import';
+}
+export interface Student {
+  id: string;
+  name: string;
+  phone: string | null;
+  planName: string;
+  amountCents: number;
+  billingDay: number;
+  active: boolean;
+}
+export type ChargeStatus = 'pending' | 'overdue' | 'paid' | 'canceled';
+export interface Charge {
+  id: string;
+  studentId: string;
+  studentName: string;
+  studentPhone: string | null;
+  dueOn: string;
+  amountCents: number;
+  status: ChargeStatus;
+  paidOn: string | null;
+}
+export interface Summary {
+  month: string;
+  wallets: {
+    id: string;
+    kind: string;
+    name: string;
+    balanceCents: number;
+    incomeMonthCents: number;
+    expenseMonthCents: number;
+  }[];
+  charges: {
+    toReceiveCents: number;
+    toReceiveCount: number;
+    overdueCents: number;
+    overdueCount: number;
+    receivedCents: number;
+  };
+}
+
+const MESSAGES: Record<string, string> = {
+  registration_closed: 'O cadastro está fechado.',
+  email_in_use: 'Esse e-mail já tem conta.',
+  invalid_credentials: 'Passkey não reconhecida.',
+  challenge_expired: 'Demorou demais. Tente de novo.',
+  verification_failed: 'Não deu para validar a passkey.',
+  validation: 'Confira os campos.',
+  charge_transaction: 'Esse lançamento veio de uma cobrança paga.',
+  last_passkey: 'Mantenha ao menos uma passkey.',
+};
+
+export function errorMessage(err: unknown): string {
+  if (err instanceof ApiError) return MESSAGES[err.code] ?? 'Algo deu errado. Tente de novo.';
+  if (err instanceof Error && err.name === 'NotAllowedError') return 'Cancelado.';
+  return 'Algo deu errado. Tente de novo.';
+}
