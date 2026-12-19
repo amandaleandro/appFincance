@@ -212,7 +212,16 @@ export function pdfHolder(lines: PdfLine[]): string | null {
   return next && !/\d/.test(next) && next.split(' ').length >= 2 && next.length <= 80 ? next : null;
 }
 
-export async function parsePdfStatement(content: string): Promise<{ entries: StatementEntry[]; holder: string | null }> {
+/** "Saldo final" do cabeçalho do extrato, quando existe. Não adivinha por outras colunas. */
+export function pdfEndBalance(lines: PdfLine[]): { cents: number; on: string | null } | null {
+  const whole = lines.map((l) => l.text.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  const cents = labeled(whole, /Saldo final|Saldo em conta|Saldo atual/);
+  return cents === null ? null : { cents, on: null };
+}
+
+export async function parsePdfStatement(
+  content: string,
+): Promise<{ entries: StatementEntry[]; holder: string | null; balance: { cents: number; on: string | null } | null }> {
   const lines = await pdfToLines(content);
-  return { entries: parsePdfLines(lines), holder: pdfHolder(lines) };
+  return { entries: parsePdfLines(lines), holder: pdfHolder(lines), balance: pdfEndBalance(lines) };
 }

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { api, errorMessage, type RecurringSuggestion, type GoalsData, type Report, type InvestmentsData, type OpenInstallment, type OpenInstallments } from '../api';
-import { barClass, ErrorNote } from '../components';
+import { api, errorMessage, type RecurringSuggestion, type BalanceData, type GoalsData, type Report, type InvestmentsData, type OpenInstallment, type OpenInstallments } from '../api';
+import { barClass, ErrorNote, MoneyInput } from '../components';
 import { Bars, Donut, swatch } from '../charts';
-import { dayMonth, formatBRL, lastDayOf, setValuesHidden, shortMonth, todayISO, valuesHidden } from '../format';
+import { dayMonth, formatBRL, parseBRL, lastDayOf, setValuesHidden, shortMonth, todayISO, valuesHidden } from '../format';
 import { useLoad } from '../hooks';
 import { phraseOfTheDay } from '../motivation';
 
@@ -15,6 +15,27 @@ const addDays = (iso: string, n: number) => {
 };
 
 export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'installments' | 'more') => void }) {
+  const bal = useLoad(() => api.get<BalanceData>('/api/balance'), [version]);
+  const [editBal, setEditBal] = useState(false);
+  const [balInput, setBalInput] = useState('');
+  const [balNeg, setBalNeg] = useState(false);
+  const [balBusy, setBalBusy] = useState(false);
+  const [balError, setBalError] = useState<string>();
+  async function saveBalance() {
+    const cents = parseBRL(balInput);
+    if (cents === null) return setBalError('Informe o saldo que aparece no app do seu banco.');
+    setBalBusy(true);
+    setBalError(undefined);
+    try {
+      await api.post('/api/balance', { balanceCents: balNeg ? -cents : cents });
+      setEditBal(false);
+      bal.reload();
+    } catch (err) {
+      setBalError(errorMessage(err));
+    } finally {
+      setBalBusy(false);
+    }
+  }
   const goals = useLoad(() => api.get<GoalsData>('/api/goals'), [version]);
   const invs = useLoad(() => api.get<InvestmentsData>('/api/investments'), [version]);
   const month = todayISO().slice(0, 7);
@@ -133,7 +154,49 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
           </div>
         )}
       </section>
-      <ErrorNote message={goals.error ?? invs.error ?? open.error} />
+      <ErrorNote message={goals.error ?? invs.error ?? open.error ?? bal.error} />
+
+      <section className="card stack-tight">
+        <div className="between">
+          <span className="small muted">Saldo na conta</span>
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              setEditBal((v) => !v);
+              setBalInput('');
+              setBalNeg(false);
+              setBalError(undefined);
+            }}
+          >
+            {editBal ? 'Cancelar' : 'Acertar saldo'}
+          </button>
+        </div>
+        <strong className={`big${bal.data && bal.data.balanceCents < 0 ? ' danger' : ''}`}>{bal.data ? formatBRL(bal.data.balanceCents) : '…'}</strong>
+        {!editBal && <span className="small muted">Soma o que você lançou ou importou. Se não bater com o banco, toque em “Acertar saldo”.</span>}
+        {editBal && (
+          <form
+            className="stack-tight"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveBalance();
+            }}
+          >
+            <label className="field">
+              Saldo que aparece no seu banco hoje
+              <MoneyInput value={balInput} onChange={setBalInput} autoFocus />
+            </label>
+            <label className="row static">
+              <input type="checkbox" checked={balNeg} onChange={(e) => setBalNeg(e.target.checked)} />
+              <span>Está negativo</span>
+            </label>
+            <ErrorNote message={balError} />
+            <button type="submit" className="btn primary wide" disabled={balBusy}>
+              Salvar saldo
+            </button>
+          </form>
+        )}
+      </section>
 
       {activeGoals.filter((g) => g.reached).map((g) => (
         <section key={g.id} className="party" role="status">

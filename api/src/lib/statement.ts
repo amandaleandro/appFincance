@@ -217,6 +217,18 @@ function parseCsv(text: string): StatementEntry[] {
 // ------------------------------------------------------------------ entrada
 
 /** Lê OFX ou CSV (detecta pelo conteúdo). Descarta valor zero e repetições do mesmo identificador. */
+/** Saldo final que o próprio OFX informa (LEDGERBAL), se vier. */
+export function ofxBalance(text: string): { cents: number; on: string | null } | null {
+  const block = /<LEDGERBAL>([\s\S]*?)(?=<\/LEDGERBAL>|<AVAILBAL>|<\/STMTRS>|<\/CCSTMTRS>|$)/i.exec(text)?.[1];
+  if (!block) return null;
+  const amount = tag(block, 'BALAMT');
+  const cents = amount === undefined ? null : parseAmountCents(amount);
+  if (cents === null) return null;
+  const d = /^(\d{4})(\d{2})(\d{2})/.exec(tag(block, 'DTASOF') ?? '');
+  const on = d ? `${d[1]}-${d[2]}-${d[3]}` : null;
+  return { cents, on: on && isValidDate(on) ? on : null };
+}
+
 export function parseStatement(content: string): { format: 'ofx' | 'csv'; entries: StatementEntry[] } {
   if (content.length > MAX_STATEMENT_CHARS) throw bad('statement_too_large');
   const format = /<OFX|<STMTTRN/i.test(content) ? 'ofx' : 'csv';
@@ -235,9 +247,12 @@ export function parseStatement(content: string): { format: 'ofx' | 'csv'; entrie
 /** Igual a `parseStatement`, mas também aceita PDF (enviado como "pdf:base64,..."). */
 export async function parseStatementAny(
   content: string,
-): Promise<{ format: 'ofx' | 'csv' | 'pdf'; entries: StatementEntry[]; holder: string | null }> {
+): Promise<{ format: 'ofx' | 'csv' | 'pdf'; entries: StatementEntry[]; holder: string | null; balance: { cents: number; on: string | null } | null }> {
   const { isPdfContent, parsePdfStatement } = await import('./pdf-statement.js');
-  if (!isPdfContent(content)) return { ...parseStatement(content), holder: null };
+  if (!isPdfContent(content)) {
+    const parsed = parseStatement(content);
+    return { ...parsed, holder: null, balance: parsed.format === 'ofx' ? ofxBalance(content) : null };
+  }
   if (content.length > MAX_STATEMENT_CHARS) throw bad('statement_too_large');
   const ids = new Set<string>();
   const pdf = await parsePdfStatement(content);
@@ -247,5 +262,5 @@ export async function parseStatementAny(
     return true;
   });
   if (entries.length === 0) throw bad('empty_statement');
-  return { format: 'pdf', entries, holder: pdf.holder };
+  return { format: 'pdf', entries, holder: pdf.holder, balance: pdf.balance };
 }

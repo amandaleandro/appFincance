@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/client.js';
+import { setBalance as setAccountBalance } from '../lib/balance.js';
 import { investmentMovements, investments, transactions, users, wallets } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { addDays, daysBetween } from '../lib/dates.js';
@@ -48,6 +49,8 @@ const confirmBody = body.extend({
   overrides: z.record(z.string().max(100), z.enum(['new', 'skip'])).default({}),
   // linha do extrato -> investimento que recebe a aplicação ou o resgate
   investments: z.record(z.string().max(100), uuidSchema).default({}),
+  // usar o saldo que o extrato informa como saldo da conta
+  setBalance: z.boolean().default(false),
 });
 
 const externalId = (fitid: string) => `stmt:${fitid}`;
@@ -225,10 +228,11 @@ export async function importRoutes(app: FastifyInstance) {
   // Prévia: não grava nada.
   app.post('/api/imports/preview', route, async (req) => {
     const b = body.parse(req.body);
-    const { format, entries, holder } = await parseStatementAny(b.content);
+    const { format, entries, holder, balance } = await parseStatementAny(b.content);
     const items = await withUser(req.userId, (tx) => buildPlan(tx, req.userId, b.walletId, entries, holder));
     return {
       format,
+      statementBalance: balance,
       total: items.length,
       counts: {
         new: count(items, 'new'),
@@ -258,7 +262,7 @@ export async function importRoutes(app: FastifyInstance) {
   // Idempotente: importar o mesmo arquivo de novo cai em "duplicate".
   app.post('/api/imports/confirm', route, async (req) => {
     const b = confirmBody.parse(req.body);
-    const { entries, holder } = await parseStatementAny(b.content);
+    const { entries, holder, balance } = await parseStatementAny(b.content);
 
     const result = await withUser(req.userId, async (tx) => {
       const items = await buildPlan(tx, req.userId, b.walletId, entries, holder);
@@ -344,7 +348,13 @@ export async function importRoutes(app: FastifyInstance) {
           returning id`);
         if (res.rows.length > 0) imported++;
       }
-      return { imported, reconciled, billsPaid, skipped, transfers, invested, duplicates: count(items, 'duplicate') };
+      const summary = { imported, reconciled, billsPaid, skipped, transfers, invested, duplicates: count(items, 'duplicate') };
+      if (b.setBalance && balance) {
+        const lastDay = entries.map((e) => e.date).sort().pop() ?? '';
+        const newBalance = await setAccountBalance(tx, balance.cents, balance.on ?? lastDay);
+        return { ...summary, balanceCents: newBalance };
+      }
+      return summary;
     });
 
     await audit(app.database, { userId: req.userId, action: 'import.confirm', ip: req.ip, meta: result }, req.log);

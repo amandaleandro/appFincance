@@ -68,6 +68,7 @@ export const wallets = pgTable('wallets', {
   userId: uuid('user_id').notNull(),
   kind: text('kind').notNull().$type<'business' | 'personal'>(),
   name: text('name').notNull(),
+  openingCents: bigint('opening_cents', { mode: 'number' }).notNull().default(0),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 

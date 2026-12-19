@@ -40,6 +40,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
   const [invChoice, setInvChoice] = useState<Record<string, string>>({});
   const [overrides, setOverrides] = useState<Record<string, 'new' | 'skip'>>({});
   const [result, setResult] = useState<ImportResult>();
+  const [useBalance, setUseBalance] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const input = useRef<HTMLInputElement>(null);
@@ -84,7 +85,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
     setBusy(true);
     setError(undefined);
     try {
-      setResult(await api.post<ImportResult>('/api/imports/confirm', { walletId, content, overrides, investments: Object.fromEntries(Object.entries(invChoice).filter(([, v]) => v)) }));
+      setResult(await api.post<ImportResult>('/api/imports/confirm', { walletId, content, overrides, investments: Object.fromEntries(Object.entries(invChoice).filter(([, v]) => v)), setBalance: useBalance && !!preview?.statementBalance }));
       setPreview(undefined);
       setContent(undefined);
       onChanged();
@@ -137,6 +138,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
             {result.transfers > 0 ? `, ${result.transfers} transferência(s) entre contas suas ficaram de fora` : ''}
             {result.duplicates > 0 ? `, ${result.duplicates} já existiam` : ''}.
           </p>
+          {result.balanceCents !== undefined && <p className="small">Saldo da conta agora: <strong>{formatBRL(result.balanceCents)}</strong>.</p>}
           <p className="small muted">As novas entram sem categoria. Toque em um lançamento no Início para classificar.</p>
           <button type="button" className="btn" onClick={reset}>
             Importar outro
@@ -237,9 +239,23 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
           {pending.length === 0 ? (
             <p className="muted">Tudo neste arquivo já estava importado.</p>
           ) : (
-            <button type="button" className="btn primary wide" disabled={busy} onClick={() => void confirm()}>
-              Confirmar importação
-            </button>
+            <>
+              {preview.statementBalance && (
+                <label className="row static">
+                  <input type="checkbox" checked={useBalance} onChange={(e) => setUseBalance(e.target.checked)} />
+                  <span className="grow">
+                    <span>Usar o saldo do extrato como saldo da conta</span>
+                    <span className="small muted">
+                      O extrato informa {formatBRL(preview.statementBalance.cents)}
+                      {preview.statementBalance.on ? ` em ${dayMonth(preview.statementBalance.on)}` : ''}.
+                    </span>
+                  </span>
+                </label>
+              )}
+              <button type="button" className="btn primary wide" disabled={busy} onClick={() => void confirm()}>
+                Confirmar importação
+              </button>
+            </>
           )}
           <button type="button" className="link" onClick={reset}>
             Cancelar

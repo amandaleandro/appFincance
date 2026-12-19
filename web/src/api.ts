@@ -71,6 +71,7 @@ export interface ImportItem {
 }
 export interface ImportPreview {
   format: 'ofx' | 'csv' | 'pdf';
+  statementBalance: { cents: number; on: string | null } | null;
   total: number;
   counts: { new: number; duplicate: number; match: number; bill: number; own: number; invest: number };
   items: ImportItem[];
@@ -83,6 +84,7 @@ export interface ImportResult {
   transfers: number;
   invested: number;
   duplicates: number;
+  balanceCents?: number;
 }
 export interface Budget {
   month: string;
@@ -340,4 +342,9 @@ export interface RecurringSuggestion {
   lastOn: string;
   day: number;
   categoryId: string | null;
+}
+
+export interface BalanceData {
+  balanceCents: number;
+  asOf: string;
 }

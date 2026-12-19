@@ -173,3 +173,7 @@ O app tem três abas: **Início** (quanto entrou, saiu e sobrou), **A pagar** (c
 - **Colar do Notas** (Mais › Colar do Notas): lê texto livre (`05/12 aluguel 1.200,00`, títulos de mês, "Entradas"/"Saídas"), mostra a prévia e não duplica o que já existe. Aceita datas passadas.
 - **Painel**: gráficos dos últimos meses e por categoria, sugestão de contas que se repetem (`GET /api/recurring-suggestions`), comemoração de meta e botão de esconder valores (guardado só no aparelho).
 - **Agenda** em lista ou calendário. Cada categoria principal tem uma cor fixa nas listas.
+
+## Saldo da conta
+
+O Painel mostra o **saldo na conta**: saldo de partida + entradas − saídas − aplicações + resgates (`GET /api/balance`). Para acertar com o banco: "Acertar saldo" no Painel (`POST /api/balance`) ou, ao importar um extrato que informa o saldo (OFX com `LEDGERBAL`, PDF com "Saldo final"), marcar "Usar o saldo do extrato". Migration `0013` cria `wallets.opening_cents`.
