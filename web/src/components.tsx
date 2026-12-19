@@ -1,4 +1,57 @@
+import type { ReactNode } from 'react';
 import { monthLabel, shiftMonth } from './format';
+
+const PATHS: Record<string, ReactNode> = {
+  home: <path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5h4v5" />,
+  receipt: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6" />,
+  users: <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2" />,
+  doc: <path d="M7 3h7l4 4v14H7zM14 3v4h4M9.5 12h5M9.5 16h5" />,
+  more: <path d="M5 12h.01M12 12h.01M19 12h.01" />,
+  wallet: <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3M4 7.5V17a2 2 0 0 0 2 2h13V8H6.5A2.5 2.5 0 0 1 4 7.5zM15.5 13.5h.01" />,
+  target: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 12h.01" />,
+  trend: <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />,
+  upload: <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />,
+  sliders: <path d="M5 6h9M18 6h1M5 12h2M11 12h8M5 18h11M20 18h-1M14 4v4M9 10v4M16 16v4" />,
+  shield: <path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6zM9 12l2 2 4-4" />,
+  chevron: <path d="M9 6l6 6-6 6" />,
+  up: <path d="M12 19V5M6 11l6-6 6 6" />,
+  down: <path d="M12 5v14M6 13l6 6 6-6" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  alert: <path d="M12 8v5M12 16.5h.01M10.3 4.5 2.8 18a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.5a2 2 0 0 0-3.4 0z" />,
+};
+
+export function Icon({ name, size = 22 }: { name: keyof typeof PATHS; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}
+
+/** "larissa.silva@x.com" -> "Larissa"; nomes normais ficam como estão. */
+export function firstName(displayName: string): string {
+  const base = displayName.includes('@') ? displayName.split('@')[0]! : displayName;
+  const word = base.split(/[\s._-]+/)[0] ?? base;
+  return word ? word.charAt(0).toUpperCase() + word.slice(1) : '';
+}
+
+export function greeting(now = new Date()): string {
+  const h = now.getHours();
+  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+}
+
+export const initial = (name: string) => name.trim().charAt(0).toUpperCase() || '?';
 
 export function MonthNav({ month, onChange }: { month: string; onChange: (m: string) => void }) {
   return (

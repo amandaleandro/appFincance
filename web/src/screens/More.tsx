@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Wallet } from '../api';
+import { Icon } from '../components';
 import { BudgetScreen } from './Budget';
 import { Goals } from './Goals';
 import { Import } from './Import';
@@ -19,56 +20,74 @@ export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () 
         <ul className="list">
           <li>
             <button type="button" className="row" onClick={() => setView('budget')}>
+              <span className="menu-icon">
+                <Icon name="wallet" size={20} />
+              </span>
               <span className="grow">
                 <span>Orçamento</span>
                 <span className="small muted">Limites por categoria e quanto posso gastar hoje</span>
               </span>
-              <span aria-hidden="true">›</span>
+              <Icon name="chevron" size={18} />
             </button>
           </li>
           <li>
             <button type="button" className="row" onClick={() => setView('goals')}>
+              <span className="menu-icon">
+                <Icon name="target" size={20} />
+              </span>
               <span className="grow">
                 <span>Metas</span>
                 <span className="small muted">Quanto guardar por mês para chegar lá</span>
               </span>
-              <span aria-hidden="true">›</span>
+              <Icon name="chevron" size={18} />
             </button>
           </li>
           <li>
             <button type="button" className="row" onClick={() => setView('investments')}>
+              <span className="menu-icon">
+                <Icon name="trend" size={20} />
+              </span>
               <span className="grow">
                 <span>Investimentos</span>
                 <span className="small muted">Quanto aplicou e quanto rendeu</span>
               </span>
-              <span aria-hidden="true">›</span>
+              <Icon name="chevron" size={18} />
             </button>
           </li>
           <li>
             <button type="button" className="row" onClick={() => setView('import')}>
+              <span className="menu-icon">
+                <Icon name="upload" size={20} />
+              </span>
               <span className="grow">
                 <span>Importar extrato</span>
-                <span className="small muted">OFX ou CSV do Nubank, com conciliação</span>
+                <span className="small muted">Nubank ou Mercado Pago (OFX ou CSV), sem duplicar</span>
               </span>
-              <span aria-hidden="true">›</span>
+              <Icon name="chevron" size={18} />
             </button>
           </li>
           <li>
             <button type="button" className="row" onClick={() => setView('prefs')}>
+              <span className="menu-icon">
+                <Icon name="sliders" size={20} />
+              </span>
               <span className="grow">
                 <span>Como contar meu dinheiro</span>
                 <span className="small muted">Tudo junto ou só o Pessoal</span>
               </span>
-              <span aria-hidden="true">›</span>
+              <Icon name="chevron" size={18} />
             </button>
           </li>
           <li>
             <button type="button" className="row" onClick={() => setView('security')}>
+              <span className="menu-icon">
+                <Icon name="shield" size={20} />
+              </span>
               <span className="grow">
                 <span>Segurança</span>
                 <span className="small muted">Passkeys e aparelhos</span>
               </span>
-              <span aria-hidden="true">›</span>
+              <Icon name="chevron" size={18} />
             </button>
           </li>
         </ul>
@@ -78,7 +97,7 @@ export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () 
   return (
     <>
       <button type="button" className="link" onClick={() => setView('menu')}>
-        ‹ Mais
+        ‹ Voltar
       </button>
       {view === 'budget' && <BudgetScreen />}
       {view === 'goals' && <Goals />}

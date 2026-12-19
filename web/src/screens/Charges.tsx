@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Charge, type ChargeStatus } from '../api';
-import { ErrorNote, MonthNav } from '../components';
+import { ErrorNote, MonthNav, initial } from '../components';
 import { dayMonth, formatBRL, whatsappLink } from '../format';
 import { useLoad } from '../hooks';
 
@@ -77,10 +77,12 @@ export function Charges({ month, onMonth, version, onChanged }: Props) {
           return (
             <li key={c.id}>
               <div className="row static">
-                <span className="date">{dayMonth(c.dueOn)}</span>
+                <span className={`avatar ${c.status}`}>{initial(c.studentName)}</span>
                 <span className="grow">
                   <span>{c.studentName}</span>
-                  <span className={`chip ${c.status}`}>{LABEL[c.status]}</span>
+                  <span className="small muted">
+                    vence {dayMonth(c.dueOn)} · <span className={`chip ${c.status}`}>{LABEL[c.status]}</span>
+                  </span>
                 </span>
                 <span className="amount">{formatBRL(c.amountCents)}</span>
               </div>

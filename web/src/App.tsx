@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type Category, type Session } from './api';
+import { Icon, firstName, greeting } from './components';
 import { currentMonth } from './format';
 import { useLoad } from './hooks';
 import { AddSheet } from './screens/Add';
@@ -11,12 +12,12 @@ import { More } from './screens/More';
 import { Students } from './screens/Students';
 
 type Tab = 'home' | 'charges' | 'students' | 'contracts' | 'more';
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'home', label: 'Início' },
-  { id: 'charges', label: 'Cobranças' },
-  { id: 'students', label: 'Alunos' },
-  { id: 'contracts', label: 'Contratos' },
-  { id: 'more', label: 'Mais' },
+const TABS: { id: Tab; label: string; icon: 'home' | 'receipt' | 'users' | 'doc' | 'more' }[] = [
+  { id: 'home', label: 'Início', icon: 'home' },
+  { id: 'charges', label: 'Cobranças', icon: 'receipt' },
+  { id: 'students', label: 'Alunos', icon: 'users' },
+  { id: 'contracts', label: 'Contratos', icon: 'doc' },
+  { id: 'more', label: 'Mais', icon: 'more' },
 ];
 
 export default function App() {
@@ -51,12 +52,15 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
     onLogout();
   }
 
-  const firstName = session.user.displayName.split(' ')[0];
+  const name = firstName(session.user.displayName);
 
   return (
     <div className="app">
       <header className="topbar">
-        <span>Olá, {firstName}</span>
+        <span className="hello">
+          <span className="muted small">{greeting()}</span>
+          <strong>{name}</strong>
+        </span>
         <button type="button" className="link" onClick={logout}>
           Sair
         </button>
@@ -65,6 +69,7 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
       <main className="screen">
         {tab === 'home' && (
           <Home
+            onGo={setTab}
             month={month}
             onMonth={setMonth}
             version={version}
@@ -79,9 +84,11 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
         {tab === 'more' && <More wallets={session.wallets} onChanged={changed} />}
       </main>
 
-      <button type="button" className="fab" aria-label="Novo lançamento" onClick={() => setAdding(true)}>
-        +
-      </button>
+      {(tab === 'home' || tab === 'charges') && (
+        <button type="button" className="fab" aria-label="Novo lançamento" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={26} />
+        </button>
+      )}
 
       <nav className="tabbar" aria-label="Seções">
         {TABS.map((t) => (
@@ -92,7 +99,8 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
             aria-current={t.id === tab ? 'page' : undefined}
             onClick={() => setTab(t.id)}
           >
-            {t.label}
+            <Icon name={t.icon} size={22} />
+            <span>{t.label}</span>
           </button>
         ))}
       </nav>
