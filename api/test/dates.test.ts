@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dueDate, isValidDate, monthBounds, todayIn } from '../src/lib/dates.js';
+import { addMonths, dueDate, isValidDate, monthBounds, splitEqual, todayIn } from '../src/lib/dates.js';
 
 describe('datas', () => {
   it('limites do mês, inclusive virada de ano', () => {
@@ -23,5 +23,23 @@ describe('datas', () => {
     const instant = new Date('2026-12-20T02:30:00Z'); // 23:30 de 19/12 em São Paulo
     expect(todayIn('America/Sao_Paulo', instant)).toBe('2026-12-19');
     expect(todayIn('UTC', instant)).toBe('2026-12-20');
+  });
+});
+
+describe('parcelas', () => {
+  it('addMonths preserva o dia e ajusta o fim do mês', () => {
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonths('2026-01-31', 2)).toBe('2026-03-31');
+    expect(addMonths('2028-01-31', 1)).toBe('2028-02-29');
+    expect(addMonths('2026-11-15', 2)).toBe('2027-01-15');
+    expect(addMonths('2026-12-10', 13)).toBe('2028-01-10');
+  });
+
+  it('splitEqual soma exatamente o total', () => {
+    expect(splitEqual(10000, 3)).toEqual([3334, 3333, 3333]);
+    expect(splitEqual(900, 3)).toEqual([300, 300, 300]);
+    for (const [total, n] of [[1, 1], [99999, 7], [1000000, 60]] as const) {
+      expect(splitEqual(total, n).reduce((a, b) => a + b, 0)).toBe(total);
+    }
   });
 });

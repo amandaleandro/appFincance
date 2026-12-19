@@ -5,15 +5,17 @@ import { useLoad } from './hooks';
 import { AddSheet } from './screens/Add';
 import { Auth } from './screens/Auth';
 import { Charges } from './screens/Charges';
+import { Contracts } from './screens/Contracts';
 import { Home } from './screens/Home';
 import { Security } from './screens/Security';
 import { Students } from './screens/Students';
 
-type Tab = 'home' | 'charges' | 'students' | 'security';
+type Tab = 'home' | 'charges' | 'students' | 'contracts' | 'security';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'home', label: 'Início' },
   { id: 'charges', label: 'Cobranças' },
   { id: 'students', label: 'Alunos' },
+  { id: 'contracts', label: 'Contratos' },
   { id: 'security', label: 'Conta' },
 ];
 
@@ -73,6 +75,7 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
         )}
         {tab === 'charges' && <Charges month={month} onMonth={setMonth} version={version} onChanged={changed} />}
         {tab === 'students' && <Students version={version} onChanged={changed} />}
+        {tab === 'contracts' && <Contracts version={version} onChanged={changed} />}
         {tab === 'security' && <Security />}
       </main>
 

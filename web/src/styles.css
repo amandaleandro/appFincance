@@ -384,7 +384,7 @@ button.icon {
   max-width: 560px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   background: var(--card);
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
@@ -392,6 +392,8 @@ button.icon {
 
 .tabbar button {
   min-height: 52px;
+  padding: 0 2px;
+  font-size: 0.8rem;
   border: 0;
   background: none;
   color: var(--muted);
@@ -435,4 +437,53 @@ button.icon {
       opacity: 0;
     }
   }
+}
+
+.projection {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.projection th,
+.projection td {
+  padding: 0.3rem 0.25rem;
+  text-align: right;
+}
+.projection th:first-child,
+.projection td:first-child {
+  text-align: left;
+}
+.projection td.in {
+  color: var(--ok, #1a7f4b);
+}
+.progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.progress > span {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+}
+.progress.w0 > span { width: 0; }
+.progress.w10 > span { width: 10%; }
+.progress.w20 > span { width: 20%; }
+.progress.w30 > span { width: 30%; }
+.progress.w40 > span { width: 40%; }
+.progress.w50 > span { width: 50%; }
+.progress.w60 > span { width: 60%; }
+.progress.w70 > span { width: 70%; }
+.progress.w80 > span { width: 80%; }
+.progress.w90 > span { width: 90%; }
+.progress.w100 > span { width: 100%; }
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 0.5rem;
+}
+.seg button.on {
+  background: var(--brand);
+  color: #fff;
 }

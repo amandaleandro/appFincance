@@ -3,6 +3,7 @@ import {
   boolean,
   customType,
   date,
+  integer,
   jsonb,
   pgTable,
   smallint,
@@ -86,7 +87,7 @@ export const transactions = pgTable('transactions', {
   amountCents: cents('amount_cents').notNull(),
   occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
   description: text('description').notNull().default(''),
-  source: text('source').notNull().default('manual').$type<'manual' | 'charge' | 'import'>(),
+  source: text('source').notNull().default('manual').$type<'manual' | 'charge' | 'import' | 'installment'>(),
   externalId: text('external_id'),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
@@ -107,6 +108,30 @@ export const charges = pgTable('charges', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull(),
   studentId: uuid('student_id').notNull(),
+  dueOn: date('due_on', { mode: 'string' }).notNull(),
+  amountCents: cents('amount_cents').notNull(),
+  status: text('status').notNull().default('pending').$type<'pending' | 'paid' | 'canceled'>(),
+  paidOn: date('paid_on', { mode: 'string' }),
+  transactionId: uuid('transaction_id'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const contracts = pgTable('contracts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  name: text('name').notNull(),
+  counterparty: text('counterparty'),
+  direction: text('direction').notNull().$type<'receivable' | 'payable'>(),
+  status: text('status').notNull().default('active').$type<'active' | 'closed' | 'canceled'>(),
+  notes: text('notes'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const installments = pgTable('installments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  contractId: uuid('contract_id').notNull(),
+  number: integer('number').notNull(),
   dueOn: date('due_on', { mode: 'string' }).notNull(),
   amountCents: cents('amount_cents').notNull(),
   status: text('status').notNull().default('pending').$type<'pending' | 'paid' | 'canceled'>(),

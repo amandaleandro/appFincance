@@ -93,6 +93,46 @@ export interface Summary {
   };
 }
 
+export interface ContractSummary {
+  id: string;
+  name: string;
+  counterparty: string | null;
+  direction: 'receivable' | 'payable';
+  status: 'active' | 'closed' | 'canceled';
+  totalCount: number;
+  paidCount: number;
+  totalCents: number;
+  paidCents: number;
+  pendingCents: number;
+  nextDueOn: string | null;
+  overdueCount: number;
+}
+export interface ContractList {
+  items: ContractSummary[];
+  projection: { month: string; inCents: number; outCents: number }[];
+  overdue: { inCents: number; outCents: number };
+}
+export type InstallmentStatus = 'pending' | 'overdue' | 'paid' | 'canceled';
+export interface Installment {
+  id: string;
+  number: number;
+  dueOn: string;
+  amountCents: number;
+  paidOn: string | null;
+  status: InstallmentStatus;
+}
+export interface ContractDetail {
+  contract: {
+    id: string;
+    name: string;
+    counterparty: string | null;
+    direction: 'receivable' | 'payable';
+    status: 'active' | 'closed' | 'canceled';
+    notes: string | null;
+  };
+  installments: Installment[];
+}
+
 const MESSAGES: Record<string, string> = {
   registration_closed: 'O cadastro está fechado.',
   email_in_use: 'Esse e-mail já tem conta.',
@@ -101,6 +141,10 @@ const MESSAGES: Record<string, string> = {
   verification_failed: 'Não deu para validar a passkey.',
   validation: 'Confira os campos.',
   charge_transaction: 'Esse lançamento veio de uma cobrança paga.',
+  installment_transaction: 'Esse lançamento veio de uma parcela paga.',
+  installment_canceled: 'Essa parcela foi cancelada.',
+  installment_paid: 'Essa parcela já foi paga.',
+  contract_canceled: 'Esse contrato foi cancelado.',
   last_passkey: 'Mantenha ao menos uma passkey.',
 };
 

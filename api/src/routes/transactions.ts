@@ -106,6 +106,7 @@ export async function transactionRoutes(app: FastifyInstance) {
       if (!row) throw new HttpError(404, 'not_found');
       // Recebimentos de cobrança só saem cancelando a cobrança, para não desencontrar os dois lados.
       if (row.source === 'charge') throw new HttpError(409, 'charge_transaction');
+      if (row.source === 'installment') throw new HttpError(409, 'installment_transaction');
       await tx.delete(transactions).where(eq(transactions.id, id));
     });
     await audit(

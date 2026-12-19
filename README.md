@@ -2,7 +2,7 @@
 
 App de finanças para autônomos, feito para a rotina de uma personal trainer: **alunos e cobranças**, **carteira Negócio** e **carteira Pessoal** separadas, lançamento rápido pelo iPhone. Código próprio, sem Supabase.
 
-Esta é a **Fase 1** do plano (núcleo). Contratos e parcelas, orçamento, metas, investimentos e importação de extrato vêm nas fases seguintes (veja o roadmap).
+Estão prontas as **Fases 1 e 2** do plano (núcleo, cobranças, contratos e parcelas). Orçamento, metas, investimentos e importação de extrato vêm nas fases seguintes (veja o roadmap).
 
 ## O que já funciona
 
@@ -11,6 +11,7 @@ Esta é a **Fase 1** do plano (núcleo). Contratos e parcelas, orçamento, metas
 - **Lançamentos** de entrada e saída em centavos, com categoria, data e descrição.
 - **Alunos** com plano, valor e dia de vencimento (1 a 28).
 - **Cobranças:** gera o mês para todos os alunos ativos (idempotente), marca como paga (cria a receita na carteira Negócio, sem duplicar) e abre o WhatsApp com a mensagem de lembrete pronta. "Atrasada" é calculada, não gravada.
+- **Contratos e parcelas:** contratos a receber (atléticas, eventos) ou a pagar (aluguel de quadra, equipamento), em parcelas iguais (a soma fecha no centavo, com o dia do vencimento preservado mês a mês) ou uma a uma, com data e valor próprios. "Recebi" e "Paguei" criam o lançamento na carteira, sem duplicar. Atraso é calculado. O contrato se encerra sozinho quando não resta parcela pendente. Cancelar o contrato cancela só o que está pendente. Há uma projeção de entradas e saídas dos próximos 6 meses.
 - **Resumo do mês:** saldo e movimento por carteira; a receber, atrasado e recebido.
 - **PWA:** instala pela Tela de Início do iPhone; o service worker guarda só o app, nunca dados da API.
 
@@ -20,7 +21,7 @@ Esta é a **Fase 1** do plano (núcleo). Contratos e parcelas, orçamento, metas
 api/          Fastify + TypeScript + Postgres (Drizzle)
   migrations/ SQL versionado: esquema, RLS e permissões
   src/auth/   passkeys, sessões, seed de carteiras
-  src/routes/ lançamentos, resumo, alunos, cobranças
+  src/routes/ lançamentos, resumo, alunos, cobranças, contratos
   test/       testes de integração contra Postgres real
 web/          React + Vite, PWA mobile-first
 Dockerfile    API + web numa imagem só (mesma origem)
@@ -87,14 +88,15 @@ cd ../web && npm test
 
 ## Roadmap
 
-1. **Fase 1 (esta):** núcleo, alunos e cobranças.
-2. **Fase 2:** contratos com atléticas, parcelas a receber e a pagar, projeção de caixa; webhook do Asaas para Pix recebido.
+1. **Fase 1 (pronta):** núcleo, alunos e cobranças.
+2. **Fase 2 (pronta):** contratos com atléticas, parcelas a receber e a pagar, projeção de caixa. Falta o webhook do Asaas para Pix recebido.
 3. **Fase 3:** orçamento por categoria e "posso gastar hoje", metas com aporte mensal, investimentos e importação do extrato OFX do Nubank com conciliação (o FITID do OFX evita duplicar).
 4. **Fase 4:** agregador de banco (Pluggy ou Belvo), só se a importação manual não bastar.
 
 ## Limitações conhecidas
 
 - **Os fluxos de verificação de passkey (cadastro e login) não têm teste automatizado**, porque exigem um autenticador. Os testes cobrem challenge, regras de cadastro e sessão. Teste cadastro e login num aparelho real antes de usar.
-- **Ainda não há recuperação de acesso.** Se todas as passkeys forem perdidas, a recuperação é manual no banco. A API já aceita registrar outro aparelho (`/api/auth/credentials/*`), mas a tela para isso ainda não existe. TOTP e códigos de recuperação estão previstos.
+- **Recuperação de acesso é parcial.** A aba Conta permite cadastrar um segundo aparelho e remover os antigos (a última passkey não sai). Se todas as passkeys forem perdidas antes de haver um segundo aparelho, a recuperação é manual no banco. Códigos de recuperação estão previstos.
+- Parcelas de contrato não têm categoria: o lançamento criado ao pagar fica sem categoria. As parcelas pagas valem só para a carteira escolhida (Negócio por padrão), sem estorno pela tela.
 - Criptografia por campo com KMS entra junto com os primeiros dados sensíveis (tokens de agregador, na fase 4). Hoje não há esse tipo de dado.
 - O `Dockerfile` e o PWA instalado no iPhone não foram testados neste ambiente. O build web, a CSP e a API servindo o app foram.
