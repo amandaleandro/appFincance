@@ -16,6 +16,7 @@ describe('extrato em PDF', () => {
     expect(e).toHaveLength(2);
     expect(e[0]).toMatchObject({ date: '2026-12-19', amountCents: -4590 });
     expect(e[0]!.memo).toBe('Pagamento Mercado');
+    expect(e[0]!.fitid).toBe('1234567890');
     expect(e[1]).toMatchObject({ date: '2026-12-18', amountCents: 15000 });
   });
 
@@ -32,6 +33,47 @@ describe('extrato em PDF', () => {
       ['2026-12-19', -4590],
       ['2026-12-18', 15000],
     ]);
+  });
+
+  it('formato do Mercado Pago: entrada vem sem sinal, o saldo decide; confere com o cabeçalho', () => {
+    const e = parsePdfLines([
+      'EXTRATO DE CONTA',
+      'Entradas: R$ 77,83 Saldo inicial: R$ 1.000,00',
+      'Saídas: R$ -60,00 Saldo final: R$ 1.017,83',
+      'Data Descrição ID da operação Valor Saldo',
+      '01-11-2026 Pagamento com Pix MERCADO TESTE 186136994923 R$ -50,00 R$ 950,00',
+      '02-11-2026 Rendimentos 1752542810967 R$ 2,84 R$ 952,84',
+      '03-11-2026 Liberação de dinheiro Venda com Pix 187607182002 R$ 74,99 R$ 1.027,83',
+      '03-11-2026 Pix enviado Fulano 187607182003 R$ -10,00 R$ 1.017,83',
+    ]);
+    expect(e.map((x) => x.amountCents)).toEqual([-5000, 284, 7499, -1000]);
+    expect(e[0]!.fitid).toBe('186136994923');
+  });
+
+  it('descrição quebrada em várias linhas é juntada pela posição na página', () => {
+    const L = (text: string, y: number) => ({ text, page: 1, y });
+    const e = parsePdfLines([
+      L('Data Descrição ID da operação Valor Saldo', 800),
+      L('Pagamento com Pix', 760),
+      L('01-11-2026 186136994923 R$ -112,57 R$ 887,43', 750),
+      L('SUPERMERCADOS TESTE SA', 740),
+      L('Pix enviado Maria', 700),
+      L('02-11-2026 187196086800 R$ 5,00 R$ 892,43', 690),
+    ]);
+    expect(e[0]!.memo).toBe('Pagamento com Pix SUPERMERCADOS TESTE SA');
+    expect(e[1]!.memo).toBe('Pix enviado Maria');
+    expect(e[1]!.amountCents).toBe(500);
+  });
+
+  it('recusa quando a soma lida não bate com o total do cabeçalho (linha perdida)', () => {
+    expect(() =>
+      parsePdfLines([
+        'Entradas: R$ 100,00 Saldo inicial: R$ 0,00',
+        'Saídas: R$ -10,00',
+        'Data Descrição ID da operação Valor Saldo',
+        '01-11-2026 Pix enviado X 187607182003 R$ -10,00 R$ -10,00',
+      ]),
+    ).toThrow();
   });
 
   it('sem sinal e sem palavra que diga entrada ou saída: recusa, em vez de chutar o sinal', () => {

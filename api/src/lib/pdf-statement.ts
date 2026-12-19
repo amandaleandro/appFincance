@@ -35,60 +35,141 @@ function ok(date: string, rest = ''): { date: string; rest: string } | null {
   return isValidDate(date) ? { date, rest: rest ?? '' } : null;
 }
 
+export interface PdfLine {
+  text: string;
+  page: number;
+  y: number;
+}
+
+const toCents = (raw: string): number | null => {
+  const neg = /[-−]/.test(raw);
+  const c = parseAmountCents(raw.replace(/[-+−R$\s]/g, ''));
+  return c === null ? null : neg ? -c : c;
+};
+const labeled = (text: string, label: RegExp): number | null => {
+  const m = new RegExp(`${label.source}:?\\s*(?:R\\$\\s*)?([-−]?\\s*\\d{1,3}(?:\\.\\d{3})*,\\d{2})`, 'i').exec(text);
+  return m ? toCents(m[1]!) : null;
+};
+
 /**
  * Lê as linhas de texto de um extrato em PDF. Aceita dois jeitos comuns:
  * uma data no começo de cada linha, ou um cabeçalho de dia ("19 DEZ 2026") seguido das linhas do dia.
- * Quando a linha tem dois valores (valor e saldo), vale o primeiro. Sem sinal e sem palavra que
- * indique entrada ou saída, recusa o arquivo: melhor falhar do que lançar um valor com o sinal errado.
+ *
+ * Sinal do valor, do mais ao menos confiável:
+ *  1. coluna de saldo: se a linha traz valor e saldo, o saldo que subiu é entrada e o que desceu é saída
+ *     (parte do "Saldo inicial" do cabeçalho, quando existe);
+ *  2. sinal escrito no valor (-45,90 ou +45,90);
+ *  3. palavras como "enviado" ou "recebido".
+ * Sem nenhum dos três, recusa o arquivo: melhor falhar do que lançar um valor com o sinal errado.
+ * Se o cabeçalho traz o total de entradas e saídas e a soma lida não bate, recusa também.
  */
-export function parsePdfLines(lines: string[]): StatementEntry[] {
-  const raw: { date: string; amountCents: number; memo: string; id: string }[] = [];
+export function parsePdfLines(input: (string | PdfLine)[]): StatementEntry[] {
+  const lines: PdfLine[] = input.map((l, i) =>
+    typeof l === 'string' ? { text: l, page: 0, y: -i } : l,
+  );
+  const clean = lines.map((l) => ({ ...l, text: l.text.replace(/\s+/g, ' ').trim() })).filter((l) => l.text);
+  const whole = clean.map((l) => l.text).join('\n');
+  const startBalance = labeled(whole, /Saldo inicial/);
+  const declaredIn = labeled(whole, /Entradas/);
+  const declaredOut = labeled(whole, /Sa[ií]das/);
+
+  type Row = { date: string; cents: number; id: string; own: string; page: number; y: number };
+  const rows: Row[] = [];
+  const orphans: PdfLine[] = [];
   let current: string | null = null;
-  for (const text of lines.map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
-    if (/^(total|saldo|resumo|per[ií]odo)/i.test(text)) continue;
+  let prev: number | null = startBalance;
+  let seenTable = false;
+
+  for (const l of clean) {
+    const text = l.text;
+    if (/^data\b.*\bvalor\b/i.test(text)) {
+      seenTable = true;
+      continue;
+    }
+    if (/^\d+\s*\/\s*\d+$/.test(text)) continue; // "1/16"
+    if (/^(total|saldo|resumo|per[ií]odo|entradas|sa[ií]das)/i.test(text)) continue;
     const found = lineDate(text);
     const body = found ? found.rest : text;
     if (found) current = found.date;
     const amounts = [...body.matchAll(AMOUNT)];
-    if (!current || amounts.length === 0) continue;
+    if (!current || amounts.length === 0) {
+      if (seenTable && !found && amounts.length === 0) orphans.push(l);
+      continue;
+    }
     const first = amounts[0]!;
     const token = first[0].replace('−', '-');
-    let cents = parseAmountCents(token.replace(/[-+R$\s]/g, ''));
-    if (cents === null) continue;
-    const memoText = body.replace(AMOUNT, ' ').trim();
-    const signed = token.includes('-');
-    const plus = /^\+/.test(token);
-    if (signed) cents = -cents;
-    else if (!plus) {
-      if (OUT_WORDS.test(body) && !IN_WORDS.test(body)) cents = -cents;
-      else if (!(IN_WORDS.test(body) && !OUT_WORDS.test(body))) throw bad('pdf_ambiguous');
+    const value = toCents(token);
+    if (value === null || value === 0) continue;
+    const magnitude = Math.abs(value);
+    const balance = amounts.length > 1 ? toCents(amounts[1]![0]) : null;
+
+    let cents: number | null = null;
+    if (balance !== null && prev !== null) {
+      if (balance - prev === magnitude) cents = magnitude;
+      else if (balance - prev === -magnitude) cents = -magnitude;
     }
-    const idm = /\b(\d{8,})\b/.exec(memoText);
-    raw.push({
-      date: current,
-      amountCents: cents,
-      id: idm?.[1] ?? '',
-      memo: memoText.replace(idm?.[1] ?? '\u0000', '').replace(/\s+/g, ' ').trim().slice(0, 200),
-    });
+    if (cents === null) {
+      if (token.includes('-')) cents = -magnitude;
+      else if (token.startsWith('+')) cents = magnitude;
+      else if (OUT_WORDS.test(body) && !IN_WORDS.test(body)) cents = -magnitude;
+      else if (IN_WORDS.test(body) && !OUT_WORDS.test(body)) cents = magnitude;
+      else throw bad('pdf_ambiguous');
+    }
+    if (balance !== null) prev = balance;
+
+    const withoutAmounts = body.replace(AMOUNT, ' ');
+    const idm = /\b(\d{8,})\b/.exec(withoutAmounts);
+    const own = withoutAmounts.replace(idm?.[1] ?? '\u0000', ' ').replace(/\s+/g, ' ').trim();
+    rows.push({ date: current, cents, id: idm?.[1] ?? '', own, page: l.page, y: l.y });
   }
-  if (raw.length === 0) throw bad();
-  if (raw.length > MAX_ENTRIES) throw bad('statement_too_large');
+  if (rows.length === 0) throw bad();
+  if (rows.length > MAX_ENTRIES) throw bad('statement_too_large');
+
+  // Descrição que quebra em várias linhas: cada linha solta vai para a linha de valor mais próxima da página.
+  const parts = new Map<Row, { y: number; text: string }[]>(rows.map((r) => [r, [{ y: r.y, text: r.own }]]));
+  for (const o of orphans) {
+    let best: Row | undefined;
+    for (const r of rows) {
+      if (r.page !== o.page) continue;
+      if (!best || Math.abs(r.y - o.y) < Math.abs(best.y - o.y)) best = r;
+    }
+    if (best && Math.abs(best.y - o.y) <= 40) parts.get(best)!.push({ y: o.y, text: o.text });
+  }
+
+  const sumIn = rows.filter((r) => r.cents > 0).reduce((a, r) => a + r.cents, 0);
+  const sumOut = rows.filter((r) => r.cents < 0).reduce((a, r) => a + r.cents, 0);
+  if ((declaredIn !== null && declaredIn !== sumIn) || (declaredOut !== null && declaredOut !== sumOut)) {
+    throw bad('pdf_totals_mismatch');
+  }
+
+  const idCount = new Map<string, number>();
+  for (const r of rows) if (r.id) idCount.set(r.id, (idCount.get(r.id) ?? 0) + 1);
   const seen = new Map<string, number>();
-  return raw.map((r) => {
-    const key = `${r.id}|${r.date}|${r.amountCents}|${r.id ? '' : r.memo}`;
+  return rows.map((r) => {
+    const memo = (parts.get(r) ?? [])
+      .sort((a, b) => b.y - a.y)
+      .map((p) => p.text)
+      .filter(Boolean)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 200);
+    const key = `${r.id}|${r.date}|${r.cents}|${r.id ? '' : memo}`;
     const n = (seen.get(key) ?? 0) + 1;
     seen.set(key, n);
-    const fitid = `p-${createHash('sha256').update(`${key}|${n}`).digest('hex').slice(0, 32)}`;
-    return { fitid, date: r.date, amountCents: r.amountCents, memo: r.memo };
+    let fitid: string;
+    if (r.id) fitid = (idCount.get(r.id) ?? 0) > 1 ? `${r.id}:${r.date}:${r.cents}:${n}` : r.id;
+    else fitid = `p-${createHash('sha256').update(`${key}|${n}`).digest('hex').slice(0, 32)}`;
+    return { fitid: fitid.slice(0, 100), date: r.date, amountCents: r.cents, memo };
   });
 }
 
 /** Extrai o texto do PDF, agrupando os pedaços de texto por linha (mesma altura na página). */
-export async function pdfToLines(content: string): Promise<string[]> {
+export async function pdfToLines(content: string): Promise<PdfLine[]> {
   const data = Buffer.from(content.slice(PDF_PREFIX.length), 'base64');
   if (data.length === 0 || data.length > MAX_PDF_BYTES || data.subarray(0, 5).toString('latin1') !== '%PDF-') throw bad();
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const lines: string[] = [];
+  const lines: PdfLine[] = [];
   let task: { promise: Promise<any>; destroy: () => Promise<void> } | undefined;
   try {
     task = pdfjs.getDocument({ data: new Uint8Array(data), useSystemFonts: false, verbosity: 0 });
@@ -105,7 +186,7 @@ export async function pdfToLines(content: string): Promise<string[]> {
       rows.sort((a, b) => b.y - a.y || a.x - b.x);
       let cur: typeof rows = [];
       const flush = () => {
-        if (cur.length) lines.push(cur.sort((a, b) => a.x - b.x).map((r) => r.s).join(' '));
+        if (cur.length) lines.push({ text: cur.sort((a, b) => a.x - b.x).map((r) => r.s).join(' '), page: p, y: cur[0]!.y });
         cur = [];
       };
       for (const r of rows) {
