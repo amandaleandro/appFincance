@@ -2,7 +2,7 @@
 
 App de finanças para autônomos, feito para a rotina de uma personal trainer: **alunos e cobranças**, **carteira Negócio** e **carteira Pessoal** separadas, lançamento rápido pelo iPhone. Código próprio, sem Supabase.
 
-Estão prontas as **Fases 1 e 2** (núcleo, cobranças, contratos e parcelas) e a **Fase 3** (importação de extrato, orçamento, metas e investimentos). Falta o webhook do Asaas (veja o roadmap).
+Estão prontas as **Fases 1 e 2** (núcleo, cobranças, contratos e parcelas) e a **Fase 3** (importação de extrato, orçamento, metas e investimentos).
 
 ## O que já funciona
 
@@ -105,7 +105,7 @@ cd ../web && npm test
 - "Posso gastar hoje" conta todos os gastos no escopo escolhido, inclusive os sem categoria e os de categorias sem limite.
 
 - **Os fluxos de verificação de passkey (cadastro e login) não têm teste automatizado**, porque exigem um autenticador. Os testes cobrem challenge, regras de cadastro e sessão. Teste cadastro e login num aparelho real antes de usar.
-- **Recuperação de acesso é parcial.** A aba Conta permite cadastrar um segundo aparelho e remover os antigos (a última passkey não sai). Se todas as passkeys forem perdidas antes de haver um segundo aparelho, a recuperação é manual no banco. Códigos de recuperação estão previstos.
+- **Recuperação de acesso:** em Mais, Segurança, dá para cadastrar outros aparelhos, remover os antigos (a última passkey não sai) e gerar 10 códigos de recuperação de uso único. Sem passkey, ela entra com e-mail e um código ("Perdi meus aparelhos") e cadastra um aparelho novo. Se perder os aparelhos e nunca tiver gerado códigos, a recuperação é manual no banco. Gerar os códigos logo no começo é o que evita isso.
 - Parcelas de contrato não têm categoria: o lançamento criado ao pagar fica sem categoria. As parcelas pagas valem só para a carteira escolhida (Negócio por padrão), sem estorno pela tela.
 - Criptografia por campo com KMS entra junto com os primeiros dados sensíveis (tokens de agregador, na fase 4). Hoje não há esse tipo de dado.
 - O `Dockerfile` e o PWA instalado no iPhone não foram testados neste ambiente. O build web, a CSP e a API servindo o app foram.

@@ -1,6 +1,6 @@
 import { startRegistration } from '@simplewebauthn/browser';
 import { useState } from 'react';
-import { api, errorMessage } from '../api';
+import { api, errorMessage, type RecoveryStatus } from '../api';
 import { ErrorNote } from '../components';
 import { useLoad } from '../hooks';
 
@@ -14,6 +14,74 @@ interface Credential {
 function day(iso: string | null): string {
   if (!iso) return 'nunca';
   return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+function RecoveryCodes() {
+  const status = useLoad(() => api.get<RecoveryStatus>('/api/auth/recovery-codes'), []);
+  const [codes, setCodes] = useState<string[]>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [copied, setCopied] = useState(false);
+
+  async function generate() {
+    if (status.data && status.data.remaining > 0 && !window.confirm('Gerar novos códigos invalida os atuais. Continuar?')) return;
+    setBusy(true);
+    setError(undefined);
+    setCopied(false);
+    try {
+      const res = await api.post<{ codes: string[] }>('/api/auth/recovery-codes');
+      setCodes(res.codes);
+      status.reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copy() {
+    if (!codes) return;
+    try {
+      await navigator.clipboard.writeText(codes.join('\n'));
+      setCopied(true);
+    } catch {
+      setError('Não consegui copiar. Anote os códigos à mão.');
+    }
+  }
+
+  return (
+    <section className="stack">
+      <h3>Códigos de recuperação</h3>
+      <p className="muted">
+        Se perder todos os aparelhos, cada código vale uma entrada, usando seu e-mail na tela de login. Guarde fora do celular
+        (papel ou gerenciador de senhas).
+      </p>
+      <ErrorNote message={status.error ?? error} />
+      {status.data && (
+        <p className="small muted">
+          {status.data.remaining > 0 ? `${status.data.remaining} código(s) ainda válido(s).` : 'Você ainda não tem códigos.'}
+        </p>
+      )}
+      {codes && (
+        <div className="card" role="status">
+          <p className="small danger">Estes códigos aparecem só agora. Anote antes de sair desta tela.</p>
+          <ul className="list">
+            {codes.map((c) => (
+              <li key={c}>
+                <code className="code">{c}</code>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn" onClick={() => void copy()}>
+            {copied ? 'Copiado' : 'Copiar todos'}
+          </button>
+        </div>
+      )}
+      <button type="button" className="btn" disabled={busy} onClick={() => void generate()}>
+        {status.data && status.data.remaining > 0 ? 'Gerar novos códigos' : 'Gerar códigos'}
+      </button>
+    </section>
+  );
 }
 
 export function Security() {
@@ -108,6 +176,8 @@ export function Security() {
           Abra o app no aparelho novo, entre com uma passkey existente (ou use um aparelho já logado) e toque aqui.
         </p>
       </form>
+
+      <RecoveryCodes />
     </>
   );
 }

@@ -210,6 +210,10 @@ export interface ContractDetail {
   installments: Installment[];
 }
 
+export interface RecoveryStatus {
+  remaining: number;
+}
+
 const MESSAGES: Record<string, string> = {
   registration_closed: 'O cadastro está fechado.',
   email_in_use: 'Esse e-mail já tem conta.',

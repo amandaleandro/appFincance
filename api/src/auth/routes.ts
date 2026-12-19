@@ -10,10 +10,11 @@ import {
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import { z } from 'zod';
-import { passkeyCredentials, sessions, users, wallets, webauthnChallenges } from '../db/schema.js';
+import { passkeyCredentials, recoveryCodes, sessions, users, wallets, webauthnChallenges } from '../db/schema.js';
 import type { Db } from '../db/client.js';
 import { audit } from '../lib/audit.js';
 import { HttpError, uuidSchema } from '../lib/http.js';
+import { CODE_COUNT, generateCode, hashCode, isWellFormed } from './recovery.js';
 import { seedNewUser } from './seed.js';
 import {
   clearSessionCookie,
@@ -334,5 +335,49 @@ export async function authRoutes(app: FastifyInstance) {
     await db.delete(passkeyCredentials).where(and(eq(passkeyCredentials.id, id), eq(passkeyCredentials.userId, req.userId)));
     await audit(database, { userId: req.userId, action: 'auth.passkey_removed', ip: req.ip }, req.log);
     return reply.code(204).send();
+  });
+
+  // ------------------------------------------------------------ códigos de recuperação
+
+  app.get('/api/auth/recovery-codes', { preHandler: auth }, async (req) => {
+    const [row] = await db
+      .select({ n: count() })
+      .from(recoveryCodes)
+      .where(and(eq(recoveryCodes.userId, req.userId), sql`${recoveryCodes.usedAt} is null`));
+    return { remaining: row?.n ?? 0 };
+  });
+
+  // Gera um conjunto novo e invalida o anterior. Os códigos aparecem só nesta resposta.
+  app.post('/api/auth/recovery-codes', { preHandler: auth, ...limited }, async (req) => {
+    const codes = Array.from({ length: CODE_COUNT }, generateCode);
+    await db.transaction(async (tx) => {
+      await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, req.userId));
+      await tx.insert(recoveryCodes).values(codes.map((c) => ({ userId: req.userId, codeHash: hashCode(c) })));
+    });
+    await audit(database, { userId: req.userId, action: 'auth.recovery_codes_generated', ip: req.ip }, req.log);
+    return { codes };
+  });
+
+  // Entrada de emergência: e-mail + um código. Cada código vale uma vez.
+  // Falha sempre com a mesma resposta, exista ou não o e-mail.
+  app.post('/api/auth/recovery/login', limited, async (req, reply) => {
+    const body = z.object({ email: emailSchema, code: z.string().min(1).max(64) }).parse(req.body);
+    const [user] = await db.select().from(users).where(sql`lower(${users.email}) = ${body.email}`).limit(1);
+    const hash = hashCode(body.code);
+    const [used] =
+      user && isWellFormed(body.code)
+        ? await db
+            .update(recoveryCodes)
+            .set({ usedAt: new Date() })
+            .where(and(eq(recoveryCodes.userId, user.id), eq(recoveryCodes.codeHash, hash), sql`${recoveryCodes.usedAt} is null`))
+            .returning({ id: recoveryCodes.id })
+        : [];
+    if (!user || !used) {
+      await audit(database, { userId: user?.id, action: 'auth.recovery_failed', ip: req.ip }, req.log);
+      throw new HttpError(401, 'invalid_credentials');
+    }
+    await startSession(req, reply, user.id);
+    await audit(database, { userId: user.id, action: 'auth.recovery_login', ip: req.ip }, req.log);
+    return { user: { id: user.id, email: user.email, displayName: user.displayName } };
   });
 }

@@ -487,3 +487,10 @@ button.icon {
   background: var(--brand);
   color: #fff;
 }
+
+.code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  user-select: all;
+}
