@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { api, errorMessage, type ImportItem, type InvestmentsData, type ImportPreview, type ImportResult, type Wallet } from '../api';
-import { ErrorNote } from '../components';
-import { dayMonth, formatBRL } from '../format';
+import { ErrorNote, MoneyInput } from '../components';
+import { dayMonth, formatBRL, maskMoney, parseBRL } from '../format';
 import { useLoad } from '../hooks';
 
 const MAX_BYTES = 2_000_000;
@@ -40,7 +40,8 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
   const [invChoice, setInvChoice] = useState<Record<string, string>>({});
   const [overrides, setOverrides] = useState<Record<string, 'new' | 'skip'>>({});
   const [result, setResult] = useState<ImportResult>();
-  const [useBalance, setUseBalance] = useState(true);
+  const [balInput, setBalInput] = useState('');
+  const [balNeg, setBalNeg] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const input = useRef<HTMLInputElement>(null);
@@ -71,6 +72,8 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
       setFileName(file.name);
       const pv = await api.post<ImportPreview>('/api/imports/preview', { walletId, content: text });
       setPreview(pv);
+      setBalNeg((pv.statementBalance?.cents ?? 0) < 0);
+      setBalInput(pv.statementBalance ? maskMoney(String(Math.abs(pv.statementBalance.cents))) : '');
       setInvChoice(Object.fromEntries(pv.items.filter((i) => i.invest?.suggestedId).map((i) => [i.fitid, i.invest!.suggestedId!])));
     } catch (err) {
       setError(errorMessage(err));
@@ -85,7 +88,23 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
     setBusy(true);
     setError(undefined);
     try {
-      setResult(await api.post<ImportResult>('/api/imports/confirm', { walletId, content, overrides, investments: Object.fromEntries(Object.entries(invChoice).filter(([, v]) => v)), setBalance: useBalance && !!preview?.statementBalance }));
+      const typed = parseBRL(balInput);
+      const typedCents = typed === null ? null : balNeg ? -typed : typed;
+      const detected = preview?.statementBalance ?? null;
+      const sameAsStatement = detected !== null && typedCents === detected.cents;
+      const done = await api.post<ImportResult>('/api/imports/confirm', {
+        walletId,
+        content,
+        overrides,
+        investments: Object.fromEntries(Object.entries(invChoice).filter(([, v]) => v)),
+        setBalance: sameAsStatement,
+      });
+      if (typedCents !== null && !sameAsStatement) {
+        // saldo digitado à mão: vale para hoje, depois de lançar o extrato
+        const b = await api.post<{ balanceCents: number }>('/api/balance', { balanceCents: typedCents });
+        done.balanceCents = b.balanceCents;
+      }
+      setResult(done);
       setPreview(undefined);
       setContent(undefined);
       onChanged();
@@ -240,18 +259,21 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
             <p className="muted">Tudo neste arquivo já estava importado.</p>
           ) : (
             <>
-              {preview.statementBalance && (
-                <label className="row static">
-                  <input type="checkbox" checked={useBalance} onChange={(e) => setUseBalance(e.target.checked)} />
-                  <span className="grow">
-                    <span>Usar o saldo do extrato como saldo da conta</span>
-                    <span className="small muted">
-                      O extrato informa {formatBRL(preview.statementBalance.cents)}
-                      {preview.statementBalance.on ? ` em ${dayMonth(preview.statementBalance.on)}` : ''}.
-                    </span>
-                  </span>
+              <div className="card stack-tight">
+                <label className="field">
+                  Saldo da conta hoje (opcional)
+                  <MoneyInput value={balInput} onChange={setBalInput} />
                 </label>
-              )}
+                <label className="row static">
+                  <input type="checkbox" checked={balNeg} onChange={(e) => setBalNeg(e.target.checked)} />
+                  <span>Está negativo</span>
+                </label>
+                <span className="small muted">
+                  {preview.statementBalance
+                    ? `O extrato informa ${formatBRL(preview.statementBalance.cents)}${preview.statementBalance.on ? ` em ${dayMonth(preview.statementBalance.on)}` : ''}. Já deixei preenchido; corrija se o banco mostrar outro valor.`
+                    : 'Este extrato não informa o saldo. Digite o que aparece no seu banco para o app acertar a conta, ou deixe em branco.'}
+                </span>
+              </div>
               <button type="button" className="btn primary wide" disabled={busy} onClick={() => void confirm()}>
                 Confirmar importação
               </button>
