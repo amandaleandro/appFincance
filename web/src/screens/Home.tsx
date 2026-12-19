@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { api, errorMessage, type Budget, type Category, type Summary, type Tx, type Wallet } from '../api';
+import { api, errorMessage, type Budget, type Category, type OpenInstallments, type Summary, type Tx, type Wallet } from '../api';
 import { ErrorNote, Icon, MonthNav } from '../components';
 import { currentMonth, dayMonth, formatBRL } from '../format';
 import { useLoad } from '../hooks';
 
 interface Props {
-  onGo: (tab: 'charges' | 'contracts') => void;
+  onGo: (tab: 'installments') => void;
   month: string;
   onMonth: (m: string) => void;
   version: number;
@@ -18,6 +18,7 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
   const summary = useLoad(() => api.get<Summary>(`/api/summary?month=${month}`), [month, version]);
   const txs = useLoad(() => api.get<{ items: Tx[] }>(`/api/transactions?month=${month}`), [month, version]);
   const budget = useLoad(() => api.get<Budget>(`/api/budget?month=${currentMonth()}`), [version]);
+  const open = useLoad(() => api.get<OpenInstallments>('/api/installments'), [version]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string>();
 
@@ -81,16 +82,23 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
         </p>
       )}
 
-      {s && s.charges.overdueCount > 0 && (
-        <button type="button" className="alert-card" onClick={() => onGo('charges')}>
+      {open.data && open.data.totals.overdueCount > 0 && (
+        <button type="button" className="alert-card" onClick={() => onGo('installments')}>
           <span className="alert-icon">
             <Icon name="alert" size={20} />
           </span>
           <span className="grow">
             <strong>
-              {s.charges.overdueCount} {s.charges.overdueCount === 1 ? 'cobrança atrasada' : 'cobranças atrasadas'}
+              {open.data.totals.overdueCount} {open.data.totals.overdueCount === 1 ? 'parcela atrasada' : 'parcelas atrasadas'}
             </strong>
-            <span className="small muted">{formatBRL(s.charges.overdueCents)} para cobrar</span>
+            <span className="small muted">
+              {[
+                open.data.totals.overdueReceivableCents > 0 ? `${formatBRL(open.data.totals.overdueReceivableCents)} a receber` : '',
+                open.data.totals.overduePayableCents > 0 ? `${formatBRL(open.data.totals.overduePayableCents)} a pagar` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
           </span>
           <Icon name="chevron" size={18} />
         </button>

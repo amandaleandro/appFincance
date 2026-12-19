@@ -45,6 +45,50 @@ const num = (v: string | number | null | undefined) => Number(v ?? 0);
 export async function contractRoutes(app: FastifyInstance) {
   const { withUser } = app.database;
 
+  // Todas as parcelas em aberto (contratos ativos), da mais antiga para a mais nova.
+  // "Atrasada" é calculada: pendente com vencimento antes de hoje.
+  app.get('/api/installments', async (req) => {
+    const today = todayIn(app.config.TIMEZONE);
+    return withUser(req.userId, async (tx) => {
+      const rows = (
+        await tx.execute(sql`
+          select i.id, i.contract_id, c.name, c.direction, i.number, i.due_on, i.amount_cents,
+            (select count(*) from installments x where x.contract_id = i.contract_id and x.status <> 'canceled') as total_count
+          from installments i
+          join contracts c on c.id = i.contract_id
+          where i.status = 'pending' and c.status = 'active'
+          order by i.due_on asc, i.number asc
+          limit 500`)
+      ).rows as Row[];
+      const items = rows.map((r) => {
+        const dueOn = String(r.due_on).slice(0, 10);
+        return {
+          id: String(r.id),
+          contractId: String(r.contract_id),
+          name: String(r.name),
+          direction: String(r.direction),
+          number: num(r.number),
+          totalCount: num(r.total_count),
+          dueOn,
+          amountCents: num(r.amount_cents),
+          overdue: dueOn < today,
+        };
+      });
+      const sum = (direction: string, overdueOnly = false) =>
+        items.filter((i) => i.direction === direction && (!overdueOnly || i.overdue)).reduce((a, i) => a + i.amountCents, 0);
+      return {
+        items,
+        totals: {
+          receivableCents: sum('receivable'),
+          payableCents: sum('payable'),
+          overdueCount: items.filter((i) => i.overdue).length,
+          overdueReceivableCents: sum('receivable', true),
+          overduePayableCents: sum('payable', true),
+        },
+      };
+    });
+  });
+
   // Lista com totais por contrato e a projeção dos próximos meses (só parcelas pendentes).
   app.get('/api/contracts', async (req) => {
     const today = todayIn(app.config.TIMEZONE);

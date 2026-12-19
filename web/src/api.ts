@@ -210,6 +210,28 @@ export interface ContractDetail {
   installments: Installment[];
 }
 
+export interface OpenInstallment {
+  id: string;
+  contractId: string;
+  name: string;
+  direction: 'receivable' | 'payable';
+  number: number;
+  totalCount: number;
+  dueOn: string;
+  amountCents: number;
+  overdue: boolean;
+}
+export interface OpenInstallments {
+  items: OpenInstallment[];
+  totals: {
+    receivableCents: number;
+    payableCents: number;
+    overdueCount: number;
+    overdueReceivableCents: number;
+    overduePayableCents: number;
+  };
+}
+
 export interface RecoveryStatus {
   remaining: number;
 }

@@ -186,4 +186,26 @@ describe('isolamento dos contratos', () => {
     });
     expect(res.status).toBe(403);
   });
+
+  it('lista as parcelas em aberto em ordem, marca atrasadas e separa por usuário', async () => {
+    const a = await ctx.newUser('open-a@example.com');
+    const b = await ctx.newUser('open-b@example.com');
+    await create(a.cookie, { name: 'Atrasada', direction: 'receivable', schedule: equal(5000, 1, '2020-01-10') });
+    await create(a.cookie, { name: 'Futura', direction: 'payable', schedule: equal(9000, 3, '2099-01-05') });
+    const cancelled = await create(a.cookie, { name: 'Cancelado', direction: 'payable', schedule: equal(1000, 1, '2099-02-01') });
+    await ctx.call('PATCH', `/api/contracts/${cancelled}`, { cookie: a.cookie, body: { status: 'canceled' } });
+    await create(b.cookie, { name: 'Do outro', direction: 'receivable', schedule: equal(7000, 1, '2099-03-01') });
+
+    const r = (await ctx.call('GET', '/api/installments', { cookie: a.cookie })).json;
+    expect(r.items.map((i: { name: string; number: number }) => `${i.name}#${i.number}`)).toEqual([
+      'Atrasada#1',
+      'Futura#1',
+      'Futura#2',
+      'Futura#3',
+    ]);
+    expect(r.items[0]).toMatchObject({ overdue: true, direction: 'receivable', totalCount: 1 });
+    expect(r.items[1]).toMatchObject({ overdue: false, totalCount: 3, amountCents: 3000 });
+    expect(r.totals).toMatchObject({ receivableCents: 5000, payableCents: 9000, overdueCount: 1, overdueReceivableCents: 5000 });
+    expect((await ctx.call('GET', '/api/installments')).status).toBe(401);
+  });
 });

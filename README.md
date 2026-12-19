@@ -140,3 +140,8 @@ gcloud run deploy appfin --image IMAGEM --region southamerica-east1 --allow-unau
 - Parcelas de contrato não têm categoria: o lançamento criado ao pagar fica sem categoria. As parcelas pagas valem só para a carteira escolhida (Negócio por padrão), sem estorno pela tela.
 - Criptografia por campo com KMS entra junto com os primeiros dados sensíveis (tokens de agregador, na fase 4). Hoje não há esse tipo de dado.
 - O `Dockerfile` e o PWA instalado no iPhone não foram testados neste ambiente. O build web, a CSP e a API servindo o app foram.
+
+
+## Navegação (simplificada)
+
+O app tem três abas: **Início** (quanto entrou, saiu e sobrou), **Parcelas** (lançar e dar baixa em tudo que vai receber ou pagar, avulso, parcelado ou mensal) e **Mais**. As telas de alunos, cobranças mensais e contratos deixaram de aparecer; o código e a API continuam no repositório e o "Lançar" da aba Parcelas usa a mesma estrutura de contratos.

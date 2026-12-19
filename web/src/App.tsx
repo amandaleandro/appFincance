@@ -5,18 +5,14 @@ import { currentMonth } from './format';
 import { useLoad } from './hooks';
 import { AddSheet } from './screens/Add';
 import { Auth } from './screens/Auth';
-import { Charges } from './screens/Charges';
-import { Contracts } from './screens/Contracts';
 import { Home } from './screens/Home';
+import { Installments } from './screens/Installments';
 import { More } from './screens/More';
-import { Students } from './screens/Students';
 
-type Tab = 'home' | 'charges' | 'students' | 'contracts' | 'more';
+type Tab = 'home' | 'installments' | 'more';
 const TABS: { id: Tab; label: string; icon: 'home' | 'receipt' | 'users' | 'doc' | 'more' }[] = [
   { id: 'home', label: 'Início', icon: 'home' },
-  { id: 'charges', label: 'Cobranças', icon: 'receipt' },
-  { id: 'students', label: 'Alunos', icon: 'users' },
-  { id: 'contracts', label: 'Contratos', icon: 'doc' },
+  { id: 'installments', label: 'Parcelas', icon: 'receipt' },
   { id: 'more', label: 'Mais', icon: 'more' },
 ];
 
@@ -78,13 +74,11 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
             onChanged={changed}
           />
         )}
-        {tab === 'charges' && <Charges month={month} onMonth={setMonth} version={version} onChanged={changed} />}
-        {tab === 'students' && <Students version={version} onChanged={changed} />}
-        {tab === 'contracts' && <Contracts version={version} onChanged={changed} />}
+        {tab === 'installments' && <Installments version={version} onChanged={changed} />}
         {tab === 'more' && <More wallets={session.wallets} onChanged={changed} />}
       </main>
 
-      {(tab === 'home' || tab === 'charges') && (
+      {tab === 'home' && (
         <button type="button" className="fab" aria-label="Novo lançamento" onClick={() => setAdding(true)}>
           <Icon name="plus" size={26} />
         </button>
