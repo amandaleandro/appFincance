@@ -1,4 +1,4 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, eq, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 import { wallets } from '../db/schema.js';
 
@@ -6,7 +6,7 @@ const num = (v: unknown) => Number(v ?? 0);
 
 /** Conta padrão: a pessoal mais antiga (é onde vão as aplicações e os lançamentos sem conta escolhida). */
 export async function defaultWalletId(tx: Tx): Promise<string | undefined> {
-  const all = await tx.select({ id: wallets.id, kind: wallets.kind }).from(wallets).orderBy(asc(wallets.createdAt), asc(wallets.id));
+  const all = await tx.select({ id: wallets.id, kind: wallets.kind }).from(wallets).where(isNull(wallets.cardClosingDay)).orderBy(asc(wallets.createdAt), asc(wallets.id));
   return (all.find((w) => w.kind === 'personal') ?? all[0])?.id;
 }
 
@@ -36,7 +36,9 @@ export async function accountBalances(tx: Tx, on: string): Promise<Map<string, n
 export async function balanceAsOf(tx: Tx, on: string, walletId?: string): Promise<number> {
   const map = await accountBalances(tx, on);
   if (walletId) return map.get(walletId) ?? 0;
-  return [...map.values()].reduce((a, b) => a + b, 0);
+  // o cartão é dívida, não dinheiro em conta: fica fora do total
+  const cards = new Set((await tx.select({ id: wallets.id }).from(wallets).where(sql`${wallets.cardClosingDay} is not null`)).map((w) => w.id));
+  return [...map].filter(([id]) => !cards.has(id)).reduce((a, [, v]) => a + v, 0);
 }
 
 /** Acerta o saldo de partida da conta para que o saldo dela em `on` seja `targetCents`. */

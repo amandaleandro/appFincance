@@ -370,10 +370,21 @@ export interface Account {
   balanceCents: number;
   isDefault: boolean;
   canDelete: boolean;
+  card: null | {
+    closingDay: number;
+    dueDay: number;
+    openCents: number;
+    closedCents: number;
+    owedCents: number;
+    closesOn: string;
+    closedDueOn: string;
+    openDueOn: string;
+  };
 }
 export interface AccountsData {
   items: Account[];
   totalCents: number;
+  cardsOwedCents: number;
   asOf: string;
 }
 export interface TransferRow {

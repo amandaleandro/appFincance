@@ -208,3 +208,11 @@ Além da passkey (Face ID), dá para criar conta e entrar com **e-mail e senha**
 - **Conta escolhida** também no Colar do Notas e nas aplicações/resgates (migração `0018_movement_wallet.sql`; sem conta informada vale a conta principal, como antes).
 - **Aporte em meta pelo extrato**: na importação, uma aplicação pode ser contada como aporte numa meta (`goals` no `POST /api/imports/confirm`).
 - Histórico completo (até 200) de aportes e de aplicações nas telas de editar. Regras de categoria: Carrefour, Assaí e Atacadão como Mercado.
+
+## Cartão de crédito
+
+Em Mais › Contas, marque "É um cartão de crédito" e informe o dia que a fatura fecha e o dia que vence (1 a 28).
+- Compras entram como gasto na data da compra (orçamento e relatórios continuam certos). Importar a fatura do cartão (OFX/CSV) funciona escolhendo essa conta.
+- O cartão fica fora do "saldo total" (é dívida). A tela mostra quanto deve, a fatura fechada e a aberta, com as datas.
+- "Pagar fatura" registra uma transferência de uma conta para o cartão: abate a dívida e não vira gasto de novo.
+- Migração `0019_card.sql`.

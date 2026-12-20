@@ -1,9 +1,10 @@
-import { and, asc, count, desc, eq, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, lte, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { transactions, transfers, wallets } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { accountBalances, defaultWalletId, setBalance } from '../lib/balance.js';
+import { cardCycle } from '../lib/card.js';
 import { todayIn } from '../lib/dates.js';
 import { dateSchema, HttpError, uuidSchema } from '../lib/http.js';
 
@@ -27,27 +28,69 @@ export async function walletAccountRoutes(app: FastifyInstance) {
         used.add(t.a);
         used.add(t.b);
       }
-      const items = rows
-        .filter((w) => w.kind === 'personal' || used.has(w.id) || w.openingCents !== 0)
-        .map((w) => ({
+      const all = [];
+      for (const w of rows.filter((w) => w.kind === 'personal' || used.has(w.id) || w.openingCents !== 0)) {
+        const balanceCents = balances.get(w.id) ?? 0;
+        let card = null;
+        if (w.cardClosingDay !== null && w.cardDueDay !== null) {
+          const cy = cardCycle(today, w.cardClosingDay, w.cardDueDay);
+          const [o] = await tx
+            .select({ n: sql<string>`coalesce(sum(case when ${transactions.kind} = 'expense' then ${transactions.amountCents} else -${transactions.amountCents} end), 0)` })
+            .from(transactions)
+            .where(and(eq(transactions.walletId, w.id), gt(transactions.occurredOn, cy.lastClosing), lte(transactions.occurredOn, cy.nextClosing)));
+          const openCents = Math.max(0, Number(o?.n ?? 0));
+          const owedCents = Math.max(0, -balanceCents);
+          card = {
+            closingDay: w.cardClosingDay,
+            dueDay: w.cardDueDay,
+            openCents,
+            closedCents: Math.max(0, owedCents - openCents),
+            owedCents,
+            closesOn: cy.nextClosing,
+            closedDueOn: cy.closedDue,
+            openDueOn: cy.openDue,
+          };
+        }
+        all.push({
           id: w.id,
           name: w.name,
-          balanceCents: balances.get(w.id) ?? 0,
+          balanceCents,
           isDefault: w.id === def,
           canDelete: !used.has(w.id) && w.id !== def,
-        }));
-      return { items, totalCents: items.reduce((n, a) => n + a.balanceCents, 0), asOf: today };
+          card,
+        });
+      }
+      const money = all.filter((a) => !a.card);
+      return {
+        items: all,
+        totalCents: money.reduce((n, a) => n + a.balanceCents, 0),
+        cardsOwedCents: all.reduce((n, a) => n + (a.card?.owedCents ?? 0), 0),
+        asOf: today,
+      };
     });
   });
 
   app.post('/api/accounts', async (req, reply) => {
-    const body = z.object({ name: nameSchema, balanceCents: z.number().int().min(-LIMIT).max(LIMIT).default(0) }).parse(req.body);
+    const body = z
+      .object({
+        name: nameSchema,
+        balanceCents: z.number().int().min(-LIMIT).max(LIMIT).default(0),
+        card: z.object({ closingDay: z.number().int().min(1).max(28), dueDay: z.number().int().min(1).max(28) }).optional(),
+      })
+      .parse(req.body);
     const created = await withUser(req.userId, async (tx) => {
       const [row] = await tx.select({ n: count() }).from(wallets);
       if ((row?.n ?? 0) >= MAX_ACCOUNTS) throw new HttpError(409, 'too_many_accounts');
       const [w] = await tx
         .insert(wallets)
-        .values({ userId: req.userId, kind: 'personal', name: body.name, openingCents: body.balanceCents })
+        .values({
+          userId: req.userId,
+          kind: 'personal',
+          name: body.name,
+          openingCents: body.card ? 0 : body.balanceCents,
+          cardClosingDay: body.card?.closingDay ?? null,
+          cardDueDay: body.card?.dueDay ?? null,
+        })
         .returning({ id: wallets.id, name: wallets.name });
       return w!;
     });
@@ -57,9 +100,13 @@ export async function walletAccountRoutes(app: FastifyInstance) {
 
   app.patch('/api/accounts/:id', async (req) => {
     const id = uuidSchema.parse((req.params as { id: string }).id);
-    const { name } = z.object({ name: nameSchema }).parse(req.body);
+    const { name, card } = z
+      .object({ name: nameSchema, card: z.object({ closingDay: z.number().int().min(1).max(28), dueDay: z.number().int().min(1).max(28) }).optional() })
+      .parse(req.body);
     await withUser(req.userId, async (tx) => {
-      const res = await tx.update(wallets).set({ name }).where(eq(wallets.id, id)).returning({ id: wallets.id });
+      const [cur] = await tx.select({ c: wallets.cardClosingDay }).from(wallets).where(eq(wallets.id, id)).limit(1);
+      const set = card && cur?.c !== null && cur?.c !== undefined ? { name, cardClosingDay: card.closingDay, cardDueDay: card.dueDay } : { name };
+      const res = await tx.update(wallets).set(set).where(eq(wallets.id, id)).returning({ id: wallets.id });
       if (res.length === 0) throw new HttpError(404, 'not_found');
     });
     return { ok: true };

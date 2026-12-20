@@ -71,6 +71,8 @@ export const wallets = pgTable('wallets', {
   kind: text('kind').notNull().$type<'business' | 'personal'>(),
   name: text('name').notNull(),
   openingCents: bigint('opening_cents', { mode: 'number' }).notNull().default(0),
+  cardClosingDay: smallint('card_closing_day'),
+  cardDueDay: smallint('card_due_day'),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 

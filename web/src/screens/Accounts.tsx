@@ -9,6 +9,12 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
   const trs = useLoad(() => api.get<{ items: TransferRow[] }>('/api/transfers'), [version]);
   const [name, setName] = useState('');
   const [start, setStart] = useState('');
+  const [isCard, setIsCard] = useState(false);
+  const [closing, setClosing] = useState('10');
+  const [due, setDue] = useState('17');
+  const [payFor, setPayFor] = useState<string>();
+  const [payFrom, setPayFrom] = useState('');
+  const [payAmount, setPayAmount] = useState('');
   const [rename, setRename] = useState<{ id: string; name: string }>();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -62,8 +68,17 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
                 <span className="grow">
                   <span>{a.name}</span>
                   {a.isDefault && <span className="small muted">Conta principal</span>}
+                  {a.card && (
+                    <span className="small muted">
+                      Cartão · fecha dia {a.card.closingDay}, vence dia {a.card.dueDay}
+                    </span>
+                  )}
                 </span>
-                <strong className={a.balanceCents < 0 ? 'danger' : ''}>{formatBRL(a.balanceCents)}</strong>
+                {a.card ? (
+                  <strong className={a.card.owedCents > 0 ? 'danger' : ''}>deve {formatBRL(a.card.owedCents)}</strong>
+                ) : (
+                  <strong className={a.balanceCents < 0 ? 'danger' : ''}>{formatBRL(a.balanceCents)}</strong>
+                )}
                 <button type="button" className="link" onClick={() => setRename({ id: a.id, name: a.name })}>
                   Renomear
                 </button>
@@ -78,6 +93,60 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
                 )}
               </div>
             )}
+            {a.card && rename?.id !== a.id && (
+              <div className="pad stack-tight">
+                <span className="small muted">
+                  Fatura fechada: {formatBRL(a.card.closedCents)} (vence {dayMonth(a.card.closedDueOn)}) · aberta: {formatBRL(a.card.openCents)} (fecha {dayMonth(a.card.closesOn)})
+                </span>
+                {payFor === a.id ? (
+                  <form
+                    className="stack-tight"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const cents = parseBRL(payAmount);
+                      const fromId = payFrom || items.find((x) => !x.card)?.id;
+                      if (!cents || !fromId) return setError('Informe o valor e de qual conta sai.');
+                      void run(() => api.post('/api/transfers', { fromId, toId: a.id, amountCents: cents, occurredOn: todayISO(), note: 'Pagamento de fatura' }), () => {
+                        setPayFor(undefined);
+                        setPayAmount('');
+                      });
+                    }}
+                  >
+                    <label className="field">
+                      Sai de qual conta
+                      <select value={payFrom || items.find((x) => !x.card)?.id} onChange={(e) => setPayFrom(e.target.value)}>
+                        {items
+                          .filter((x) => !x.card)
+                          .map((x) => (
+                            <option key={x.id} value={x.id}>
+                              {x.name}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <label className="field">
+                      Valor pago
+                      <MoneyInput value={payAmount} onChange={setPayAmount} />
+                    </label>
+                    <button type="submit" className="btn primary wide" disabled={busy}>
+                      Registrar pagamento
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      setPayFor(a.id);
+                      const v = a.card!.closedCents > 0 ? a.card!.closedCents : a.card!.owedCents;
+                      setPayAmount((v / 100).toFixed(2).replace('.', ','));
+                    }}
+                  >
+                    Pagar fatura
+                  </button>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -88,9 +157,12 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
         onSubmit={(e) => {
           e.preventDefault();
           const cents = start ? parseBRL(start) ?? 0 : 0;
-          void run(() => api.post('/api/accounts', { name, balanceCents: cents }), () => {
+          const card = isCard ? { closingDay: Number(closing), dueDay: Number(due) } : undefined;
+          if (card && (!(card.closingDay >= 1 && card.closingDay <= 28) || !(card.dueDay >= 1 && card.dueDay <= 28))) return setError('Use dias de 1 a 28.');
+          void run(() => api.post('/api/accounts', { name, balanceCents: cents, card }), () => {
             setName('');
             setStart('');
+            setIsCard(false);
           });
         }}
       >
@@ -98,10 +170,28 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
           Nome
           <input value={name} maxLength={40} placeholder="Ex.: Mercado Pago" onChange={(e) => setName(e.target.value)} />
         </label>
-        <label className="field">
-          Quanto tem nela hoje (opcional)
-          <MoneyInput value={start} onChange={setStart} />
+        <label className="row static">
+          <input type="checkbox" checked={isCard} onChange={(e) => setIsCard(e.target.checked)} />
+          <span>É um cartão de crédito</span>
         </label>
+        {isCard ? (
+          <>
+            <label className="field">
+              Dia que a fatura fecha (1 a 28)
+              <input type="number" inputMode="numeric" min={1} max={28} value={closing} onChange={(e) => setClosing(e.target.value)} />
+            </label>
+            <label className="field">
+              Dia que a fatura vence (1 a 28)
+              <input type="number" inputMode="numeric" min={1} max={28} value={due} onChange={(e) => setDue(e.target.value)} />
+            </label>
+            <p className="small muted">As compras entram como gasto no dia da compra. Pagar a fatura é uma transferência e não conta como gasto de novo.</p>
+          </>
+        ) : (
+          <label className="field">
+            Quanto tem nela hoje (opcional)
+            <MoneyInput value={start} onChange={setStart} />
+          </label>
+        )}
         <button type="submit" className="btn primary wide" disabled={busy || !name.trim()}>
           Criar conta
         </button>

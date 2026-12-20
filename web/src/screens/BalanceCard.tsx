@@ -12,7 +12,9 @@ export function BalanceCard({ version }: { version: number }) {
   const [neg, setNeg] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const items = acc.data?.items ?? [];
+  const all = acc.data?.items ?? [];
+  const items = all.filter((a) => !a.card);
+  const cards = all.filter((a) => a.card);
   const many = items.length > 1;
 
   async function save(id: string) {
@@ -94,7 +96,20 @@ export function BalanceCard({ version }: { version: number }) {
           ))}
         </ul>
       )}
-      {many && <span className="small muted">Criar contas e transferir: Mais › Contas.</span>}
+      {cards.length > 0 && (
+        <ul className="plain stack-tight">
+          {cards.map((c) => (
+            <li key={c.id} className="between">
+              <span>
+                {c.name}
+                <span className="small muted"> · fatura aberta {formatBRL(c.card!.openCents)}</span>
+              </span>
+              <strong className={c.card!.owedCents > 0 ? 'danger' : ''}>deve {formatBRL(c.card!.owedCents)}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(many || cards.length > 0) && <span className="small muted">Criar contas, cartões e transferir: Mais › Contas.</span>}
     </section>
   );
 }
