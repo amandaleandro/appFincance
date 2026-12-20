@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api, errorMessage, type Budget, type Category, type OpenInstallments, type Summary, type Tx, type Wallet } from '../api';
 import { categoryColor } from '../charts';
 import { BalanceCard } from './BalanceCard';
+import { MonthFlow } from './MonthFlow';
 import { CategorySelect, ErrorNote, Icon, MonthNav } from '../components';
 import { currentMonth, dayMonth, formatBRL } from '../format';
 import { useLoad } from '../hooks';
@@ -70,6 +71,8 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
           </div>
         </div>
       </section>
+
+      <MonthFlow month={month} version={version} byAccountOnly />
 
       {budget.data?.daily && (
         <p className="today-line">

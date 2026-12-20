@@ -67,7 +67,7 @@ export function BalanceCard({ version }: { version: number }) {
   return (
     <section className="card stack-tight">
       <div className="between">
-        <span className="small muted">{many ? 'Saldo total nas contas' : 'Saldo na conta'}</span>
+        <span className="small muted">{many ? 'Dinheiro que você tem agora (todas as contas)' : 'Dinheiro na conta agora'}</span>
         {!many && items[0] && (
           <button type="button" className="link" onClick={() => toggle(items[0]!.id)}>
             {editId ? 'Cancelar' : 'Acertar saldo'}

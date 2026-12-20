@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, errorMessage, type Budget, type RecurringSuggestion, type GoalsData, type Report, type InvestmentsData, type OpenInstallment, type OpenInstallments } from '../api';
 import { barClass, ErrorNote } from '../components';
 import { BalanceCard } from './BalanceCard';
+import { MonthFlow } from './MonthFlow';
 import { Bars, Donut, swatch } from '../charts';
 import { dayMonth, formatBRL, lastDayOf, setValuesHidden, shortMonth, todayISO, valuesHidden } from '../format';
 import { useLoad } from '../hooks';
@@ -142,6 +143,7 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
       <ErrorNote message={goals.error ?? invs.error ?? open.error} />
 
       <BalanceCard version={version} />
+      <MonthFlow month={month} version={version} />
       {budgetAlerts.length > 0 && (
         <section className="card stack-tight" role="status">
           <h3>Atenção no orçamento do mês</h3>
