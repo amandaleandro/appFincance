@@ -15,7 +15,7 @@ type Tab = 'dash' | 'home' | 'installments' | 'more';
 const TABS: { id: Tab; label: string; icon: 'home' | 'receipt' | 'users' | 'doc' | 'more' }[] = [
   { id: 'dash', label: 'Painel', icon: 'home' },
   { id: 'home', label: 'Lançamentos', icon: 'doc' },
-  { id: 'installments', label: 'Agenda', icon: 'receipt' },
+  { id: 'installments', label: 'Vencimentos', icon: 'receipt' },
   { id: 'more', label: 'Mais', icon: 'more' },
 ];
 

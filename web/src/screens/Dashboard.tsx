@@ -67,7 +67,7 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
         schedule: { mode: 'equal', totalCents: r.amountCents * 12, count: 12, firstDueOn: first },
       });
       dismiss(r);
-      setCreatedMsg(`“${r.name}” entrou na Agenda pelos próximos 12 meses.`);
+      setCreatedMsg(`“${r.name}” entrou nos Vencimentos pelos próximos 12 meses.`);
     } catch (err) {
       setSuggError(errorMessage(err));
     }
@@ -109,7 +109,7 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
             </button>
           </li>
         ))}
-        {items.length > 5 && <li className="small muted pad">e mais {items.length - 5} na Agenda</li>}
+        {items.length > 5 && <li className="small muted pad">e mais {items.length - 5} em Vencimentos</li>}
       </ul>
     );
 
@@ -172,11 +172,11 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
           <section key={`${r.kind}|${r.name}`} className="card stack-tight">
             <strong>Parece que se repete</strong>
             <p className="small">
-              “{r.name}” apareceu em {r.months} meses, por volta de {formatBRL(r.amountCents)}. Quer colocar na Agenda todo mês?
+              “{r.name}” apareceu em {r.months} meses, por volta de {formatBRL(r.amountCents)}. Quer colocar em Vencimentos todo mês?
             </p>
             <div className="actions">
               <button type="button" className="btn primary" onClick={() => void createRecurring(r)}>
-                Colocar na Agenda
+                Colocar em Vencimentos
               </button>
               <button type="button" className="btn" onClick={() => dismiss(r)}>
                 Agora não

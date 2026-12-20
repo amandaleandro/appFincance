@@ -115,7 +115,7 @@ export function Installments({ version, onChanged }: { version: number; onChange
   return (
     <>
       <div className="between">
-        <h2>Agenda</h2>
+        <h2>Vencimentos</h2>
         <button type="button" className="btn" onClick={() => setAdding((v) => !v)}>
           {adding ? 'Fechar' : 'Lançar'}
         </button>

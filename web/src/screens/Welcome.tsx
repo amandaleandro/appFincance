@@ -31,7 +31,7 @@ export function Welcome({ name, onClose }: { name: string; onClose: () => void }
             <span className="small muted"> com o botão + na tela inicial. Leva uns 5 segundos.</span>
           </li>
           <li>
-            <strong>Agenda</strong>
+            <strong>Vencimentos</strong>
             <span className="small muted"> guarda o que vai entrar ou sair: uma vez, parcelado ou todo mês.</span>
           </li>
           <li>

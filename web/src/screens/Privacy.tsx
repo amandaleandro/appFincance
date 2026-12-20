@@ -41,7 +41,7 @@ export function Privacy() {
           <a className="row" href="/api/export" download>
             <span className="grow">
               <span>Tudo (arquivo JSON)</span>
-              <span className="small muted">Lançamentos, Agenda, metas, investimentos e categorias</span>
+              <span className="small muted">Lançamentos, vencimentos, metas, investimentos e categorias</span>
             </span>
           </a>
         </li>

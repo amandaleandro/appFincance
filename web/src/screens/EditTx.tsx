@@ -81,7 +81,7 @@ export function EditTx({ tx, categories, onSaved, onDelete }: { tx: Tx; categori
       </label>
       {locked && (
         <p className="small muted">
-          Veio de {tx.source === 'installment' ? 'uma parcela da Agenda' : 'uma cobrança paga'}. Valor e data se corrigem lá; aqui só a categoria.
+          Veio de {tx.source === 'installment' ? 'uma parcela dos Vencimentos' : 'uma cobrança paga'}. Valor e data se corrigem lá; aqui só a categoria.
         </p>
       )}
       <button type="submit" className="btn primary wide" disabled={busy}>

@@ -103,7 +103,7 @@ export function More({ wallets, version, onChanged }: { wallets: Wallet[]; versi
               </span>
               <span className="grow">
                 <span>Lembretes e calendário</span>
-                <span className="small muted">Avisos de vencimento e a Agenda no iPhone</span>
+                <span className="small muted">Avisos de vencimento e o calendário do iPhone</span>
               </span>
               <Icon name="chevron" size={18} />
             </button>

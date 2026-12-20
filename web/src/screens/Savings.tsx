@@ -131,7 +131,7 @@ export function Savings() {
       {d && d.commitments.length > 0 && (
         <>
           <h3>Já agendado para pagar</h3>
-          <p className="small muted">O que ainda vai sair. Se der para encerrar ou renegociar algum, abra na Agenda e use Cancelar.</p>
+          <p className="small muted">O que ainda vai sair. Se der para encerrar ou renegociar algum, abra em Vencimentos e use Cancelar.</p>
           <ul className="list">
             {d.commitments.map((c) => (
               <li key={c.contractId} className="row static">

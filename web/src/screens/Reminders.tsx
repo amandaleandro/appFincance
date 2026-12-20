@@ -39,7 +39,7 @@ function CalendarLink() {
 
   return (
     <section className="card stack-tight">
-      <strong>Agenda no Calendário do iPhone</strong>
+      <strong>Vencimentos no Calendário do iPhone</strong>
       <p className="small muted">
         As contas a pagar e os valores a receber aparecem como eventos de dia inteiro no app Calendário, com um aviso às 9h do dia do vencimento. Atualiza sozinho.
       </p>

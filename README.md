@@ -172,7 +172,7 @@ O app tem três abas: **Início** (quanto entrou, saiu e sobrou), **A pagar** (c
 - **Relatórios** (Mais › Relatórios): mês, ano ou período, com gráficos, comparação com o período anterior, PDF (imprimir) e extrato em CSV por período.
 - **Colar do Notas** (Mais › Colar do Notas): lê texto livre (`05/12 aluguel 1.200,00`, títulos de mês, "Entradas"/"Saídas"), mostra a prévia e não duplica o que já existe. Aceita datas passadas.
 - **Painel**: gráficos dos últimos meses e por categoria, sugestão de contas que se repetem (`GET /api/recurring-suggestions`), comemoração de meta e botão de esconder valores (guardado só no aparelho).
-- **Agenda** em lista ou calendário. Cada categoria principal tem uma cor fixa nas listas.
+- **Vencimentos** (antes chamada Agenda) em lista ou calendário. Cada categoria principal tem uma cor fixa nas listas.
 
 ## Saldo da conta
 
