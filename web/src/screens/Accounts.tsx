@@ -9,7 +9,8 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
   const trs = useLoad(() => api.get<{ items: TransferRow[] }>('/api/transfers'), [version]);
   const [name, setName] = useState('');
   const [start, setStart] = useState('');
-  const [isCard, setIsCard] = useState(false);
+  const [kind, setKind] = useState<'bank' | 'card' | 'benefit'>('bank');
+  const isCard = kind === 'card';
   const [closing, setClosing] = useState('10');
   const [due, setDue] = useState('17');
   const [payFor, setPayFor] = useState<string>();
@@ -68,6 +69,11 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
                 <span className="grow">
                   <span>{a.name}</span>
                   {a.isDefault && <span className="small muted">Conta principal</span>}
+                  {a.benefit && (
+                    <span className="small muted">
+                      Vale · entrou {formatBRL(a.benefit.creditedCents)} e gastou {formatBRL(a.benefit.spentCents)} neste mês
+                    </span>
+                  )}
                   {a.card && (
                     <span className="small muted">
                       Cartão · fecha dia {a.card.closingDay}, vence dia {a.card.dueDay}
@@ -159,10 +165,10 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
           const cents = start ? parseBRL(start) ?? 0 : 0;
           const card = isCard ? { closingDay: Number(closing), dueDay: Number(due) } : undefined;
           if (card && (!(card.closingDay >= 1 && card.closingDay <= 28) || !(card.dueDay >= 1 && card.dueDay <= 28))) return setError('Use dias de 1 a 28.');
-          void run(() => api.post('/api/accounts', { name, balanceCents: cents, card }), () => {
+          void run(() => api.post('/api/accounts', { name, balanceCents: cents, card, benefit: kind === 'benefit' }), () => {
             setName('');
             setStart('');
-            setIsCard(false);
+            setKind('bank');
           });
         }}
       >
@@ -170,10 +176,15 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
           Nome
           <input value={name} maxLength={40} placeholder="Ex.: Mercado Pago" onChange={(e) => setName(e.target.value)} />
         </label>
-        <label className="row static">
-          <input type="checkbox" checked={isCard} onChange={(e) => setIsCard(e.target.checked)} />
-          <span>É um cartão de crédito</span>
+        <label className="field">
+          Tipo
+          <select value={kind} onChange={(e) => setKind(e.target.value as 'bank' | 'card' | 'benefit')}>
+            <option value="bank">Conta (banco, carteira, dinheiro)</option>
+            <option value="card">Cartão de crédito</option>
+            <option value="benefit">Vale alimentação / refeição</option>
+          </select>
         </label>
+        {kind === 'benefit' && <p className="small muted">O saldo do vale fica separado do dinheiro em conta. Lance o crédito do mês como entrada nessa conta e os gastos escolhendo ela.</p>}
         {isCard ? (
           <>
             <label className="field">

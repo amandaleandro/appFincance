@@ -216,3 +216,7 @@ Em Mais › Contas, marque "É um cartão de crédito" e informe o dia que a fat
 - O cartão fica fora do "saldo total" (é dívida). A tela mostra quanto deve, a fatura fechada e a aberta, com as datas.
 - "Pagar fatura" registra uma transferência de uma conta para o cartão: abate a dívida e não vira gasto de novo.
 - Migração `0019_card.sql`.
+
+## Vale alimentação / refeição
+
+Em Mais › Contas, tipo "Vale alimentação / refeição". O saldo fica separado do dinheiro em conta (não entra no saldo total) e o Painel mostra o saldo do vale e quanto já foi gasto no mês. O crédito mensal é uma entrada nessa conta (dá para cadastrar como entrada recorrente em Vencimentos escolhendo a conta) e os gastos são lançados escolhendo a conta do vale. Migração `0020_benefit.sql`.

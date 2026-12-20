@@ -370,6 +370,7 @@ export interface Account {
   balanceCents: number;
   isDefault: boolean;
   canDelete: boolean;
+  benefit: null | { spentCents: number; creditedCents: number };
   card: null | {
     closingDay: number;
     dueDay: number;
@@ -385,6 +386,7 @@ export interface AccountsData {
   items: Account[];
   totalCents: number;
   cardsOwedCents: number;
+  benefitCents: number;
   asOf: string;
 }
 export interface TransferRow {

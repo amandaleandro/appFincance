@@ -66,3 +66,23 @@ describe('conta de cartão', () => {
     expect(items.find((i) => i.isDefault)!.card).toBeNull();
   });
 });
+
+describe('vale alimentação', () => {
+  it('tem saldo e gasto do mês, fica fora do total e nunca é a conta padrão', async () => {
+    const u = await ctx.newUser('va1@example.com');
+    const get = async () => (await ctx.call('GET', '/api/accounts', { cookie: u.cookie })).json as { items: { id: string; isDefault: boolean; balanceCents: number; benefit: null | { spentCents: number; creditedCents: number } }[]; totalCents: number; benefitCents: number };
+    const bank = (await get()).items[0]!.id;
+    await ctx.call('POST', `/api/accounts/${bank}/balance`, { cookie: u.cookie, body: { balanceCents: 50000 } });
+    const va = (await ctx.call('POST', '/api/accounts', { cookie: u.cookie, body: { name: 'Vale alimentação', benefit: true } })).json.id as string;
+    await ctx.call('POST', '/api/transactions', { cookie: u.cookie, body: { walletId: va, kind: 'income', amountCents: 80000, occurredOn: today, description: 'Crédito do vale' } });
+    await ctx.call('POST', '/api/transactions', { cookie: u.cookie, body: { walletId: va, kind: 'expense', amountCents: 12000, occurredOn: today, description: 'Mercado' } });
+    const a = await get();
+    const item = a.items.find((i) => i.id === va)!;
+    expect(item.balanceCents).toBe(68000);
+    expect(item.benefit).toEqual({ spentCents: 12000, creditedCents: 80000 });
+    expect(item.isDefault).toBe(false);
+    expect(a.totalCents).toBe(50000);
+    expect(a.benefitCents).toBe(68000);
+    expect((await ctx.call('GET', '/api/balance', { cookie: u.cookie })).json.balanceCents).toBe(50000);
+  });
+});

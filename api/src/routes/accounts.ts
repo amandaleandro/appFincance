@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, lte, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { transactions, transfers, wallets } from '../db/schema.js';
@@ -51,6 +51,18 @@ export async function walletAccountRoutes(app: FastifyInstance) {
             openDueOn: cy.openDue,
           };
         }
+        let benefit = null;
+        if (w.isBenefit) {
+          const monthStart = `${today.slice(0, 7)}-01`;
+          const [m] = await tx
+            .select({
+              spent: sql<string>`coalesce(sum(case when ${transactions.kind} = 'expense' then ${transactions.amountCents} else 0 end), 0)`,
+              credited: sql<string>`coalesce(sum(case when ${transactions.kind} = 'income' then ${transactions.amountCents} else 0 end), 0)`,
+            })
+            .from(transactions)
+            .where(and(eq(transactions.walletId, w.id), gte(transactions.occurredOn, monthStart), lte(transactions.occurredOn, today)));
+          benefit = { spentCents: Number(m?.spent ?? 0), creditedCents: Number(m?.credited ?? 0) };
+        }
         all.push({
           id: w.id,
           name: w.name,
@@ -58,12 +70,14 @@ export async function walletAccountRoutes(app: FastifyInstance) {
           isDefault: w.id === def,
           canDelete: !used.has(w.id) && w.id !== def,
           card,
+          benefit,
         });
       }
-      const money = all.filter((a) => !a.card);
+      const money = all.filter((a) => !a.card && !a.benefit);
       return {
         items: all,
         totalCents: money.reduce((n, a) => n + a.balanceCents, 0),
+        benefitCents: all.reduce((n, a) => n + (a.benefit ? a.balanceCents : 0), 0),
         cardsOwedCents: all.reduce((n, a) => n + (a.card?.owedCents ?? 0), 0),
         asOf: today,
       };
@@ -76,8 +90,10 @@ export async function walletAccountRoutes(app: FastifyInstance) {
         name: nameSchema,
         balanceCents: z.number().int().min(-LIMIT).max(LIMIT).default(0),
         card: z.object({ closingDay: z.number().int().min(1).max(28), dueDay: z.number().int().min(1).max(28) }).optional(),
+        benefit: z.boolean().default(false),
       })
       .parse(req.body);
+    if (body.card && body.benefit) throw new HttpError(400, 'invalid_account');
     const created = await withUser(req.userId, async (tx) => {
       const [row] = await tx.select({ n: count() }).from(wallets);
       if ((row?.n ?? 0) >= MAX_ACCOUNTS) throw new HttpError(409, 'too_many_accounts');
@@ -88,6 +104,7 @@ export async function walletAccountRoutes(app: FastifyInstance) {
           kind: 'personal',
           name: body.name,
           openingCents: body.card ? 0 : body.balanceCents,
+          isBenefit: body.benefit,
           cardClosingDay: body.card?.closingDay ?? null,
           cardDueDay: body.card?.dueDay ?? null,
         })
