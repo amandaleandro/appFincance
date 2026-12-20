@@ -1,0 +1,5 @@
+version: 2
+secret:
+  # Senhas de mentira usadas só nos testes automatizados (não são credenciais reais).
+  ignored_paths:
+    - 'api/test/**'
