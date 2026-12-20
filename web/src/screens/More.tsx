@@ -8,12 +8,13 @@ import { Import } from './Import';
 import { Investments } from './Investments';
 import { Accounts } from './Accounts';
 import { Notes } from './Notes';
+import { Reminders } from './Reminders';
 import { Reports } from './Reports';
 import { Privacy } from './Privacy';
 import { Savings } from './Savings';
 import { Security } from './Security';
 
-type View = 'menu' | 'categories' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'security' | 'privacy' | 'reports' | 'notes' | 'accounts';
+type View = 'menu' | 'categories' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'security' | 'privacy' | 'reports' | 'notes' | 'accounts' | 'reminders';
 
 export function More({ wallets, version, onChanged }: { wallets: Wallet[]; version: number; onChanged: () => void }) {
   const [view, setView] = useState<View>('menu');
@@ -91,6 +92,18 @@ export function More({ wallets, version, onChanged }: { wallets: Wallet[]; versi
               <span className="grow">
                 <span>Investimentos</span>
                 <span className="small muted">Quanto aplicou e quanto rendeu</span>
+              </span>
+              <Icon name="chevron" size={18} />
+            </button>
+          </li>
+          <li>
+            <button type="button" className="row" onClick={() => setView('reminders')}>
+              <span className="menu-icon">
+                <Icon name="doc" size={20} />
+              </span>
+              <span className="grow">
+                <span>Lembretes e calendário</span>
+                <span className="small muted">Avisos de vencimento e a Agenda no iPhone</span>
               </span>
               <Icon name="chevron" size={18} />
             </button>
@@ -174,6 +187,7 @@ export function More({ wallets, version, onChanged }: { wallets: Wallet[]; versi
       {view === 'privacy' && <Privacy />}
       {view === 'reports' && <Reports />}
       {view === 'notes' && <Notes onChanged={onChanged} />}
+      {view === 'reminders' && <Reminders />}
       {view === 'accounts' && <Accounts version={version} onChanged={onChanged} />}
     </>
   );

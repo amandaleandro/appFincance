@@ -18,6 +18,7 @@ import { contractRoutes } from './routes/contracts.js';
 import { goalRoutes } from './routes/goals.js';
 import { importRoutes } from './routes/imports.js';
 import { investmentRoutes } from './routes/investments.js';
+import { calendarPublicRoutes, calendarRoutes } from './routes/calendar.js';
 import { walletAccountRoutes } from './routes/accounts.js';
 import { balanceRoutes } from './routes/balance.js';
 import { noteRoutes } from './routes/notes.js';
@@ -107,6 +108,7 @@ export async function buildApp({ config, database, webRoot }: BuildOptions) {
   });
 
   await app.register(authRoutes);
+  await app.register(calendarPublicRoutes);
 
   // Tudo abaixo exige sessão válida.
   await app.register(async (scope) => {
@@ -125,6 +127,7 @@ export async function buildApp({ config, database, webRoot }: BuildOptions) {
     await scope.register(recurringRoutes);
     await scope.register(balanceRoutes);
     await scope.register(walletAccountRoutes);
+    await scope.register(calendarRoutes);
     await scope.register(categoryRuleRoutes);
   });
 
