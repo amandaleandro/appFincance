@@ -1,5 +1,5 @@
 import { EditTx } from './EditTx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, errorMessage, type Budget, type Category, type OpenInstallments, type Summary, type Tx, type Wallet } from '../api';
 import { categoryColor } from '../charts';
 import { BalanceCard } from './BalanceCard';
@@ -22,6 +22,14 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
   const summary = useLoad(() => api.get<Summary>(`/api/summary?month=${month}`), [month, version]);
   const txs = useLoad(() => api.get<{ items: Tx[] }>(`/api/transactions?month=${month}`), [month, version]);
   const budget = useLoad(() => api.get<Budget>(`/api/budget?month=${currentMonth()}`), [version]);
+  const [q, setQ] = useState('');
+  const [debounced, setDebounced] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(q.trim()), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+  const searching = debounced.length >= 2;
+  const found = useLoad(() => (searching ? api.get<{ items: Tx[] }>(`/api/transactions/search?q=${encodeURIComponent(debounced)}`) : Promise.resolve({ items: [] as Tx[] })), [debounced, version]);
   const open = useLoad(() => api.get<OpenInstallments>('/api/installments'), [version]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string>();
@@ -103,14 +111,28 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
       )}
 
       <h2>Lançamentos</h2>
-      {txs.data && txs.data.items.length === 0 && (
+      <input
+        type="search"
+        className="search"
+        placeholder="Buscar por nome (ex.: padaria, Pix, mercado)"
+        aria-label="Buscar lançamentos"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        maxLength={60}
+      />
+      {searching && found.data && (
+        <p className="small muted">
+          {found.data.items.length === 0 ? 'Nada encontrado.' : `${found.data.items.length} resultado(s) em todos os meses.`}
+        </p>
+      )}
+      {!searching && txs.data && txs.data.items.length === 0 && (
         <div className="empty">
           <p>Nada lançado neste mês.</p>
           <p className="small muted">Toque no + para registrar uma entrada ou um gasto.</p>
         </div>
       )}
       <ul className="list">
-        {txs.data?.items.map((t) => (
+        {(searching ? found.data?.items : txs.data?.items)?.map((t) => (
           <li key={t.id}>
             <button type="button" className="row" onClick={() => setOpenId(openId === t.id ? null : t.id)}>
               <span className={t.kind === 'income' ? 'badge tone-in' : 'badge tone-out'}>

@@ -57,3 +57,19 @@ describe('conta em Notas e investimentos', () => {
     expect(goals.items[0].contributions).toHaveLength(12);
   });
 });
+
+describe('busca', () => {
+  it('acha por texto em qualquer mês e trata % e _ como texto comum', async () => {
+    const u = await ctx.newUser('busca1@example.com');
+    const w = (await ctx.call('GET', '/api/wallets', { cookie: u.cookie })).json.items.find((x: { kind: string }) => x.kind === 'personal').id as string;
+    const add = (d: string, c: number, desc: string) => ctx.call('POST', '/api/transactions', { cookie: u.cookie, body: { walletId: w, kind: 'expense', amountCents: c, occurredOn: d, description: desc } });
+    await add('2026-10-05', 1000, 'Padaria do Zé');
+    await add('2026-12-05', 2000, 'PADARIA central');
+    await add('2026-12-06', 3000, 'Farmácia 100% natural');
+    const r = await ctx.call('GET', '/api/transactions/search?q=padaria', { cookie: u.cookie });
+    expect((r.json.items as { description: string }[]).map((i) => i.description)).toEqual(['PADARIA central', 'Padaria do Zé']);
+    expect((await ctx.call('GET', '/api/transactions/search?q=100%25', { cookie: u.cookie })).json.items).toHaveLength(1);
+    expect((await ctx.call('GET', '/api/transactions/search?q=%25%25', { cookie: u.cookie })).json.items).toHaveLength(0);
+    expect((await ctx.call('GET', '/api/transactions/search?q=a', { cookie: u.cookie })).status).toBe(400);
+  });
+});

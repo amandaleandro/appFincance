@@ -224,3 +224,8 @@ Em Mais › Contas, tipo "Vale alimentação / refeição". O saldo fica separad
 ## Repetidos se arrumam sozinhos
 
 Um lançamento digitado (ou colado do Notas) que repete um do extrato (mesma conta, data, tipo e valor) é juntado automaticamente: fica o do banco, e a categoria escolhida à mão passa para ele. Isso roda quando o app abre (`POST /api/duplicates/auto`) e ao final de cada importação e de cada Colar do Notas. Cada lançamento do extrato casa com no máximo um digitado, então dois gastos iguais no mesmo dia só somem se o extrato também trouxe dois. Se a pessoa marcou "não é o mesmo lançamento" na importação, isso é respeitado (`transactions.keep_separate`, migração `0021`). A tela Mais › Lançamentos repetidos continua como plano B.
+
+## Busca e primeiros passos
+
+- Em Lançamentos há uma busca por nome (`GET /api/transactions/search?q=`) que procura em todos os meses, até 100 resultados.
+- O Painel mostra "Primeiros passos" para quem ainda não colocou lançamentos, vencimentos ou metas. Dá para esconder; some sozinho quando tudo estiver feito.

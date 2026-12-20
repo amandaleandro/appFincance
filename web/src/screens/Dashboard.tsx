@@ -84,6 +84,28 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
     remember('dismissedRecurring', next);
   };
   const open = useLoad(() => api.get<OpenInstallments>('/api/installments'), [version]);
+  const [stepsHidden, setStepsHidden] = useState(() => {
+    try {
+      return localStorage.getItem('stepsDismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const dismissSteps = () => {
+    setStepsHidden(true);
+    try {
+      localStorage.setItem('stepsDismissed', '1');
+    } catch {
+      /* sem armazenamento: some só nesta visita */
+    }
+  };
+  const steps: { label: string; done: boolean; cta: string; go: 'installments' | 'more' }[] = [
+    { label: 'Colocar seus gastos e ganhos (importe o extrato ou toque no +)', done: Boolean(rep.data?.byMonth.some((m) => m.incomeCents > 0 || m.expenseCents > 0)), cta: 'Importar extrato', go: 'more' },
+    { label: 'Cadastrar uma conta a pagar ou a receber', done: (open.data?.items.length ?? 0) > 0, cta: 'Abrir Vencimentos', go: 'installments' },
+    { label: 'Criar uma meta (algo que você quer juntar)', done: (goals.data?.items.length ?? 0) > 0, cta: 'Criar meta', go: 'more' },
+  ];
+  const loadedAll = Boolean(rep.data && open.data && goals.data);
+  const showSteps = loadedAll && !stepsHidden && steps.some((st) => !st.done);
 
   const today = todayISO();
   const limit = addDays(today, WINDOW_DAYS);
@@ -142,6 +164,31 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
       </section>
       <ErrorNote message={goals.error ?? invs.error ?? open.error} />
 
+      {showSteps && (
+        <section className="card stack-tight">
+          <div className="between">
+            <h3>Primeiros passos</h3>
+            <button type="button" className="link" onClick={dismissSteps}>
+              Esconder
+            </button>
+          </div>
+          <ul className="plain stack-tight">
+            {steps.map((st) => (
+              <li key={st.label} className="between">
+                <span className={st.done ? 'muted' : ''}>
+                  {st.done ? '✓ ' : '○ '}
+                  {st.label}
+                </span>
+                {!st.done && (
+                  <button type="button" className="link" onClick={() => onGo(st.go)}>
+                    {st.cta}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <BalanceCard version={version} />
       <MonthFlow month={month} version={version} />
       {budgetAlerts.length > 0 && (

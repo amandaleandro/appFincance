@@ -1085,3 +1085,4 @@ a.btn { display: flex; align-items: center; justify-content: center; text-align:
 details.adjust summary { cursor: pointer; color: var(--brand); font-size: 0.875rem; padding: 4px 0; }
 details.adjust[open] summary { margin-bottom: 8px; }
 ol.steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 4px; }
+input.search { width: 100%; margin: 0 0 8px; }

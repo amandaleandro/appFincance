@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lt, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lt, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { ensureDefaultCategories } from '../auth/seed.js';
@@ -89,6 +89,21 @@ export async function transactionRoutes(app: FastifyInstance) {
   app.post('/api/categories/defaults', async (req) => {
     const added = await withUser(req.userId, (tx) => ensureDefaultCategories(tx, req.userId));
     return { added };
+  });
+
+  // Busca por texto em todos os meses (descrição). Limite de 100 resultados, os mais recentes primeiro.
+  app.get('/api/transactions/search', async (req) => {
+    const { q } = z.object({ q: z.string().trim().min(2).max(60) }).parse(req.query);
+    const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const rows = await withUser(req.userId, (tx) =>
+      tx
+        .select()
+        .from(transactions)
+        .where(sql`${transactions.description} ilike ${like}`)
+        .orderBy(desc(transactions.occurredOn), desc(transactions.createdAt))
+        .limit(100),
+    );
+    return { items: rows.map(omitUser) };
   });
 
   app.get('/api/transactions', async (req) => {
