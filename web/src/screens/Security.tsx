@@ -51,10 +51,9 @@ function RecoveryCodes() {
 
   return (
     <section className="stack">
-      <h3>Códigos de recuperação</h3>
+      <h3>Códigos de emergência</h3>
       <p className="muted">
-        Se perder todos os aparelhos, cada código vale uma entrada, usando seu e-mail na tela de login. Guarde fora do celular
-        (papel ou gerenciador de senhas).
+        Se você perder o celular, cada código deixa você entrar uma vez, usando seu e-mail na tela de login. Anote num papel e guarde em casa, fora do celular.
       </p>
       <ErrorNote message={status.error ?? error} />
       {status.data && (
@@ -163,7 +162,7 @@ function PasswordSection({ session, onSession }: { session: Session; onSession: 
       setError('Digite a senha atual para remover.');
       return;
     }
-    if (!window.confirm('Remover a senha? Você continua entrando com a passkey.')) return;
+    if (!window.confirm('Remover a senha? Você continua entrando com o Face ID/digital.')) return;
     setBusy(true);
     setError(undefined);
     setOk(undefined);
@@ -190,9 +189,9 @@ function PasswordSection({ session, onSession }: { session: Session; onSession: 
       <h3>Senha (opcional)</h3>
       <p className="muted">
         {has
-          ? 'Você pode entrar com e-mail e senha além da passkey.'
-          : 'Além da passkey, você pode criar uma senha para entrar em aparelhos sem passkey.'}{' '}
-        Use pelo menos 10 caracteres, de preferência uma frase só sua. Se esquecer a senha, entre com a passkey ou um código de recuperação.
+          ? 'Você pode entrar com e-mail e senha além do Face ID/digital.'
+          : 'Além do Face ID/digital, você pode criar uma senha para entrar em aparelhos que não têm.'}{' '}
+        Use pelo menos 10 letras ou números, de preferência uma frase só sua. Se esquecer a senha, entre com o Face ID/digital ou com um código de emergência.
       </p>
       {has && (
         <label className="field">
@@ -268,10 +267,9 @@ export function Security({ session, onSession }: { session: Session; onSession: 
       <h2>Perfil e segurança</h2>
       <Profile session={session} onSession={onSession} />
       <PasswordSection session={session} onSession={onSession} />
-      <h3>Passkeys e aparelhos</h3>
+      <h3>Celulares e computadores que entram na sua conta</h3>
       <p className="muted">
-        Cada aparelho tem a própria passkey. Cadastre um segundo (iPad, outro celular) para não ficar sem acesso se
-        perder o principal.
+        Cada celular ou computador entra com o próprio Face ID ou digital. Cadastre um segundo (iPad, outro celular) para não ficar sem acesso se perder o principal.
       </p>
       <ErrorNote message={list.error ?? error} />
       {ok && (
@@ -297,7 +295,7 @@ export function Security({ session, onSession }: { session: Session; onSession: 
           </li>
         ))}
       </ul>
-      {only && list.data && <p className="small muted">Com uma só passkey, a remoção fica bloqueada.</p>}
+      {only && list.data && <p className="small muted">Com um só aparelho, não dá para removê-lo.</p>}
 
       <form
         className="stack"
@@ -314,7 +312,7 @@ export function Security({ session, onSession }: { session: Session; onSession: 
           {busy ? 'Aguarde…' : 'Adicionar este aparelho'}
         </button>
         <p className="small muted">
-          Abra o app no aparelho novo, entre com uma passkey existente (ou use um aparelho já logado) e toque aqui.
+          Abra o app no aparelho novo, entre (ou use um aparelho já logado) e toque aqui.
         </p>
       </form>
 

@@ -45,7 +45,7 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
   return (
     <>
       <h2>Contas</h2>
-      <p className="muted">Cada conta tem o seu saldo (Nubank, Mercado Pago, dinheiro…). Ao lançar ou importar um extrato você escolhe a conta.</p>
+      <p className="muted">Aqui ficam seus bancos, carteira e cartões, cada um com o seu saldo. Ao lançar ou importar um extrato você escolhe a conta.</p>
       <ErrorNote message={error ?? acc.error ?? trs.error} />
 
       <ul className="list">
@@ -102,7 +102,7 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
             {a.card && rename?.id !== a.id && (
               <div className="pad stack-tight">
                 <span className="small muted">
-                  Fatura fechada: {formatBRL(a.card.closedCents)} (vence {dayMonth(a.card.closedDueOn)}) · aberta: {formatBRL(a.card.openCents)} (fecha {dayMonth(a.card.closesOn)})
+                  A pagar (fatura já fechada): {formatBRL(a.card.closedCents)}, vence {dayMonth(a.card.closedDueOn)}. Compras novas (fatura em aberto): {formatBRL(a.card.openCents)}, fecha {dayMonth(a.card.closesOn)}.
                 </span>
                 {payFor === a.id ? (
                   <form
@@ -188,11 +188,11 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
         {isCard ? (
           <>
             <label className="field">
-              Dia que a fatura fecha (1 a 28)
+              Dia em que a fatura fecha (olhe no app do cartão)
               <input type="number" inputMode="numeric" min={1} max={28} value={closing} onChange={(e) => setClosing(e.target.value)} />
             </label>
             <label className="field">
-              Dia que a fatura vence (1 a 28)
+              Dia em que a fatura vence
               <input type="number" inputMode="numeric" min={1} max={28} value={due} onChange={(e) => setDue(e.target.value)} />
             </label>
             <p className="small muted">As compras entram como gasto no dia da compra. Pagar a fatura é uma transferência e não conta como gasto de novo.</p>
@@ -211,7 +211,7 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
       {items.length > 1 && (
         <>
           <h3>Transferir entre contas</h3>
-          <p className="small muted">Mover dinheiro entre as suas contas não conta como gasto nem como entrada.</p>
+          <p className="small muted">Use quando você passa dinheiro de uma conta sua para outra (por exemplo, para pagar a fatura). Não conta como gasto nem como ganho.</p>
           <form
             className="stack-tight"
             onSubmit={(e) => {

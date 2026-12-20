@@ -23,7 +23,7 @@ export function Privacy() {
     <>
       <h2>Meus dados</h2>
       <p className="muted">
-        Os seus lançamentos são seus. O acesso à conta é só com a sua passkey, e cada pessoa enxerga apenas os próprios dados.
+        Os seus lançamentos são seus. O acesso à conta é só com o seu Face ID/digital ou a sua senha, e cada pessoa enxerga apenas os próprios dados.
         Não vendemos nem compartilhamos nada. O app não pede senha do banco: o extrato é você quem envia.
       </p>
 
@@ -49,7 +49,7 @@ export function Privacy() {
 
       <h3>Apagar minha conta</h3>
       <p className="muted">
-        Apaga a conta, as passkeys e todos os dados, e não tem como desfazer. Baixe o que quiser antes. Para confirmar, digite APAGAR.
+        Apaga a conta e todos os dados, e não tem como desfazer. Baixe o que quiser antes. Para confirmar, digite APAGAR.
       </p>
       <ErrorNote message={error} />
       <label className="field">

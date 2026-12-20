@@ -263,16 +263,16 @@ export interface RecoveryStatus {
 const MESSAGES: Record<string, string> = {
   registration_closed: 'O cadastro está fechado.',
   email_in_use: 'Esse e-mail já tem conta.',
-  invalid_credentials: 'E-mail, senha ou passkey não conferem.',
+  invalid_credentials: 'E-mail ou senha não conferem.',
   password_too_short: 'A senha precisa ter pelo menos 10 caracteres.',
   password_too_long: 'A senha é longa demais (máximo 128).',
   password_weak: 'Essa senha é fácil de adivinhar. Misture palavras, números e não use seu e-mail.',
   too_many_attempts: 'Muitas tentativas erradas. Espere alguns minutos e tente de novo.',
-  reauth_required: 'Por segurança, saia e entre de novo com a passkey, e então crie a senha.',
+  reauth_required: 'Por segurança, saia e entre de novo com o Face ID/digital, e então crie a senha.',
   no_password: 'Você ainda não tem senha.',
-  no_passkey: 'Cadastre uma passkey antes de remover a senha, senão você ficaria sem acesso.',
+  no_passkey: 'Cadastre o Face ID/digital deste aparelho antes de remover a senha, senão você ficaria sem acesso.',
   challenge_expired: 'Demorou demais. Tente de novo.',
-  verification_failed: 'Não deu para validar a passkey.',
+  verification_failed: 'Não deu para confirmar o Face ID/digital. Tente de novo.',
   validation: 'Confira os campos.',
   charge_transaction: 'Esse lançamento veio de uma cobrança paga.',
   installment_transaction: 'Esse lançamento veio de uma parcela paga.',
@@ -302,7 +302,7 @@ const MESSAGES: Record<string, string> = {
   locked_wallet: 'Esse lançamento fica no Negócio, porque veio de uma cobrança ou parcela.',
   conflict: 'Já existe esse mesmo lançamento do extrato na outra carteira.',
   investment_archived: 'Esse investimento está arquivado.',
-  last_passkey: 'Mantenha ao menos uma passkey.',
+  last_passkey: 'Mantenha pelo menos um aparelho.',
 };
 
 export function errorMessage(err: unknown): string {

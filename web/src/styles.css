@@ -1058,8 +1058,8 @@ a.row .small {
 .cal-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border: 1px solid transparent; border-radius: 10px; background: none; color: inherit; font: inherit; }
 .cal-day:disabled { opacity: 0.55; }
 .cal-day:not(:disabled) { background: var(--card); border-color: var(--line); cursor: pointer; }
-.cal-day.today { font-weight: 700; border-color: var(--accent, #0f766e); }
-.cal-day.picked { background: var(--accent, #0f766e); color: #fff; }
+.cal-day.today { font-weight: 700; border-color: var(--brand); }
+.cal-day.picked { background: var(--brand); color: #fff; }
 .cal-dots { display: flex; gap: 3px; min-height: 6px; }
 .cal-dots i { width: 6px; height: 6px; border-radius: 50%; display: block; }
 .cal-dots i.in { background: #16a34a; }
@@ -1080,3 +1080,8 @@ a.row .small {
 @media (prefers-reduced-motion: reduce) { .party .piece { display: none; } }
 a.btn { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; color: inherit; }
 .hero .link { color: #fff; opacity: 0.9; }
+
+/* Ajustes avançados escondidos até a pessoa querer */
+details.adjust summary { cursor: pointer; color: var(--brand); font-size: 0.875rem; padding: 4px 0; }
+details.adjust[open] summary { margin-bottom: 8px; }
+ol.steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 4px; }

@@ -164,7 +164,7 @@ export function More({ wallets, version, onChanged, session, onSession }: { wall
               </span>
               <span className="grow">
                 <span>Segurança</span>
-                <span className="small muted">Seu nome, senha, passkeys e aparelhos</span>
+                <span className="small muted">Seu nome, senha, Face ID e códigos de emergência</span>
               </span>
               <Icon name="chevron" size={18} />
             </button>

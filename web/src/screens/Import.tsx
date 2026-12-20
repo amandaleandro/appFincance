@@ -27,8 +27,8 @@ async function readText(file: File): Promise<string> {
 const STATUS: Record<ImportItem['status'], string> = {
   new: 'Novo',
   duplicate: 'Já importado',
-  match: 'Confere com um lançamento seu',
-  bill: 'Confere com um vencimento seu',
+  match: 'Você já tinha lançado isto',
+  bill: 'É uma conta sua de Vencimentos',
 };
 
 export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () => void }) {
@@ -131,12 +131,14 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
   return (
     <>
       <h2>Importar extrato</h2>
-      <p className="muted">
-        Envie o extrato (PDF, OFX ou CSV) do Nubank ou do Mercado Pago. O app confere com o que você já lançou à mão e com o que está em Vencimentos: contas a pagar e valores a receber (mesmo valor e data perto do vencimento) e não duplica. Nada muda até você confirmar.
-        Pode repetir o mesmo arquivo sem medo.
-      </p>
+      <p className="muted">Baixe o extrato no app do seu banco (Nubank, Mercado Pago…) e envie aqui. O app separa o que é novo e não repete o que você já lançou.</p>
+      <ol className="steps small muted">
+        <li>Escolha a conta.</li>
+        <li>Envie o arquivo do extrato (PDF, OFX ou CSV).</li>
+        <li>Confira o resumo e toque em Confirmar. Nada muda antes disso, e pode enviar o mesmo arquivo de novo sem medo.</li>
+      </ol>
 
-      <AccountPicker accounts={wallets} value={walletId} onChange={setWalletId} label="Em qual conta entra este extrato?" />
+      <AccountPicker accounts={wallets} value={walletId} onChange={setWalletId} label="De qual conta é este extrato?" />
 
       <label className="field">
         Arquivo do extrato
@@ -150,21 +152,23 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
       </label>
 
       <ErrorNote message={error} />
-      {busy && <p className="muted">Lendo…</p>}
+      {busy && <p className="muted">Lendo o extrato…</p>}
 
       {result && (
         <section className="card" role="status">
-          <strong>Importação concluída</strong>
-          <p>
-            {result.imported} lançada(s), {result.reconciled} conciliada(s) com lançamentos seus, {result.billsPaid} vencimento(s) dado(s) como pago(s)/recebido(s)
-            {result.skipped > 0 ? `, ${result.skipped} pulada(s)` : ''}
-            {(result.toGoals ?? 0) > 0 ? `, ${result.toGoals} aporte(s) somado(s) nas metas` : ''}
-            {result.invested > 0 ? `, ${result.invested} aplicação(ões)/resgate(s) levada(s) para os investimentos` : ''}
-            {result.transfers > 0 ? `, ${result.transfers} transferência(s) entre contas suas ficaram de fora` : ''}
-            {result.duplicates > 0 ? `, ${result.duplicates} já existiam` : ''}.
-          </p>
+          <strong>Pronto! Importação concluída.</strong>
+          <ul className="plain small">
+            <li>{result.imported} lançamento(s) novo(s) na sua conta.</li>
+            {result.reconciled > 0 && <li>{result.reconciled} já estavam lançados por você e foram só conferidos.</li>}
+            {result.billsPaid > 0 && <li>{result.billsPaid} vencimento(s) marcado(s) como pago(s) ou recebido(s).</li>}
+            {result.invested > 0 && <li>{result.invested} aplicação(ões) ou resgate(s) foram para os investimentos.</li>}
+            {(result.toGoals ?? 0) > 0 && <li>{result.toGoals} valor(es) somado(s) nas metas.</li>}
+            {result.transfers > 0 && <li>{result.transfers} transferência(s) entre suas contas, que não contam como gasto.</li>}
+            {result.duplicates > 0 && <li>{result.duplicates} já tinham sido importados antes.</li>}
+            {result.skipped > 0 && <li>{result.skipped} que você pulou.</li>}
+          </ul>
           {result.balanceCents !== undefined && <p className="small">Saldo da conta agora: <strong>{formatBRL(result.balanceCents)}</strong>.</p>}
-          <p className="small muted">As novas entram sem categoria. Toque em um lançamento no Início para classificar.</p>
+          <p className="small muted">Os novos podem ficar sem categoria. Toque em um lançamento no Início para escolher a categoria.</p>
           <button type="button" className="btn" onClick={reset}>
             Importar outro
           </button>
@@ -173,28 +177,24 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
 
       {preview && (
         <>
-          <section className="card">
+          <section className="card stack-tight">
             <strong>{fileName}</strong>
-            <div className="grid3">
-              <div>
-                <div className="small muted">Novos</div>
-                <strong>{preview.counts.new}</strong>
-              </div>
-              <div>
-                <div className="small muted">Conferem</div>
-                <strong>{preview.counts.match + preview.counts.bill}</strong>
-              </div>
-              <div>
-                <div className="small muted">Já importados</div>
-                <strong>{preview.counts.duplicate}</strong>
-              </div>
-              {preview.counts.own > 0 && (
-                <div>
-                  <div className="small muted">Entre contas suas</div>
-                  <strong>{preview.counts.own}</strong>
-                </div>
+            <p>
+              Achei <strong>{preview.counts.new}</strong> movimentação(ões) nova(s)
+              {preview.counts.match + preview.counts.bill > 0 && (
+                <>
+                  , <strong>{preview.counts.match + preview.counts.bill}</strong> que já estava(m) lançada(s) por você ou em Vencimentos
+                </>
               )}
-            </div>
+              {preview.counts.duplicate > 0 && (
+                <>
+                  , e <strong>{preview.counts.duplicate}</strong> que já tinha(m) sido importada(s)
+                </>
+              )}
+              .
+            </p>
+            {preview.counts.own > 0 && <p className="small muted">{preview.counts.own} são transferências entre suas contas e não contam como gasto.</p>}
+            <p className="small muted">Está tudo certo? Role até o fim e toque em Confirmar. Para mudar alguma linha, toque em “Ajustar”.</p>
           </section>
 
           <ul className="list">
@@ -205,9 +205,10 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
                   <span className="grow">
                     <span>{i.memo || (i.kind === 'income' ? 'Entrada' : 'Saída')}</span>
                     <span className="small muted">
-                      {i.own ? 'Transferência entre contas suas: não conta como gasto nem ganho' : STATUS[i.status]}
+                      {i.own ? 'Entre contas suas: não conta como gasto' : STATUS[i.status]}
                       {i.match ? ` (${dayMonth(i.match.occurredOn)}, ${i.match.description || 'sem descrição'})` : ''}
                     </span>
+                    {i.invest && !i.own && <span className="small">Parece {i.invest.kind === 'deposit' ? 'uma aplicação' : 'um resgate'}: escolha abaixo onde guardar.</span>}
                     {i.category && !i.own && <span className="small">Categoria: {i.category}</span>}
                     {i.bill && (
                       <span className="small">
@@ -221,6 +222,8 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
                     {i.kind === 'income' ? '+' : '−'} {formatBRL(i.amountCents)}
                   </span>
                 </div>
+                <details className="adjust pad" open={Boolean(i.invest && !i.own)}>
+                  <summary>Ajustar</summary>
                 {i.invest && !i.own && (
                   <label className="field pad">
                     {i.invest.kind === 'deposit' ? 'Aplicação: guardar em' : 'Resgate: tirar de'}
@@ -254,7 +257,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
                 <div className="pad actions">
                   {i.own ? (
                     <label className="small">
-                      <input type="checkbox" checked={overrides[i.fitid] === 'new'} onChange={() => toggle(i.fitid, 'new')} /> Contar mesmo assim
+                      <input type="checkbox" checked={overrides[i.fitid] === 'new'} onChange={() => toggle(i.fitid, 'new')} /> Contar como gasto mesmo assim
                     </label>
                   ) : null}
                   {i.status === 'match' || i.status === 'bill' ? (
@@ -264,14 +267,15 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
                         checked={overrides[i.fitid] === 'new'}
                         onChange={() => toggle(i.fitid, 'new')}
                       />{' '}
-                      {i.status === 'bill' ? 'É outro gasto, não essa conta' : 'É outro lançamento, não o mesmo'}
+                      {i.status === 'bill' ? 'Não é essa conta, é outro gasto' : 'Não é o mesmo, é outro lançamento'}
                     </label>
                   ) : null}
                   <label className="small">
                     <input type="checkbox" checked={overrides[i.fitid] === 'skip'} onChange={() => toggle(i.fitid, 'skip')} />{' '}
-                    Pular
+                    Não importar esta linha
                   </label>
                 </div>
+                </details>
               </li>
             ))}
           </ul>
@@ -282,17 +286,17 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
             <>
               <div className="card stack-tight">
                 <label className="field">
-                  Saldo da conta hoje (opcional)
+                  Quer acertar o saldo da conta? (opcional)
                   <MoneyInput value={balInput} onChange={setBalInput} />
                 </label>
                 <label className="row static">
                   <input type="checkbox" checked={balNeg} onChange={(e) => setBalNeg(e.target.checked)} />
-                  <span>Está negativo</span>
+                  <span>O saldo está negativo</span>
                 </label>
                 <span className="small muted">
                   {preview.statementBalance
-                    ? `O extrato informa ${formatBRL(preview.statementBalance.cents)}${preview.statementBalance.on ? ` em ${dayMonth(preview.statementBalance.on)}` : ''}. Já deixei preenchido; corrija se o banco mostrar outro valor.`
-                    : 'Este extrato não informa o saldo. Digite o que aparece no seu banco para o app acertar a conta, ou deixe em branco.'}
+                    ? `O extrato informa ${formatBRL(preview.statementBalance.cents)}${preview.statementBalance.on ? ` em ${dayMonth(preview.statementBalance.on)}` : ''}. Já deixei preenchido. Corrija se o seu banco mostrar outro valor.`
+                    : 'Este extrato não informa o saldo. Se quiser, digite o que aparece no seu banco. Ou deixe em branco.'}
                 </span>
               </div>
               <button type="button" className="btn primary wide" disabled={busy} onClick={() => void confirm()}>

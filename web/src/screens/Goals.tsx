@@ -63,12 +63,12 @@ export function Goals() {
                 ? `Sua sobra média é ${formatBRL(plan.averageSurplusCents)} por mês (últimos ${plan.basisMonths} mês(es)): dá para cumprir.`
                 : `Sua sobra média é ${formatBRL(plan.averageSurplusCents)} por mês (últimos ${plan.basisMonths} mês(es)): faltam ${formatBRL(plan.totalMonthlyNeededCents - plan.averageSurplusCents)} por mês. Reduza gastos ou alongue os prazos.`}
           </p>
-          <p className="small muted">A sobra segue a opção de Mais, Como contar meu dinheiro.</p>
+          <p className="small muted">“Sobra” é o que sobra do que você ganha depois de pagar tudo.</p>
         </section>
       )}
 
       {data.data && items.length === 0 && !adding && (
-        <p className="muted">Nenhuma meta. Crie uma com valor e prazo, e o app diz quanto guardar por mês.</p>
+        <p className="muted">Nenhuma meta ainda. Uma meta é algo que você quer juntar (viagem, reserva…). Diga quanto e até quando, e o app mostra quanto guardar por mês.</p>
       )}
 
       <ul className="list">

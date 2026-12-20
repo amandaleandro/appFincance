@@ -23,8 +23,7 @@ export function Investments({ wallets }: { wallets: Wallet[] }) {
         </button>
       </div>
       <p className="small muted">
-        Serve para qualquer tipo. Registre o que aplicou e resgatou e, quando quiser, informe o valor de hoje (veja no app do
-        banco) para o app mostrar o rendimento. Isso não mexe nas suas carteiras.
+        Aqui fica o dinheiro que você guardou (poupança, CDB, caixinha…). Registre quando colocar e quando tirar, escolhendo a conta. De vez em quando, informe quanto vale hoje (veja no app do banco) para ver quanto rendeu.
       </p>
       <ErrorNote message={data.error} />
 
