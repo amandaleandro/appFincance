@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { api, errorMessage, type ImportItem, type InvestmentsData, type ImportPreview, type ImportResult, type Wallet } from '../api';
+import { api, errorMessage, type GoalsData, type ImportItem, type InvestmentsData, type ImportPreview, type ImportResult, type Wallet } from '../api';
 import { AccountPicker, chosenAccountId, ErrorNote, MoneyInput } from '../components';
 import { dayMonth, formatBRL, maskMoney, parseBRL } from '../format';
 import { useLoad } from '../hooks';
@@ -37,7 +37,9 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
   const [fileName, setFileName] = useState<string>();
   const [preview, setPreview] = useState<ImportPreview>();
   const invs = useLoad(() => api.get<InvestmentsData>('/api/investments'), []);
+  const goalsData = useLoad(() => api.get<GoalsData>('/api/goals'), []);
   const [invChoice, setInvChoice] = useState<Record<string, string>>({});
+  const [goalChoice, setGoalChoice] = useState<Record<string, string>>({});
   const [overrides, setOverrides] = useState<Record<string, 'new' | 'skip'>>({});
   const [result, setResult] = useState<ImportResult>();
   const [balInput, setBalInput] = useState('');
@@ -97,6 +99,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
         content,
         overrides,
         investments: Object.fromEntries(Object.entries(invChoice).filter(([, v]) => v)),
+        goals: Object.fromEntries(Object.entries(goalChoice).filter(([, v]) => v)),
         setBalance: sameAsStatement,
       });
       if (typedCents !== null && !sameAsStatement) {
@@ -155,6 +158,7 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
           <p>
             {result.imported} lançada(s), {result.reconciled} conciliada(s) com lançamentos seus, {result.billsPaid} vencimento(s) dado(s) como pago(s)/recebido(s)
             {result.skipped > 0 ? `, ${result.skipped} pulada(s)` : ''}
+            {(result.toGoals ?? 0) > 0 ? `, ${result.toGoals} aporte(s) somado(s) nas metas` : ''}
             {result.invested > 0 ? `, ${result.invested} aplicação(ões)/resgate(s) levada(s) para os investimentos` : ''}
             {result.transfers > 0 ? `, ${result.transfers} transferência(s) entre contas suas ficaram de fora` : ''}
             {result.duplicates > 0 ? `, ${result.duplicates} já existiam` : ''}.
@@ -227,6 +231,21 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
                         .map((x) => (
                           <option key={x.id} value={x.id}>
                             {x.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
+                {i.invest?.kind === 'deposit' && !i.own && (goalsData.data?.items ?? []).some((g) => g.status === 'active') && (
+                  <label className="field pad">
+                    Contar como aporte numa meta (opcional)
+                    <select value={goalChoice[i.fitid] ?? ''} onChange={(e) => setGoalChoice((c) => ({ ...c, [i.fitid]: e.target.value }))}>
+                      <option value="">Nenhuma</option>
+                      {(goalsData.data?.items ?? [])
+                        .filter((g) => g.status === 'active')
+                        .map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.name}
                           </option>
                         ))}
                     </select>

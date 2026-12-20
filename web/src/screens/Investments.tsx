@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { api, errorMessage, type Investment, type InvestmentsData } from '../api';
-import { ErrorNote, MoneyInput } from '../components';
+import { api, errorMessage, type Investment, type InvestmentsData, type Wallet } from '../api';
+import { AccountPicker, ErrorNote, MoneyInput, chosenAccountId } from '../components';
 import { dayMonth, formatBRL, parseBRL, todayISO } from '../format';
 import { useLoad } from '../hooks';
 import { EditInvestment } from './EditPanels';
 
-export function Investments() {
+export function Investments({ wallets }: { wallets: Wallet[] }) {
   const [version, setVersion] = useState(0);
   const data = useLoad(() => api.get<InvestmentsData>('/api/investments'), [version]);
   const [adding, setAdding] = useState(false);
@@ -48,7 +48,7 @@ export function Investments() {
 
       <ul className="list">
         {active.map((i) => (
-          <InvestmentRow key={i.id} inv={i} onChanged={reload} />
+          <InvestmentRow key={i.id} inv={i} wallets={wallets} onChanged={reload} />
         ))}
       </ul>
       {archived.length > 0 && (
@@ -78,7 +78,8 @@ export function Investments() {
 
 type Mode = 'deposit' | 'withdrawal' | 'value' | null;
 
-function InvestmentRow({ inv, onChanged }: { inv: Investment; onChanged: () => void }) {
+function InvestmentRow({ inv, wallets, onChanged }: { inv: Investment; wallets: Wallet[]; onChanged: () => void }) {
+  const [walletId, setWalletId] = useState(() => chosenAccountId(wallets));
   const [mode, setMode] = useState<Mode>(null);
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState('');
@@ -94,7 +95,7 @@ function InvestmentRow({ inv, onChanged }: { inv: Investment; onChanged: () => v
     setError(undefined);
     try {
       if (mode === 'value') await api.patch(`/api/investments/${inv.id}`, { currentCents: cents ?? 0 });
-      else await api.post(`/api/investments/${inv.id}/movements`, { kind: mode, amountCents: cents, movedOn: todayISO() });
+      else await api.post(`/api/investments/${inv.id}/movements`, { kind: mode, amountCents: cents, movedOn: todayISO(), walletId });
       setAmount('');
       setMode(null);
       onChanged();
@@ -131,6 +132,9 @@ function InvestmentRow({ inv, onChanged }: { inv: Investment; onChanged: () => v
             void submit();
           }}
         >
+          {mode !== 'value' && (
+            <AccountPicker accounts={wallets} value={walletId} onChange={setWalletId} label={mode === 'deposit' ? 'Sai de qual conta' : 'Volta para qual conta'} />
+          )}
           <label className="field">
             {label[mode]}
             <MoneyInput value={amount} onChange={setAmount} placeholder="0,00" autoFocus />

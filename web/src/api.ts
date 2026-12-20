@@ -84,6 +84,7 @@ export interface ImportResult {
   skipped: number;
   transfers: number;
   invested: number;
+  toGoals?: number;
   duplicates: number;
   balanceCents?: number;
 }

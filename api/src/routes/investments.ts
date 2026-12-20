@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { investmentMovements, investments } from '../db/schema.js';
+import { investmentMovements, investments, wallets } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { todayIn } from '../lib/dates.js';
 import { centsSchema, dateSchema, HttpError, idParams, omitUser, uuidSchema } from '../lib/http.js';
@@ -44,7 +44,7 @@ export async function investmentRoutes(app: FastifyInstance) {
           valueCents,
           // sem "valor hoje" informado, não inventamos rendimento
           yieldCents: r.currentCents === null ? null : valueCents - investedCents,
-          movements: mine.slice(0, 10).map((m) => ({ id: m.id, kind: m.kind, amountCents: m.amountCents, movedOn: m.movedOn })),
+          movements: mine.slice(0, 200).map((m) => ({ id: m.id, kind: m.kind, amountCents: m.amountCents, movedOn: m.movedOn, walletId: m.walletId })),
         };
       });
       const active = items.filter((i) => i.status === 'active');
@@ -87,16 +87,21 @@ export async function investmentRoutes(app: FastifyInstance) {
   app.post('/api/investments/:id/movements', async (req, reply) => {
     const { id } = idParams.parse(req.params);
     const body = z
-      .object({ kind: z.enum(['deposit', 'withdrawal']), amountCents: centsSchema.min(1), movedOn: dateSchema.optional() })
+      .object({ kind: z.enum(['deposit', 'withdrawal']), amountCents: centsSchema.min(1), movedOn: dateSchema.optional(), walletId: uuidSchema.optional() })
       .parse(req.body);
     const created = await withUser(req.userId, async (tx) => {
       const [inv] = await tx.select().from(investments).where(eq(investments.id, id)).for('share');
       if (!inv) throw new HttpError(404, 'not_found');
       if (inv.status === 'archived') throw new HttpError(409, 'investment_archived');
+      if (body.walletId) {
+        const [w] = await tx.select({ id: wallets.id }).from(wallets).where(eq(wallets.id, body.walletId)).limit(1);
+        if (!w) throw new HttpError(404, 'not_found');
+      }
       const [row] = await tx
         .insert(investmentMovements)
         .values({
           userId: req.userId,
+          walletId: body.walletId ?? null,
           investmentId: id,
           kind: body.kind,
           amountCents: body.amountCents,

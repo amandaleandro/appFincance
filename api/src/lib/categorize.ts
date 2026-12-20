@@ -14,7 +14,7 @@ type Rule = { kind: Kind; re: RegExp; to: [string, string] };
 
 // Só palavras claras. Pix para pessoas fica sem categoria de propósito: não dá para adivinhar.
 const RULES: Rule[] = [
-  { kind: 'expense', re: /supermerc|mercado(?! ?livre| ?pago)|atacad|hortifrut|padaria|acougue|sacolao|emporio/, to: ['Alimentação', 'Mercado'] },
+  { kind: 'expense', re: /supermerc|mercado(?! ?livre| ?pago)|atacad|assai|atacadao|(?<!pagamento )carrefour|pao de acucar|hortifrut|padaria|acougue|sacolao|emporio/, to: ['Alimentação', 'Mercado'] },
   { kind: 'expense', re: /restaurante|lanchonete|ifood|rappi|pizz|hamburg|burger|sorvet|cafeteria|churrasc|\bbar\b|pastel|acai|sushi|doceria/, to: ['Alimentação', 'Restaurantes e delivery'] },
   { kind: 'expense', re: /drogaria|drogasil|farmacia|\braia\b|pacheco|pague menos/, to: ['Saúde', 'Farmácia'] },
   { kind: 'expense', re: /fisioterap|clinica|medic|consulta|laborat|odont|dentist|hospital|psicolog|nutri/, to: ['Saúde', 'Consultas e exames'] },

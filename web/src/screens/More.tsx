@@ -181,12 +181,12 @@ export function More({ wallets, version, onChanged, session, onSession }: { wall
       {view === 'savings' && <Savings />}
       {view === 'budget' && <BudgetScreen />}
       {view === 'goals' && <Goals />}
-      {view === 'investments' && <Investments />}
+      {view === 'investments' && <Investments wallets={wallets} />}
       {view === 'import' && <Import wallets={wallets} onChanged={onChanged} />}
       {view === 'security' && <Security session={session} onSession={onSession} />}
       {view === 'privacy' && <Privacy />}
       {view === 'reports' && <Reports />}
-      {view === 'notes' && <Notes onChanged={onChanged} />}
+      {view === 'notes' && <Notes wallets={wallets} onChanged={onChanged} />}
       {view === 'reminders' && <Reminders />}
       {view === 'accounts' && <Accounts version={version} onChanged={onChanged} />}
     </>

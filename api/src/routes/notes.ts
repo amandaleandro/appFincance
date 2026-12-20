@@ -1,7 +1,7 @@
-import { and, gte, lte } from 'drizzle-orm';
+import { and, eq, gte, lte } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { transactions } from '../db/schema.js';
+import { transactions, wallets } from '../db/schema.js';
 import { defaultWalletId } from '../lib/balance.js';
 import { audit } from '../lib/audit.js';
 import { suggestCategoriesFor } from '../lib/category-suggest.js';
@@ -12,7 +12,7 @@ import { parseNotes, type NoteRow } from '../lib/notes.js';
 const MAX_TEXT = 30_000;
 const MAX_ROWS = 500;
 const body = z.object({ text: z.string().min(1).max(MAX_TEXT) });
-const confirmBody = body.extend({ skip: z.array(z.number().int().min(1)).max(MAX_ROWS).default([]) });
+const confirmBody = body.extend({ skip: z.array(z.number().int().min(1)).max(MAX_ROWS).default([]), walletId: z.string().uuid().optional() });
 
 const key = (r: { date: string; kind: string; cents: number; description: string }) =>
   `${r.date}|${r.kind}|${r.cents}|${r.description.trim().toLowerCase()}`;
@@ -69,7 +69,11 @@ export async function noteRoutes(app: FastifyInstance) {
     const p = await plan(req.userId, b.text);
     const skip = new Set(b.skip);
     const result = await withUser(req.userId, async (tx) => {
-      const target = { id: await defaultWalletId(tx) };
+      const target = { id: b.walletId ?? (await defaultWalletId(tx)) };
+      if (b.walletId) {
+        const [w] = await tx.select({ id: wallets.id }).from(wallets).where(eq(wallets.id, b.walletId)).limit(1);
+        if (!w) throw new HttpError(404, 'not_found');
+      }
       if (!target.id) throw new HttpError(409, 'no_wallet');
       let imported = 0;
       let duplicates = 0;

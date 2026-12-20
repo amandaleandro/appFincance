@@ -12,7 +12,7 @@ export async function defaultWalletId(tx: Tx): Promise<string | undefined> {
 
 /**
  * Saldo de cada conta até `on`: saldo de partida + entradas − saídas ± transferências.
- * Aplicações e resgates entram na conta padrão (o investimento não guarda de qual conta saiu).
+ * Aplicações e resgates saem/entram na conta em que foram feitos (sem conta informada, na padrão).
  */
 export async function accountBalances(tx: Tx, on: string): Promise<Map<string, number>> {
   const def = await defaultWalletId(tx);
@@ -24,10 +24,9 @@ export async function accountBalances(tx: Tx, on: string): Promise<Map<string, n
                       from transactions t where t.wallet_id = w.id and t.occurred_on <= ${on}::date), 0)
         + coalesce((select sum(x.amount_cents) from transfers x where x.to_wallet_id = w.id and x.occurred_on <= ${on}::date), 0)
         - coalesce((select sum(x.amount_cents) from transfers x where x.from_wallet_id = w.id and x.occurred_on <= ${on}::date), 0)
-        + case when w.id = ${def ?? null}::uuid
-            then coalesce((select sum(case when m.kind = 'deposit' then -m.amount_cents else m.amount_cents end)
-                             from investment_movements m where m.moved_on <= ${on}::date), 0)
-            else 0 end as balance
+        + coalesce((select sum(case when m.kind = 'deposit' then -m.amount_cents else m.amount_cents end)
+                      from investment_movements m
+                     where m.moved_on <= ${on}::date and coalesce(m.wallet_id, ${def ?? null}::uuid) = w.id), 0) as balance
       from wallets w`)
   ).rows as { id: string; balance: unknown }[];
   return new Map(rows.map((r) => [r.id, num(r.balance)]));

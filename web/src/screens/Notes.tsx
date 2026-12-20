@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { api, errorMessage, type NotePreview, type NoteResult } from '../api';
-import { ErrorNote } from '../components';
+import { api, errorMessage, type NotePreview, type NoteResult, type Wallet } from '../api';
+import { AccountPicker, ErrorNote, chosenAccountId } from '../components';
 import { dayMonth, formatBRL } from '../format';
 
 const EXAMPLE = `Dezembro
@@ -10,7 +10,8 @@ Saídas
 05/12 aluguel 1.200,00
 Mercado 89,90`;
 
-export function Notes({ onChanged }: { onChanged: () => void }) {
+export function Notes({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () => void }) {
+  const [walletId, setWalletId] = useState(() => chosenAccountId(wallets));
   const [text, setText] = useState('');
   const [preview, setPreview] = useState<NotePreview>();
   const [skip, setSkip] = useState<Set<number>>(new Set());
@@ -73,6 +74,7 @@ export function Notes({ onChanged }: { onChanged: () => void }) {
         </section>
       ) : (
         <>
+          <AccountPicker accounts={wallets} value={walletId} onChange={setWalletId} label="Lançar em qual conta" />
           <label className="field">
             Texto da nota
             <textarea
@@ -145,7 +147,7 @@ export function Notes({ onChanged }: { onChanged: () => void }) {
               disabled={busy}
               onClick={() =>
                 void run(
-                  () => api.post<NoteResult>('/api/notes/confirm', { text, skip: [...skip] }),
+                  () => api.post<NoteResult>('/api/notes/confirm', { text, skip: [...skip], walletId }),
                   (r) => {
                     setResult(r);
                     setPreview(undefined);

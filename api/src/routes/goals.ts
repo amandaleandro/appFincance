@@ -54,7 +54,7 @@ export async function goalRoutes(app: FastifyInstance) {
           contributedThisMonthCents: mine
             .filter((c) => c.contributedOn.startsWith(thisMonth))
             .reduce((a, c) => a + c.amountCents, 0),
-          contributions: mine.slice(0, 10).map((c) => ({ id: c.id, amountCents: c.amountCents, contributedOn: c.contributedOn })),
+          contributions: mine.slice(0, 200).map((c) => ({ id: c.id, amountCents: c.amountCents, contributedOn: c.contributedOn })),
         };
       });
 

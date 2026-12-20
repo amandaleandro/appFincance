@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/client.js';
 import { setBalance as setAccountBalance } from '../lib/balance.js';
-import { investmentMovements, investments, transactions, users, wallets } from '../db/schema.js';
+import { goalContributions, goals, investmentMovements, investments, transactions, users, wallets } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { addDays, daysBetween } from '../lib/dates.js';
 import { HttpError, uuidSchema } from '../lib/http.js';
@@ -49,6 +49,8 @@ const confirmBody = body.extend({
   overrides: z.record(z.string().max(100), z.enum(['new', 'skip'])).default({}),
   // linha do extrato -> investimento que recebe a aplicação ou o resgate
   investments: z.record(z.string().max(100), uuidSchema).default({}),
+  // linha do extrato -> meta que recebe o valor como aporte (além do investimento ou do gasto)
+  goals: z.record(z.string().max(100), uuidSchema).default({}),
   // usar o saldo que o extrato informa como saldo da conta
   setBalance: z.boolean().default(false),
 });
@@ -272,6 +274,15 @@ export async function importRoutes(app: FastifyInstance) {
       let skipped = 0;
       let transfers = 0;
       let invested = 0;
+      let toGoals = 0;
+      const activeGoals = new Set((await tx.select({ id: goals.id }).from(goals).where(eq(goals.status, 'active'))).map((r) => r.id));
+      const addToGoal = async (fitid: string, cents: number, on: string) => {
+        const goalId = b.goals[fitid];
+        if (!goalId) return;
+        if (!activeGoals.has(goalId)) throw new HttpError(422, 'invalid_goal');
+        await tx.insert(goalContributions).values({ userId: req.userId, goalId, amountCents: cents, contributedOn: on });
+        toGoals++;
+      };
       const mine = new Set((await tx.select({ id: investments.id }).from(investments).where(eq(investments.status, 'active'))).map((r) => r.id));
       for (const item of items) {
         const override = b.overrides[item.entry.fitid];
@@ -295,11 +306,15 @@ export async function importRoutes(app: FastifyInstance) {
               kind: item.invest.kind,
               amountCents: item.cents,
               movedOn: item.entry.date,
+              walletId: b.walletId ?? null,
               externalId: externalId(item.entry.fitid),
             })
             .onConflictDoNothing()
             .returning({ id: investmentMovements.id });
-          if (made.length > 0) invested++;
+          if (made.length > 0) {
+            invested++;
+            await addToGoal(item.entry.fitid, item.cents, item.entry.date);
+          }
           continue;
         }
         if (item.status === 'match' && override !== 'new' && item.match) {
@@ -346,9 +361,12 @@ export async function importRoutes(app: FastifyInstance) {
                   ${item.entry.memo || (item.kind === 'income' ? 'Entrada' : 'Saída')}, 'import', ${externalId(item.entry.fitid)})
           on conflict (user_id, wallet_id, external_id) where external_id is not null do nothing
           returning id`);
-        if (res.rows.length > 0) imported++;
+        if (res.rows.length > 0) {
+          imported++;
+          await addToGoal(item.entry.fitid, item.cents, item.entry.date);
+        }
       }
-      const summary = { imported, reconciled, billsPaid, skipped, transfers, invested, duplicates: count(items, 'duplicate') };
+      const summary = { imported, reconciled, billsPaid, skipped, transfers, invested, toGoals, duplicates: count(items, 'duplicate') };
       if (b.setBalance && balance) {
         const lastDay = entries.map((e) => e.date).sort().pop() ?? '';
         const newBalance = await setAccountBalance(tx, balance.cents, balance.on ?? lastDay, b.walletId);
