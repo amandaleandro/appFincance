@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Wallet } from '../api';
+import type { Session, Wallet } from '../api';
 import { Icon } from '../components';
 import { BudgetScreen } from './Budget';
 import { Categories } from './Categories';
@@ -16,7 +16,7 @@ import { Security } from './Security';
 
 type View = 'menu' | 'categories' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'security' | 'privacy' | 'reports' | 'notes' | 'accounts' | 'reminders';
 
-export function More({ wallets, version, onChanged }: { wallets: Wallet[]; version: number; onChanged: () => void }) {
+export function More({ wallets, version, onChanged, session, onSession }: { wallets: Wallet[]; version: number; onChanged: () => void; session: Session; onSession: (s: Session) => void }) {
   const [view, setView] = useState<View>('menu');
 
   if (view === 'menu') {
@@ -151,7 +151,7 @@ export function More({ wallets, version, onChanged }: { wallets: Wallet[]; versi
               </span>
               <span className="grow">
                 <span>Segurança</span>
-                <span className="small muted">Passkeys e aparelhos</span>
+                <span className="small muted">Seu nome, senha, passkeys e aparelhos</span>
               </span>
               <Icon name="chevron" size={18} />
             </button>
@@ -183,7 +183,7 @@ export function More({ wallets, version, onChanged }: { wallets: Wallet[]; versi
       {view === 'goals' && <Goals />}
       {view === 'investments' && <Investments />}
       {view === 'import' && <Import wallets={wallets} onChanged={onChanged} />}
-      {view === 'security' && <Security />}
+      {view === 'security' && <Security session={session} onSession={onSession} />}
       {view === 'privacy' && <Privacy />}
       {view === 'reports' && <Reports />}
       {view === 'notes' && <Notes onChanged={onChanged} />}

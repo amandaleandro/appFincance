@@ -35,10 +35,10 @@ export default function App() {
 
   if (session === undefined) return <div className="center muted">Carregando…</div>;
   if (session === null) return <Auth onDone={setSession} />;
-  return <Shell session={session} onLogout={() => setSession(null)} />;
+  return <Shell session={session} onSession={setSession} onLogout={() => setSession(null)} />;
 }
 
-function Shell({ session, onLogout }: { session: Session; onLogout: () => void }) {
+function Shell({ session, onSession, onLogout }: { session: Session; onSession: (s: Session) => void; onLogout: () => void }) {
   useSyncExternalStore(subscribeHidden, valuesHidden); // refaz a tela ao esconder/mostrar valores
   const [tab, setTab] = useState<Tab>('dash');
   const [month, setMonth] = useState(currentMonth());
@@ -83,7 +83,7 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
           />
         )}
         {tab === 'installments' && <Installments version={version} onChanged={changed} />}
-        {tab === 'more' && <More wallets={accountList} version={version} onChanged={changed} />}
+        {tab === 'more' && <More wallets={accountList} version={version} onChanged={changed} session={session} onSession={onSession} />}
       </main>
 
       {(tab === 'home' || tab === 'dash') && (

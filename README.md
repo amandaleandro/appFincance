@@ -189,3 +189,14 @@ O Painel mostra o **saldo na conta**: saldo de partida + entradas − saídas �
 - **Várias contas** (Mais › Contas): cada conta tem saldo próprio (`/api/accounts`); transferir entre contas não conta como entrada nem saída (`/api/transfers`). Ao lançar ou importar escolhe-se a conta. Aplicações e resgates descontam/devolvem na conta principal. Migration `0014` (remove a regra de uma carteira por tipo).
 - **Calendário do iPhone** (Mais › Lembretes e calendário): link secreto `webcal` (`/api/calendar/<código>.ics`); no banco fica só o hash do código, que pode ser trocado ou desligado a qualquer hora. Migration `0015`.
 - **Avisos de vencimento** (Web Push): uma notificação por dia, depois das 9h, para contas a pagar de hoje, amanhã ou atrasadas há até 7 dias. As chaves VAPID são geradas na primeira execução e guardadas em `app_secrets`; os endereços de push aceitos são só os de Apple, Google, Mozilla e Microsoft. O agendador roda dentro do app (a cada 15 minutos) e usa a função SQL `push_due_targets`, que precisa ser criada pelo dono do banco (o `app_owner` do compose é superusuário, então ignora o RLS). No iPhone exige o app instalado na tela inicial e iOS 16.4 ou mais novo. Migration `0016`.
+
+## Senha opcional e perfil
+
+Além da passkey (Face ID), dá para criar conta e entrar com **e-mail e senha**. A passkey continua sendo o caminho principal.
+
+- Senha guardada só como hash `scrypt` (salt aleatório, custo N=32768). Mínimo 10 caracteres; recusa senhas comuns, repetidas e que contenham o e-mail.
+- Erro de entrada é sempre a mesma resposta (exista ou não o e-mail) e gasta o mesmo tempo. Depois de 5 erros seguidos o e-mail fica bloqueado por 5 min, dobrando até 1 h. O bloqueio fica em memória, então zera ao reiniciar o container.
+- Criar a primeira senha numa conta só com passkey exige entrada recente (15 min). Trocar a senha pede a atual e desconecta os outros aparelhos. Só dá para remover a senha se houver ao menos uma passkey.
+- Esqueceu a senha: entre com a passkey ou com um código de recuperação (não há e-mail de redefinição, pois não há servidor de e-mail).
+- Em Mais › Segurança a pessoa também edita o nome de exibição (`PATCH /api/me`).
+- Migração `0017_password.sql` (coluna `users.password_hash`).

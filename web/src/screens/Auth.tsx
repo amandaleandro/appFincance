@@ -4,7 +4,8 @@ import { api, errorMessage, type Session } from '../api';
 import { ErrorNote } from '../components';
 
 export function Auth({ onDone }: { onDone: (s: Session) => void }) {
-  const [mode, setMode] = useState<'login' | 'register' | 'recover'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'recover' | 'password'>('login');
+  const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -37,6 +38,16 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
       await api.post('/api/auth/recovery/login', { email: email.trim(), code });
     });
 
+  const passwordLogin = () =>
+    run(async () => {
+      await api.post('/api/auth/password/login', { email: email.trim(), password });
+    });
+
+  const registerWithPassword = () =>
+    run(async () => {
+      await api.post('/api/auth/password/register', { email: email.trim(), displayName: name.trim(), password });
+    });
+
   const register = () =>
     run(async () => {
       const { challengeId, options } = await api.post<{ challengeId: string; options: never }>(
@@ -50,7 +61,7 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
   return (
     <div className="center auth">
       <h1>Finanças</h1>
-      <p className="muted">Entre com Face ID ou a senha do aparelho. Não há senha para lembrar.</p>
+      <p className="muted">Entre com Face ID ou a senha do aparelho. Se preferir, também dá para usar e-mail e senha.</p>
 
       {!supported && <ErrorNote message="Este navegador não suporta passkeys." />}
 
@@ -59,6 +70,9 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
           <button type="button" className="btn primary wide" disabled={busy || !supported} onClick={login}>
             {busy ? 'Aguarde…' : 'Entrar com passkey'}
           </button>
+          <button type="button" className="link" onClick={() => setMode('password')}>
+            Entrar com e-mail e senha
+          </button>
           <button type="button" className="link" onClick={() => setMode('register')}>
             Primeiro acesso? Criar conta
           </button>
@@ -66,6 +80,29 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
             Perdi meus aparelhos
           </button>
         </>
+      ) : mode === 'password' ? (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void passwordLogin();
+          }}
+        >
+          <label className="field">
+            E-mail
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" inputMode="email" required maxLength={254} />
+          </label>
+          <label className="field">
+            Senha
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required maxLength={178} />
+          </label>
+          <button type="submit" className="btn primary wide" disabled={busy}>
+            {busy ? 'Aguarde…' : 'Entrar'}
+          </button>
+          <button type="button" className="link" onClick={() => setMode('login')}>
+            Voltar
+          </button>
+        </form>
       ) : mode === 'recover' ? (
         <form
           className="stack"
@@ -115,7 +152,20 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
             />
           </label>
           <button type="submit" className="btn primary wide" disabled={busy || !supported}>
-            {busy ? 'Aguarde…' : 'Criar passkey'}
+            {busy ? 'Aguarde…' : 'Criar com Face ID (recomendado)'}
+          </button>
+          <p className="small muted">Prefere senha? Preencha abaixo (mínimo 10 caracteres). Dá para criar a senha depois também.</p>
+          <label className="field">
+            Senha (opcional)
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={10} maxLength={128} />
+          </label>
+          <button
+            type="button"
+            className="btn wide"
+            disabled={busy || !name.trim() || !email.trim() || password.length < 10}
+            onClick={() => void registerWithPassword()}
+          >
+            Criar conta com senha
           </button>
           <button type="button" className="link" onClick={() => setMode('login')}>
             Já tenho conta

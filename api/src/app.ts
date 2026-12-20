@@ -19,6 +19,7 @@ import { goalRoutes } from './routes/goals.js';
 import { importRoutes } from './routes/imports.js';
 import { investmentRoutes } from './routes/investments.js';
 import type { Sender } from './lib/push.js';
+import { passwordRoutes } from './auth/password-routes.js';
 import { pushRoutes } from './routes/push.js';
 import { calendarPublicRoutes, calendarRoutes } from './routes/calendar.js';
 import { walletAccountRoutes } from './routes/accounts.js';
@@ -112,6 +113,7 @@ export async function buildApp({ config, database, webRoot, pushSender }: BuildO
   });
 
   await app.register(authRoutes);
+  await app.register(passwordRoutes);
   await app.register(calendarPublicRoutes);
 
   // Tudo abaixo exige sessão válida.

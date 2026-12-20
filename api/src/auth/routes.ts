@@ -254,7 +254,16 @@ export async function authRoutes(app: FastifyInstance) {
     const userWallets = await database.withUser(req.userId, (tx) =>
       tx.select({ id: wallets.id, kind: wallets.kind, name: wallets.name }).from(wallets).orderBy(asc(wallets.kind)),
     );
-    return { user: { id: user.id, email: user.email, displayName: user.displayName }, wallets: userWallets };
+    return { user: { id: user.id, email: user.email, displayName: user.displayName }, hasPassword: !!user.passwordHash, wallets: userWallets };
+  });
+
+  // Como a pessoa quer ser chamada. O e-mail não muda aqui (é o identificador de entrada).
+  app.patch('/api/me', { preHandler: auth }, async (req) => {
+    const body = z.object({ displayName: z.string().trim().min(1).max(80) }).parse(req.body);
+    const [user] = await db.update(users).set({ displayName: body.displayName }).where(eq(users.id, req.userId)).returning();
+    if (!user) throw new HttpError(401, 'unauthorized');
+    await audit(database, { userId: user.id, action: 'auth.profile_updated', ip: req.ip }, req.log);
+    return { user: { id: user.id, email: user.email, displayName: user.displayName } };
   });
 
   // ------------------------------------------------------------ gerenciar passkeys (outros aparelhos)
