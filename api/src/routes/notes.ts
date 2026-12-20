@@ -16,12 +16,14 @@ const confirmBody = body.extend({ skip: z.array(z.number().int().min(1)).max(MAX
 
 const key = (r: { date: string; kind: string; cents: number; description: string }) =>
   `${r.date}|${r.kind}|${r.cents}|${r.description.trim().toLowerCase()}`;
+/** Mesma data, tipo e valor, sem olhar o texto: o extrato descreve diferente do que a pessoa anotou. */
+const loose = (r: { date: string; kind: string; cents: number }) => `${r.date}|${r.kind}|${r.cents}`;
 
 export async function noteRoutes(app: FastifyInstance) {
   const { withUser } = app.database;
   const route = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
 
-  /** Lê o texto e marca o que já existe (mesma data, tipo, valor e descrição): colar duas vezes não duplica. */
+  /** Lê o texto e marca o que já existe (mesma data, tipo e valor; o texto pode ser diferente): colar duas vezes não duplica. */
   async function plan(userId: string, text: string) {
     const parsed = parseNotes(text, todayIn(app.config.TIMEZONE));
     if (parsed.rows.length > MAX_ROWS) throw new HttpError(413, 'too_many_rows');
@@ -36,10 +38,23 @@ export async function noteRoutes(app: FastifyInstance) {
       const left = new Map<string, number>();
       for (const e of existing) left.set(key(e), (left.get(key(e)) ?? 0) + 1);
       const cats = await suggestCategoriesFor(tx, parsed.rows.map((r) => ({ memo: r.description, kind: r.kind })));
-      const rows = parsed.rows.map((r: NoteRow, i) => {
+      const looseLeft = new Map<string, number>();
+      for (const e of existing) looseLeft.set(loose(e), (looseLeft.get(loose(e)) ?? 0) + 1);
+      // 1ª passada: igual em tudo. 2ª: só data, tipo e valor (o lançamento já veio do extrato com outro texto).
+      const dup = parsed.rows.map((r) => {
         const n = left.get(key(r)) ?? 0;
-        if (n > 0) left.set(key(r), n - 1);
-        return { ...r, duplicate: n > 0, category: cats[i] ?? null };
+        if (n === 0) return false;
+        left.set(key(r), n - 1);
+        looseLeft.set(loose(r), (looseLeft.get(loose(r)) ?? 1) - 1);
+        return true;
+      });
+      const rows = parsed.rows.map((r: NoteRow, i) => {
+        let duplicate = dup[i]!;
+        if (!duplicate && (looseLeft.get(loose(r)) ?? 0) > 0) {
+          looseLeft.set(loose(r), looseLeft.get(loose(r))! - 1);
+          duplicate = true;
+        }
+        return { ...r, duplicate, category: cats[i] ?? null };
       });
       return { rows, ignored: parsed.ignored };
     });

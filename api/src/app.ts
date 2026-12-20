@@ -24,6 +24,7 @@ import { pushRoutes } from './routes/push.js';
 import { calendarPublicRoutes, calendarRoutes } from './routes/calendar.js';
 import { walletAccountRoutes } from './routes/accounts.js';
 import { balanceRoutes } from './routes/balance.js';
+import { duplicateRoutes } from './routes/duplicates.js';
 import { noteRoutes } from './routes/notes.js';
 import { recurringRoutes } from './routes/recurring.js';
 import { reportRoutes } from './routes/reports.js';
@@ -130,6 +131,7 @@ export async function buildApp({ config, database, webRoot, pushSender }: BuildO
     await scope.register(accountRoutes);
     await scope.register(reportRoutes);
     await scope.register(noteRoutes);
+    await scope.register(duplicateRoutes);
     await scope.register(recurringRoutes);
     await scope.register(balanceRoutes);
     await scope.register(walletAccountRoutes);
