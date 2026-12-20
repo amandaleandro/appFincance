@@ -40,7 +40,7 @@ export function Duplicates({ onChanged }: { onChanged: () => void }) {
     <>
       <h2>Lançamentos repetidos</h2>
       <p className="muted">
-        Aqui aparece o que você anotou à mão (ou colou do Notas) e que o extrato do banco também trouxe, com a mesma conta, data e valor. Ao limpar, fica o lançamento do extrato e some o digitado.
+        O app já junta isso sozinho toda vez que você abre e quando importa um extrato: fica o lançamento do banco e some o que foi digitado. Se algum sobrar aqui, você pode remover por esta tela.
       </p>
       <ErrorNote message={error ?? list.error} />
       {done !== undefined && (

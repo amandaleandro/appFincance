@@ -220,3 +220,7 @@ Em Mais › Contas, marque "É um cartão de crédito" e informe o dia que a fat
 ## Vale alimentação / refeição
 
 Em Mais › Contas, tipo "Vale alimentação / refeição". O saldo fica separado do dinheiro em conta (não entra no saldo total) e o Painel mostra o saldo do vale e quanto já foi gasto no mês. O crédito mensal é uma entrada nessa conta (dá para cadastrar como entrada recorrente em Vencimentos escolhendo a conta) e os gastos são lançados escolhendo a conta do vale. Migração `0020_benefit.sql`.
+
+## Repetidos se arrumam sozinhos
+
+Um lançamento digitado (ou colado do Notas) que repete um do extrato (mesma conta, data, tipo e valor) é juntado automaticamente: fica o do banco, e a categoria escolhida à mão passa para ele. Isso roda quando o app abre (`POST /api/duplicates/auto`) e ao final de cada importação e de cada Colar do Notas. Cada lançamento do extrato casa com no máximo um digitado, então dois gastos iguais no mesmo dia só somem se o extrato também trouxe dois. Se a pessoa marcou "não é o mesmo lançamento" na importação, isso é respeitado (`transactions.keep_separate`, migração `0021`). A tela Mais › Lançamentos repetidos continua como plano B.

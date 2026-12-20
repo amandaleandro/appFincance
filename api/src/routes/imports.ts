@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/client.js';
 import { setBalance as setAccountBalance } from '../lib/balance.js';
+import { mergeDuplicates } from '../lib/duplicates.js';
 import { goalContributions, goals, investmentMovements, investments, transactions, users, wallets } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { addDays, daysBetween } from '../lib/dates.js';
@@ -356,9 +357,10 @@ export async function importRoutes(app: FastifyInstance) {
           }
         }
         const res = await tx.execute(sql`
-          insert into transactions (user_id, wallet_id, category_id, kind, amount_cents, occurred_on, description, source, external_id)
+          insert into transactions (user_id, wallet_id, category_id, kind, amount_cents, occurred_on, description, source, external_id, keep_separate)
           values (${req.userId}, ${b.walletId}, ${item.category?.id ?? null}::uuid, ${item.kind}, ${item.cents}, ${item.entry.date}::date,
-                  ${item.entry.memo || (item.kind === 'income' ? 'Entrada' : 'Saída')}, 'import', ${externalId(item.entry.fitid)})
+                  ${item.entry.memo || (item.kind === 'income' ? 'Entrada' : 'Saída')}, 'import', ${externalId(item.entry.fitid)},
+                  ${override === 'new' && (item.status === 'match' || item.status === 'bill')})
           on conflict (user_id, wallet_id, external_id) where external_id is not null do nothing
           returning id`);
         if (res.rows.length > 0) {
@@ -366,7 +368,8 @@ export async function importRoutes(app: FastifyInstance) {
           await addToGoal(item.entry.fitid, item.cents, item.entry.date);
         }
       }
-      const summary = { imported, reconciled, billsPaid, skipped, transfers, invested, toGoals, duplicates: count(items, 'duplicate') };
+      const merged = await mergeDuplicates(tx);
+      const summary = { imported, reconciled, billsPaid, skipped, transfers, invested, toGoals, duplicates: count(items, 'duplicate'), merged };
       if (b.setBalance && balance) {
         const lastDay = entries.map((e) => e.date).sort().pop() ?? '';
         const newBalance = await setAccountBalance(tx, balance.cents, balance.on ?? lastDay, b.walletId);

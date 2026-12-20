@@ -68,6 +68,24 @@ function Shell({ session, onSession, onLogout }: { session: Session; onSession: 
   const accountList: Wallet[] = accounts.data ? accounts.data.items.map((a) => ({ id: a.id, name: a.name, kind: 'personal' as const })) : session.wallets;
   const categories = useLoad(() => api.get<{ items: Category[] }>('/api/categories'), []);
   const changed = () => setVersion((v) => v + 1);
+  const [cleaned, setCleaned] = useState(0);
+
+  // Ao abrir, o app junta sozinho o que foi lançado à mão e também veio no extrato.
+  useEffect(() => {
+    let alive = true;
+    api
+      .post<{ removed: number }>('/api/duplicates/auto', {})
+      .then((r) => {
+        if (alive && r.removed > 0) {
+          setCleaned(r.removed);
+          setVersion((v) => v + 1);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   async function logout() {
     await api.post('/api/auth/logout').catch(() => undefined);
@@ -89,6 +107,14 @@ function Shell({ session, onSession, onLogout }: { session: Session; onSession: 
       </header>
 
       <main className="screen">
+        {cleaned > 0 && (
+          <p className="note" role="status">
+            Arrumei {cleaned} lançamento(s) repetido(s): ficou o do extrato do banco.{' '}
+            <button type="button" className="link" onClick={() => setCleaned(0)}>
+              Ok
+            </button>
+          </p>
+        )}
         {tab === 'dash' && <Dashboard version={version} onGo={setTab} />}
         {tab === 'home' && (
           <Home

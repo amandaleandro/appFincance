@@ -97,6 +97,7 @@ export const transactions = pgTable('transactions', {
   description: text('description').notNull().default(''),
   source: text('source').notNull().default('manual').$type<'manual' | 'charge' | 'import' | 'installment'>(),
   externalId: text('external_id'),
+  keepSeparate: boolean('keep_separate').notNull().default(false),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 

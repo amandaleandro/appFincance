@@ -98,9 +98,9 @@ describe('importação de extrato', () => {
       { id: 'g2', date: '20261216', amount: '1500.00', memo: 'Pix da atlética' },
     );
     const first = await confirm(u.cookie, w, file);
-    expect(first.json).toEqual({ imported: 1, reconciled: 1, billsPaid: 0, skipped: 0, transfers: 0, invested: 0, toGoals: 0, duplicates: 0 });
+    expect(first.json).toEqual({ imported: 1, reconciled: 1, billsPaid: 0, skipped: 0, transfers: 0, invested: 0, toGoals: 0, merged: 0, duplicates: 0 });
     const again = await confirm(u.cookie, w, file);
-    expect(again.json).toEqual({ imported: 0, reconciled: 0, billsPaid: 0, skipped: 0, transfers: 0, invested: 0, toGoals: 0, duplicates: 2 });
+    expect(again.json).toEqual({ imported: 0, reconciled: 0, billsPaid: 0, skipped: 0, transfers: 0, invested: 0, toGoals: 0, merged: 0, duplicates: 2 });
 
     const all = await list(u.cookie);
     expect(all).toHaveLength(2); // o manual não foi duplicado
@@ -142,7 +142,7 @@ describe('importação de extrato', () => {
       { id: 'j2', date: '20261206', amount: '-7.00' },
     );
     const res = await confirm(u.cookie, w, file, { j1: 'new', j2: 'skip' });
-    expect(res.json).toEqual({ imported: 1, reconciled: 0, billsPaid: 0, skipped: 1, transfers: 0, invested: 0, toGoals: 0, duplicates: 0 });
+    expect(res.json).toEqual({ imported: 1, reconciled: 0, billsPaid: 0, skipped: 1, transfers: 0, invested: 0, toGoals: 0, merged: 0, duplicates: 0 });
     expect(await list(u.cookie)).toHaveLength(2);
   });
 
@@ -215,7 +215,7 @@ describe('conta única: carteira como etiqueta', () => {
     const move = await ctx.call('PATCH', `/api/transactions/${t!.id}`, { cookie: u.cookie, body: { walletId: business } });
     expect(move.status).toBe(200);
     // o mesmo arquivo, agora apontando para a outra carteira: continua sendo duplicado
-    expect((await confirm(u.cookie, personal, file)).json).toEqual({ imported: 0, reconciled: 0, billsPaid: 0, skipped: 0, transfers: 0, invested: 0, toGoals: 0, duplicates: 1 });
+    expect((await confirm(u.cookie, personal, file)).json).toEqual({ imported: 0, reconciled: 0, billsPaid: 0, skipped: 0, transfers: 0, invested: 0, toGoals: 0, merged: 0, duplicates: 1 });
     expect((await confirm(u.cookie, business, file)).json).toMatchObject({ imported: 0, duplicates: 1 });
     expect(await list(u.cookie)).toHaveLength(1);
   });
@@ -264,7 +264,7 @@ describe('conta única: carteira como etiqueta', () => {
       expect(ok.json).toMatchObject({ imported: 2, transfers: 2 });
       expect(await list(u.cookie, '2026-12')).toHaveLength(2);
       const forced = await confirm(u.cookie, w, file, { o1: 'new', o2: 'new' });
-      expect(forced.json).toMatchObject({ imported: 2, transfers: 0, invested: 0, toGoals: 0, duplicates: 2 });
+      expect(forced.json).toMatchObject({ imported: 2, transfers: 0, invested: 0, toGoals: 0, merged: 0, duplicates: 2 });
     });
 
     it('sugere categoria por palavra clara e só quando a pessoa tem a categoria', async () => {

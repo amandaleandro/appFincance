@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { transactions, wallets } from '../db/schema.js';
 import { defaultWalletId } from '../lib/balance.js';
 import { audit } from '../lib/audit.js';
+import { mergeDuplicates } from '../lib/duplicates.js';
 import { suggestCategoriesFor } from '../lib/category-suggest.js';
 import { todayIn } from '../lib/dates.js';
 import { HttpError } from '../lib/http.js';
@@ -114,7 +115,8 @@ export async function noteRoutes(app: FastifyInstance) {
         });
         imported++;
       }
-      return { imported, duplicates, skipped, ignored: p.ignored.length };
+      const merged = await mergeDuplicates(tx);
+      return { imported, duplicates, skipped, ignored: p.ignored.length, merged };
     });
     await audit(app.database, { userId: req.userId, action: 'notes.import', ip: req.ip, meta: result }, req.log);
     return result;
