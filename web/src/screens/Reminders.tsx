@@ -189,12 +189,33 @@ function PushReminders() {
   );
 }
 
+function QuickAddHelp() {
+  const base = window.location.origin;
+  return (
+    <section className="card stack-tight">
+      <h3>Lançar rápido pelo Atalhos do iPhone</h3>
+      <p className="muted">
+        No app Atalhos, crie um atalho com a ação “Abrir URLs” e use um destes endereços. O app abre o lançamento já
+        preenchido e você só confirma.
+      </p>
+      <p className="small">
+        Gasto: <code className="code">{base}/?novo=gasto&amp;valor=25,90&amp;desc=Padaria</code>
+      </p>
+      <p className="small">
+        Ganho: <code className="code">{base}/?novo=ganho&amp;valor=150&amp;desc=Aula</code>
+      </p>
+      <p className="small muted">Dá para usar “Perguntar a cada vez” no valor e na descrição do atalho.</p>
+    </section>
+  );
+}
+
 export function Reminders() {
   return (
     <>
       <h2>Lembretes e calendário</h2>
       <PushReminders />
       <CalendarLink />
+      <QuickAddHelp />
     </>
   );
 }

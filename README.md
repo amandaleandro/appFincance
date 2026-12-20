@@ -200,3 +200,11 @@ Além da passkey (Face ID), dá para criar conta e entrar com **e-mail e senha**
 - Esqueceu a senha: entre com a passkey ou com um código de recuperação (não há e-mail de redefinição, pois não há servidor de e-mail).
 - Em Mais › Segurança a pessoa também edita o nome de exibição (`PATCH /api/me`).
 - Migração `0017_password.sql` (coluna `users.password_hash`).
+
+## Novidades: alertas, atalho do iPhone, conta em tudo
+
+- **Alertas do orçamento**: o Painel mostra as categorias que passaram de 80% do limite do mês (ou estouraram).
+- **Lançar rápido pelo Atalhos do iPhone**: abrir `https://SEU-DOMINIO/?novo=gasto&valor=25,90&desc=Padaria` (ou `novo=ganho`) abre o app com o lançamento preenchido. Instruções em Mais › Lembretes e calendário.
+- **Conta escolhida** também no Colar do Notas e nas aplicações/resgates (migração `0018_movement_wallet.sql`; sem conta informada vale a conta principal, como antes).
+- **Aporte em meta pelo extrato**: na importação, uma aplicação pode ser contada como aporte numa meta (`goals` no `POST /api/imports/confirm`).
+- Histórico completo (até 200) de aportes e de aplicações nas telas de editar. Regras de categoria: Carrefour, Assaí e Atacadão como Mercado.

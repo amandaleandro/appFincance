@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api, type AccountsData, type Category, type Session, type Wallet } from './api';
 import { Icon, firstName, greeting } from './components';
-import { currentMonth, subscribeHidden, valuesHidden } from './format';
+import { currentMonth, parseBRL, subscribeHidden, valuesHidden } from './format';
 import { useLoad } from './hooks';
 import { AddSheet } from './screens/Add';
 import { Auth } from './screens/Auth';
@@ -38,11 +38,30 @@ export default function App() {
   return <Shell session={session} onSession={setSession} onLogout={() => setSession(null)} />;
 }
 
+/** Atalho do iPhone / link: ?novo=gasto|ganho&valor=25,90&desc=Padaria abre o lançamento já preenchido. */
+function readQuickAdd(): { kind: 'income' | 'expense'; amount: string; description: string } | undefined {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const novo = q.get('novo');
+    if (novo !== 'gasto' && novo !== 'ganho') return undefined;
+    const cents = parseBRL(q.get('valor') ?? '');
+    window.history.replaceState(null, '', window.location.pathname);
+    return {
+      kind: novo === 'ganho' ? 'income' : 'expense',
+      amount: cents ? (cents / 100).toFixed(2).replace('.', ',') : '',
+      description: (q.get('desc') ?? '').slice(0, 120),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 function Shell({ session, onSession, onLogout }: { session: Session; onSession: (s: Session) => void; onLogout: () => void }) {
   useSyncExternalStore(subscribeHidden, valuesHidden); // refaz a tela ao esconder/mostrar valores
   const [tab, setTab] = useState<Tab>('dash');
   const [month, setMonth] = useState(currentMonth());
-  const [adding, setAdding] = useState(false);
+  const [quick, setQuick] = useState(readQuickAdd);
+  const [adding, setAdding] = useState(Boolean(quick));
   const [welcome, setWelcome] = useState(shouldWelcome);
   const [version, setVersion] = useState(0);
   const accounts = useLoad(() => api.get<AccountsData>('/api/accounts'), [version]);
@@ -111,11 +130,16 @@ function Shell({ session, onSession, onLogout }: { session: Session; onSession: 
 
       {adding && (
         <AddSheet
+          initial={quick}
           wallets={accountList}
           categories={categories.data?.items ?? []}
-          onClose={() => setAdding(false)}
+          onClose={() => {
+            setAdding(false);
+            setQuick(undefined);
+          }}
           onSaved={() => {
             setAdding(false);
+            setQuick(undefined);
             changed();
           }}
         />

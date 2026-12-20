@@ -8,14 +8,16 @@ interface Props {
   categories: Category[];
   onClose: () => void;
   onSaved: () => void;
+  /** Vindo de um atalho do iPhone: ?novo=gasto&valor=25,90&desc=Padaria */
+  initial?: { kind: 'income' | 'expense'; amount: string; description: string };
 }
 
-export function AddSheet({ wallets, categories, onClose, onSaved }: Props) {
-  const [kind, setKind] = useState<'income' | 'expense'>('expense');
-  const [amount, setAmount] = useState('');
+export function AddSheet({ wallets, categories, onClose, onSaved, initial }: Props) {
+  const [kind, setKind] = useState<'income' | 'expense'>(initial?.kind ?? 'expense');
+  const [amount, setAmount] = useState(initial?.amount ?? '');
   const [walletId, setWalletId] = useState(() => chosenAccountId(wallets));
   const [categoryId, setCategoryId] = useState('');
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(initial?.description ?? '');
   const [date, setDate] = useState(todayISO());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();

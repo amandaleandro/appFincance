@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, errorMessage, type RecurringSuggestion, type GoalsData, type Report, type InvestmentsData, type OpenInstallment, type OpenInstallments } from '../api';
+import { api, errorMessage, type Budget, type RecurringSuggestion, type GoalsData, type Report, type InvestmentsData, type OpenInstallment, type OpenInstallments } from '../api';
 import { barClass, ErrorNote } from '../components';
 import { BalanceCard } from './BalanceCard';
 import { Bars, Donut, swatch } from '../charts';
@@ -25,6 +25,11 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
     return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
   })();
   const rep = useLoad(() => api.get<Report>(`/api/reports?from=${sixAgo}-01&to=${lastDayOf(month)}`), [version]);
+  const budget = useLoad(() => api.get<Budget>(`/api/budget?month=${month}`), [version]);
+  const budgetAlerts = (budget.data?.categories ?? [])
+    .filter((c) => c.limitCents && c.limitCents > 0 && c.spentCents >= c.limitCents * 0.8)
+    .sort((a, b) => b.spentCents / (b.limitCents ?? 1) - a.spentCents / (a.limitCents ?? 1))
+    .slice(0, 4);
   const sugg = useLoad(() => api.get<{ items: RecurringSuggestion[] }>('/api/recurring-suggestions'), [version]);
   const [dismissed, setDismissed] = useState<string[]>(() => {
     try {
@@ -137,6 +142,27 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
       <ErrorNote message={goals.error ?? invs.error ?? open.error} />
 
       <BalanceCard version={version} />
+      {budgetAlerts.length > 0 && (
+        <section className="card stack-tight" role="status">
+          <h3>Atenção no orçamento do mês</h3>
+          <ul className="list">
+            {budgetAlerts.map((c) => {
+              const over = c.spentCents > (c.limitCents ?? 0);
+              return (
+                <li key={c.categoryId} className="row static">
+                  <span className="grow">
+                    <span>{c.name}</span>
+                    <span className="small muted">
+                      {formatBRL(c.spentCents)} de {formatBRL(c.limitCents ?? 0)} ({Math.round((c.spentCents / (c.limitCents ?? 1)) * 100)}%)
+                    </span>
+                  </span>
+                  <span className={over ? 'danger amount' : 'amount'}>{over ? `estourou ${formatBRL(c.spentCents - (c.limitCents ?? 0))}` : 'quase no limite'}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {activeGoals.filter((g) => g.reached).map((g) => (
         <section key={g.id} className="party" role="status">
