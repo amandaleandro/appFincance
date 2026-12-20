@@ -6,15 +6,16 @@ import { Categories } from './Categories';
 import { Goals } from './Goals';
 import { Import } from './Import';
 import { Investments } from './Investments';
+import { Accounts } from './Accounts';
 import { Notes } from './Notes';
 import { Reports } from './Reports';
 import { Privacy } from './Privacy';
 import { Savings } from './Savings';
 import { Security } from './Security';
 
-type View = 'menu' | 'categories' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'security' | 'privacy' | 'reports' | 'notes';
+type View = 'menu' | 'categories' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'security' | 'privacy' | 'reports' | 'notes' | 'accounts';
 
-export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () => void }) {
+export function More({ wallets, version, onChanged }: { wallets: Wallet[]; version: number; onChanged: () => void }) {
   const [view, setView] = useState<View>('menu');
 
   if (view === 'menu') {
@@ -95,6 +96,18 @@ export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () 
             </button>
           </li>
           <li>
+            <button type="button" className="row" onClick={() => setView('accounts')}>
+              <span className="menu-icon">
+                <Icon name="doc" size={20} />
+              </span>
+              <span className="grow">
+                <span>Contas</span>
+                <span className="small muted">Nubank, Mercado Pago… cada uma com o seu saldo</span>
+              </span>
+              <Icon name="chevron" size={18} />
+            </button>
+          </li>
+          <li>
             <button type="button" className="row" onClick={() => setView('notes')}>
               <span className="menu-icon">
                 <Icon name="doc" size={20} />
@@ -161,6 +174,7 @@ export function More({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () 
       {view === 'privacy' && <Privacy />}
       {view === 'reports' && <Reports />}
       {view === 'notes' && <Notes onChanged={onChanged} />}
+      {view === 'accounts' && <Accounts version={version} onChanged={onChanged} />}
     </>
   );
 }

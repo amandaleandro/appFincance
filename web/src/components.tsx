@@ -146,3 +146,52 @@ export function MoneyInput({
     />
   );
 }
+
+/** Conta escolhida por último neste aparelho (se ainda existir), senão a primeira. */
+export function chosenAccountId(list: { id: string }[] | undefined): string {
+  const stored = (() => {
+    try {
+      return localStorage.getItem('accountId');
+    } catch {
+      return null;
+    }
+  })();
+  return list?.find((a) => a.id === stored)?.id ?? list?.[0]?.id ?? '';
+}
+
+/** Seletor de conta: só aparece quando há mais de uma. */
+export function AccountPicker({
+  accounts,
+  value,
+  onChange,
+  label = 'Conta',
+}: {
+  accounts: { id: string; name: string }[];
+  value: string;
+  onChange: (id: string) => void;
+  label?: string;
+}) {
+  if (accounts.length < 2) return null;
+  return (
+    <label className="field">
+      {label}
+      <select
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value);
+          try {
+            localStorage.setItem('accountId', e.target.value);
+          } catch {
+            /* sem armazenamento */
+          }
+        }}
+      >
+        {accounts.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}

@@ -1,0 +1,159 @@
+import { and, asc, count, desc, eq, or } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { transactions, transfers, wallets } from '../db/schema.js';
+import { audit } from '../lib/audit.js';
+import { accountBalances, defaultWalletId, setBalance } from '../lib/balance.js';
+import { todayIn } from '../lib/dates.js';
+import { dateSchema, HttpError, uuidSchema } from '../lib/http.js';
+
+const LIMIT = 1_000_000_000;
+const MAX_ACCOUNTS = 12;
+const nameSchema = z.string().trim().min(1).max(40);
+
+export async function walletAccountRoutes(app: FastifyInstance) {
+  const { withUser } = app.database;
+
+  /** Contas com saldo. A carteira "Negócio" que veio de fábrica só aparece se alguém a usou. */
+  app.get('/api/accounts', async (req) => {
+    const today = todayIn(app.config.TIMEZONE);
+    return withUser(req.userId, async (tx) => {
+      const rows = await tx.select().from(wallets).orderBy(asc(wallets.createdAt), asc(wallets.id));
+      const balances = await accountBalances(tx, today);
+      const def = await defaultWalletId(tx);
+      const used = new Set<string>();
+      for (const t of await tx.selectDistinct({ id: transactions.walletId }).from(transactions)) used.add(t.id);
+      for (const t of await tx.select({ a: transfers.fromWalletId, b: transfers.toWalletId }).from(transfers)) {
+        used.add(t.a);
+        used.add(t.b);
+      }
+      const items = rows
+        .filter((w) => w.kind === 'personal' || used.has(w.id) || w.openingCents !== 0)
+        .map((w) => ({
+          id: w.id,
+          name: w.name,
+          balanceCents: balances.get(w.id) ?? 0,
+          isDefault: w.id === def,
+          canDelete: !used.has(w.id) && w.id !== def,
+        }));
+      return { items, totalCents: items.reduce((n, a) => n + a.balanceCents, 0), asOf: today };
+    });
+  });
+
+  app.post('/api/accounts', async (req, reply) => {
+    const body = z.object({ name: nameSchema, balanceCents: z.number().int().min(-LIMIT).max(LIMIT).default(0) }).parse(req.body);
+    const created = await withUser(req.userId, async (tx) => {
+      const [row] = await tx.select({ n: count() }).from(wallets);
+      if ((row?.n ?? 0) >= MAX_ACCOUNTS) throw new HttpError(409, 'too_many_accounts');
+      const [w] = await tx
+        .insert(wallets)
+        .values({ userId: req.userId, kind: 'personal', name: body.name, openingCents: body.balanceCents })
+        .returning({ id: wallets.id, name: wallets.name });
+      return w!;
+    });
+    reply.code(201);
+    return created;
+  });
+
+  app.patch('/api/accounts/:id', async (req) => {
+    const id = uuidSchema.parse((req.params as { id: string }).id);
+    const { name } = z.object({ name: nameSchema }).parse(req.body);
+    await withUser(req.userId, async (tx) => {
+      const res = await tx.update(wallets).set({ name }).where(eq(wallets.id, id)).returning({ id: wallets.id });
+      if (res.length === 0) throw new HttpError(404, 'not_found');
+    });
+    return { ok: true };
+  });
+
+  app.delete('/api/accounts/:id', async (req) => {
+    const id = uuidSchema.parse((req.params as { id: string }).id);
+    await withUser(req.userId, async (tx) => {
+      const [w] = await tx.select({ id: wallets.id }).from(wallets).where(eq(wallets.id, id)).limit(1);
+      if (!w) throw new HttpError(404, 'not_found');
+      if ((await defaultWalletId(tx)) === id) throw new HttpError(409, 'account_is_default');
+      const [c1] = await tx.select({ n: count() }).from(transactions).where(eq(transactions.walletId, id));
+      const [c2] = await tx
+        .select({ n: count() })
+        .from(transfers)
+        .where(or(eq(transfers.fromWalletId, id), eq(transfers.toWalletId, id)));
+      if ((c1?.n ?? 0) > 0 || (c2?.n ?? 0) > 0) throw new HttpError(409, 'account_has_activity');
+      try {
+        await tx.delete(wallets).where(eq(wallets.id, id));
+      } catch {
+        throw new HttpError(409, 'account_has_activity');
+      }
+    });
+    return { ok: true };
+  });
+
+  // "Esta conta tem X hoje": acerta o saldo de partida só desta conta.
+  app.post('/api/accounts/:id/balance', async (req) => {
+    const id = uuidSchema.parse((req.params as { id: string }).id);
+    const { balanceCents } = z.object({ balanceCents: z.number().int().min(-LIMIT).max(LIMIT) }).parse(req.body);
+    const today = todayIn(app.config.TIMEZONE);
+    await withUser(req.userId, async (tx) => {
+      const [w] = await tx.select({ id: wallets.id }).from(wallets).where(eq(wallets.id, id)).limit(1);
+      if (!w) throw new HttpError(404, 'not_found');
+      await setBalance(tx, balanceCents, today, id);
+    });
+    await audit(app.database, { userId: req.userId, action: 'balance.set', ip: req.ip }, req.log);
+    return { balanceCents, asOf: today };
+  });
+
+  app.get('/api/transfers', async (req) =>
+    withUser(req.userId, async (tx) => ({
+      items: await tx
+        .select({
+          id: transfers.id,
+          fromId: transfers.fromWalletId,
+          toId: transfers.toWalletId,
+          amountCents: transfers.amountCents,
+          occurredOn: transfers.occurredOn,
+          note: transfers.note,
+        })
+        .from(transfers)
+        .orderBy(desc(transfers.occurredOn), desc(transfers.createdAt))
+        .limit(30),
+    })),
+  );
+
+  app.post('/api/transfers', async (req, reply) => {
+    const body = z
+      .object({
+        fromId: uuidSchema,
+        toId: uuidSchema,
+        amountCents: z.number().int().min(1).max(LIMIT),
+        occurredOn: dateSchema.optional(),
+        note: z.string().trim().max(120).optional(),
+      })
+      .parse(req.body);
+    if (body.fromId === body.toId) throw new HttpError(400, 'same_account');
+    const created = await withUser(req.userId, async (tx) => {
+      const found = await tx.select({ id: wallets.id }).from(wallets).where(or(eq(wallets.id, body.fromId), eq(wallets.id, body.toId)));
+      if (found.length !== 2) throw new HttpError(404, 'not_found');
+      const [t] = await tx
+        .insert(transfers)
+        .values({
+          userId: req.userId,
+          fromWalletId: body.fromId,
+          toWalletId: body.toId,
+          amountCents: body.amountCents,
+          occurredOn: body.occurredOn ?? todayIn(app.config.TIMEZONE),
+          note: body.note || null,
+        })
+        .returning({ id: transfers.id });
+      return t!;
+    });
+    reply.code(201);
+    return created;
+  });
+
+  app.delete('/api/transfers/:id', async (req) => {
+    const id = uuidSchema.parse((req.params as { id: string }).id);
+    await withUser(req.userId, async (tx) => {
+      const res = await tx.delete(transfers).where(and(eq(transfers.id, id))).returning({ id: transfers.id });
+      if (res.length === 0) throw new HttpError(404, 'not_found');
+    });
+    return { ok: true };
+  });
+}

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { api, errorMessage, type ImportItem, type InvestmentsData, type ImportPreview, type ImportResult, type Wallet } from '../api';
-import { ErrorNote, MoneyInput } from '../components';
+import { AccountPicker, chosenAccountId, ErrorNote, MoneyInput } from '../components';
 import { dayMonth, formatBRL, maskMoney, parseBRL } from '../format';
 import { useLoad } from '../hooks';
 
@@ -32,7 +32,7 @@ const STATUS: Record<ImportItem['status'], string> = {
 };
 
 export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () => void }) {
-  const walletId = (wallets.find((w) => w.kind === 'personal')?.id ?? wallets[0]?.id ?? '');
+  const [walletId, setWalletId] = useState(() => chosenAccountId(wallets));
   const [content, setContent] = useState<string>();
   const [fileName, setFileName] = useState<string>();
   const [preview, setPreview] = useState<ImportPreview>();
@@ -132,6 +132,8 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
         Envie o extrato (PDF, OFX ou CSV) do Nubank ou do Mercado Pago. O app confere com o que você já lançou à mão e com o que está na Agenda: contas a pagar e valores a receber (mesmo valor e data perto do vencimento) e não duplica. Nada muda até você confirmar.
         Pode repetir o mesmo arquivo sem medo.
       </p>
+
+      <AccountPicker accounts={wallets} value={walletId} onChange={setWalletId} label="Em qual conta entra este extrato?" />
 
       <label className="field">
         Arquivo do extrato

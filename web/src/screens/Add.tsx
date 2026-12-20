@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Category, type Wallet } from '../api';
-import { CategorySelect, ErrorNote, MoneyInput } from '../components';
+import { AccountPicker, CategorySelect, chosenAccountId, ErrorNote, MoneyInput } from '../components';
 import { parseBRL, todayISO } from '../format';
 
 interface Props {
@@ -13,7 +13,7 @@ interface Props {
 export function AddSheet({ wallets, categories, onClose, onSaved }: Props) {
   const [kind, setKind] = useState<'income' | 'expense'>('expense');
   const [amount, setAmount] = useState('');
-  const walletId = wallets.find((w) => w.kind === 'personal')?.id ?? wallets[0]?.id ?? '';
+  const [walletId, setWalletId] = useState(() => chosenAccountId(wallets));
   const [categoryId, setCategoryId] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(todayISO());
@@ -68,6 +68,7 @@ export function AddSheet({ wallets, categories, onClose, onSaved }: Props) {
           </button>
         </div>
 
+        <AccountPicker accounts={wallets} value={walletId} onChange={setWalletId} />
         <label className="field">
           Valor (R$)
           <MoneyInput

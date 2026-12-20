@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { api, type Category, type Session } from './api';
+import { api, type AccountsData, type Category, type Session, type Wallet } from './api';
 import { Icon, firstName, greeting } from './components';
 import { currentMonth, subscribeHidden, valuesHidden } from './format';
 import { useLoad } from './hooks';
@@ -45,6 +45,8 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
   const [adding, setAdding] = useState(false);
   const [welcome, setWelcome] = useState(shouldWelcome);
   const [version, setVersion] = useState(0);
+  const accounts = useLoad(() => api.get<AccountsData>('/api/accounts'), [version]);
+  const accountList: Wallet[] = accounts.data ? accounts.data.items.map((a) => ({ id: a.id, name: a.name, kind: 'personal' as const })) : session.wallets;
   const categories = useLoad(() => api.get<{ items: Category[] }>('/api/categories'), []);
   const changed = () => setVersion((v) => v + 1);
 
@@ -75,13 +77,13 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
             month={month}
             onMonth={setMonth}
             version={version}
-            wallets={session.wallets}
+            wallets={accountList}
             categories={categories.data?.items ?? []}
             onChanged={changed}
           />
         )}
         {tab === 'installments' && <Installments version={version} onChanged={changed} />}
-        {tab === 'more' && <More wallets={session.wallets} onChanged={changed} />}
+        {tab === 'more' && <More wallets={accountList} version={version} onChanged={changed} />}
       </main>
 
       {(tab === 'home' || tab === 'dash') && (
@@ -109,7 +111,7 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
 
       {adding && (
         <AddSheet
-          wallets={session.wallets}
+          wallets={accountList}
           categories={categories.data?.items ?? []}
           onClose={() => setAdding(false)}
           onSaved={() => {

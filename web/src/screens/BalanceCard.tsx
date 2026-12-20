@@ -1,74 +1,100 @@
 import { useState } from 'react';
-import { api, errorMessage, type BalanceData } from '../api';
+import { api, errorMessage, type AccountsData } from '../api';
 import { ErrorNote, MoneyInput } from '../components';
 import { formatBRL, parseBRL } from '../format';
 import { useLoad } from '../hooks';
 
-/** Saldo na conta, com "Acertar saldo" para igualar ao que o banco mostra. */
+/** Saldo total e de cada conta, com "Acertar saldo" para igualar ao que o banco mostra. */
 export function BalanceCard({ version }: { version: number }) {
-  const bal = useLoad(() => api.get<BalanceData>('/api/balance'), [version]);
-  const [editBal, setEditBal] = useState(false);
-  const [balInput, setBalInput] = useState('');
-  const [balNeg, setBalNeg] = useState(false);
-  const [balBusy, setBalBusy] = useState(false);
-  const [balError, setBalError] = useState<string>();
-  async function saveBalance() {
-    const cents = parseBRL(balInput);
-    if (cents === null) return setBalError('Informe o saldo que aparece no app do seu banco.');
-    setBalBusy(true);
-    setBalError(undefined);
+  const acc = useLoad(() => api.get<AccountsData>('/api/accounts'), [version]);
+  const [editId, setEditId] = useState<string>();
+  const [input, setInput] = useState('');
+  const [neg, setNeg] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const items = acc.data?.items ?? [];
+  const many = items.length > 1;
+
+  async function save(id: string) {
+    const cents = parseBRL(input);
+    if (cents === null) return setError('Informe o saldo que aparece no app do seu banco.');
+    setBusy(true);
+    setError(undefined);
     try {
-      await api.post('/api/balance', { balanceCents: balNeg ? -cents : cents });
-      setEditBal(false);
-      bal.reload();
+      await api.post(`/api/accounts/${id}/balance`, { balanceCents: neg ? -cents : cents });
+      setEditId(undefined);
+      acc.reload();
     } catch (err) {
-      setBalError(errorMessage(err));
+      setError(errorMessage(err));
     } finally {
-      setBalBusy(false);
+      setBusy(false);
     }
   }
 
+  const form = (id: string) => (
+    <form
+      className="stack-tight"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save(id);
+      }}
+    >
+      <label className="field">
+        Saldo que aparece no seu banco hoje
+        <MoneyInput value={input} onChange={setInput} autoFocus />
+      </label>
+      <label className="row static">
+        <input type="checkbox" checked={neg} onChange={(e) => setNeg(e.target.checked)} />
+        <span>Está negativo</span>
+      </label>
+      <ErrorNote message={error} />
+      <button type="submit" className="btn primary wide" disabled={busy}>
+        Salvar saldo
+      </button>
+    </form>
+  );
+  const toggle = (id: string) => {
+    setEditId((cur) => (cur === id ? undefined : id));
+    setInput('');
+    setNeg(false);
+    setError(undefined);
+  };
+
+  const total = acc.data?.totalCents;
   return (
     <section className="card stack-tight">
-        <div className="between">
-          <span className="small muted">Saldo na conta</span>
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              setEditBal((v) => !v);
-              setBalInput('');
-              setBalNeg(false);
-              setBalError(undefined);
-            }}
-          >
-            {editBal ? 'Cancelar' : 'Acertar saldo'}
+      <div className="between">
+        <span className="small muted">{many ? 'Saldo total nas contas' : 'Saldo na conta'}</span>
+        {!many && items[0] && (
+          <button type="button" className="link" onClick={() => toggle(items[0]!.id)}>
+            {editId ? 'Cancelar' : 'Acertar saldo'}
           </button>
-        </div>
-        <strong className={`big${bal.data && bal.data.balanceCents < 0 ? ' danger' : ''}`}>{bal.data ? formatBRL(bal.data.balanceCents) : '…'}</strong>
-        {!editBal && <span className="small muted">Soma o que você lançou ou importou. Se não bater com o banco, toque em “Acertar saldo”.</span>}
-        {editBal && (
-          <form
-            className="stack-tight"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void saveBalance();
-            }}
-          >
-            <label className="field">
-              Saldo que aparece no seu banco hoje
-              <MoneyInput value={balInput} onChange={setBalInput} autoFocus />
-            </label>
-            <label className="row static">
-              <input type="checkbox" checked={balNeg} onChange={(e) => setBalNeg(e.target.checked)} />
-              <span>Está negativo</span>
-            </label>
-            <ErrorNote message={balError ?? bal.error} />
-            <button type="submit" className="btn primary wide" disabled={balBusy}>
-              Salvar saldo
-            </button>
-          </form>
         )}
+
+      </div>
+      <strong className={`big${total !== undefined && total < 0 ? ' danger' : ''}`}>{total !== undefined ? formatBRL(total) : '…'}</strong>
+      <ErrorNote message={acc.error} />
+      {!many && !editId && <span className="small muted">Soma o que você lançou ou importou. Se não bater com o banco, toque em “Acertar saldo”.</span>}
+      {!many && editId && form(editId)}
+      {many && (
+        <ul className="plain stack-tight">
+          {items.map((a) => (
+            <li key={a.id}>
+              <div className="between">
+                <span>{a.name}</span>
+                <span>
+                  <strong className={a.balanceCents < 0 ? 'danger' : ''}>{formatBRL(a.balanceCents)}</strong>{' '}
+                  <button type="button" className="link" onClick={() => toggle(a.id)}>
+                    {editId === a.id ? 'Cancelar' : 'Acertar'}
+                  </button>
+                </span>
+              </div>
+              {editId === a.id && form(a.id)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {many && <span className="small muted">Criar contas e transferir: Mais › Contas.</span>}
     </section>
   );
 }

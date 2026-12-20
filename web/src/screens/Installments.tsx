@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { api, errorMessage, type Category, type OpenInstallment, type OpenInstallments } from '../api';
-import { CategorySelect, ErrorNote, Icon, MoneyInput } from '../components';
+import { api, errorMessage, type AccountsData, type Category, type OpenInstallment, type OpenInstallments } from '../api';
+import { CategorySelect, chosenAccountId, ErrorNote, Icon, MoneyInput } from '../components';
 import { dayMonth, formatBRL, monthLabel, parseBRL, todayISO } from '../format';
 import { useLoad } from '../hooks';
 
@@ -12,6 +12,7 @@ export function Installments({ version, onChanged }: { version: number; onChange
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string>();
   const [view, setView] = useState<'list' | 'calendar'>('list');
+  const accounts = useLoad(() => api.get<AccountsData>('/api/accounts'), [version]);
 
   async function act(id: string, action: () => Promise<unknown>) {
     setBusyId(id);
@@ -66,7 +67,7 @@ export function Installments({ version, onChanged }: { version: number; onChange
               type="button"
               className="btn primary"
               disabled={busyId === i.id}
-              onClick={() => void act(i.id, () => api.post(`/api/installments/${i.id}/pay`, { paidOn: todayISO() }))}
+              onClick={() => void act(i.id, () => api.post(`/api/installments/${i.id}/pay`, { paidOn: todayISO(), walletId: chosenAccountId(accounts.data?.items) || undefined }))}
             >
               {incoming ? 'Recebi' : 'Paguei'}
             </button>

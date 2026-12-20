@@ -219,3 +219,14 @@ export const categoryRules = pgTable('category_rules', {
   categoryId: uuid('category_id').notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
+
+export const transfers = pgTable('transfers', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  fromWalletId: uuid('from_wallet_id').notNull(),
+  toWalletId: uuid('to_wallet_id').notNull(),
+  amountCents: cents('amount_cents').notNull(),
+  occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
+  note: text('note'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});

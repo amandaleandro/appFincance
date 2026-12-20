@@ -1,7 +1,8 @@
-import { and, eq, gte, lte } from 'drizzle-orm';
+import { and, gte, lte } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { transactions, wallets } from '../db/schema.js';
+import { transactions } from '../db/schema.js';
+import { defaultWalletId } from '../lib/balance.js';
 import { audit } from '../lib/audit.js';
 import { suggestCategoriesFor } from '../lib/category-suggest.js';
 import { todayIn } from '../lib/dates.js';
@@ -68,9 +69,8 @@ export async function noteRoutes(app: FastifyInstance) {
     const p = await plan(req.userId, b.text);
     const skip = new Set(b.skip);
     const result = await withUser(req.userId, async (tx) => {
-      const [wallet] = await tx.select({ id: wallets.id }).from(wallets).where(eq(wallets.kind, 'personal')).limit(1);
-      const target = wallet ?? (await tx.select({ id: wallets.id }).from(wallets).limit(1))[0];
-      if (!target) throw new HttpError(409, 'no_wallet');
+      const target = { id: await defaultWalletId(tx) };
+      if (!target.id) throw new HttpError(409, 'no_wallet');
       let imported = 0;
       let duplicates = 0;
       let skipped = 0;

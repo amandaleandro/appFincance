@@ -351,7 +351,7 @@ export async function importRoutes(app: FastifyInstance) {
       const summary = { imported, reconciled, billsPaid, skipped, transfers, invested, duplicates: count(items, 'duplicate') };
       if (b.setBalance && balance) {
         const lastDay = entries.map((e) => e.date).sort().pop() ?? '';
-        const newBalance = await setAccountBalance(tx, balance.cents, balance.on ?? lastDay);
+        const newBalance = await setAccountBalance(tx, balance.cents, balance.on ?? lastDay, b.walletId);
         return { ...summary, balanceCents: newBalance };
       }
       return summary;

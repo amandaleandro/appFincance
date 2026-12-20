@@ -1,0 +1,190 @@
+import { useState } from 'react';
+import { api, errorMessage, type AccountsData, type TransferRow } from '../api';
+import { ErrorNote, MoneyInput } from '../components';
+import { dayMonth, formatBRL, parseBRL, todayISO } from '../format';
+import { useLoad } from '../hooks';
+
+export function Accounts({ version, onChanged }: { version: number; onChanged: () => void }) {
+  const acc = useLoad(() => api.get<AccountsData>('/api/accounts'), [version]);
+  const trs = useLoad(() => api.get<{ items: TransferRow[] }>('/api/transfers'), [version]);
+  const [name, setName] = useState('');
+  const [start, setStart] = useState('');
+  const [rename, setRename] = useState<{ id: string; name: string }>();
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const items = acc.data?.items ?? [];
+  const nameOf = (id: string) => items.find((a) => a.id === id)?.name ?? 'Conta apagada';
+
+  async function run(action: () => Promise<unknown>, done?: () => void) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await action();
+      done?.();
+      acc.reload();
+      trs.reload();
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <h2>Contas</h2>
+      <p className="muted">Cada conta tem o seu saldo (Nubank, Mercado Pago, dinheiro…). Ao lançar ou importar um extrato você escolhe a conta.</p>
+      <ErrorNote message={error ?? acc.error ?? trs.error} />
+
+      <ul className="list">
+        {items.map((a) => (
+          <li key={a.id}>
+            {rename?.id === a.id ? (
+              <form
+                className="row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void run(() => api.patch(`/api/accounts/${a.id}`, { name: rename.name }), () => setRename(undefined));
+                }}
+              >
+                <input className="grow" value={rename.name} maxLength={40} onChange={(e) => setRename({ id: a.id, name: e.target.value })} aria-label="Nome da conta" />
+                <button type="submit" className="btn primary" disabled={busy}>
+                  Salvar
+                </button>
+              </form>
+            ) : (
+              <div className="row">
+                <span className="grow">
+                  <span>{a.name}</span>
+                  {a.isDefault && <span className="small muted">Conta principal</span>}
+                </span>
+                <strong className={a.balanceCents < 0 ? 'danger' : ''}>{formatBRL(a.balanceCents)}</strong>
+                <button type="button" className="link" onClick={() => setRename({ id: a.id, name: a.name })}>
+                  Renomear
+                </button>
+                {a.canDelete && (
+                  <button
+                    type="button"
+                    className="link danger"
+                    onClick={() => window.confirm(`Apagar a conta “${a.name}”?`) && void run(() => api.del(`/api/accounts/${a.id}`))}
+                  >
+                    Apagar
+                  </button>
+                )}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <h3>Nova conta</h3>
+      <form
+        className="stack-tight"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const cents = start ? parseBRL(start) ?? 0 : 0;
+          void run(() => api.post('/api/accounts', { name, balanceCents: cents }), () => {
+            setName('');
+            setStart('');
+          });
+        }}
+      >
+        <label className="field">
+          Nome
+          <input value={name} maxLength={40} placeholder="Ex.: Mercado Pago" onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="field">
+          Quanto tem nela hoje (opcional)
+          <MoneyInput value={start} onChange={setStart} />
+        </label>
+        <button type="submit" className="btn primary wide" disabled={busy || !name.trim()}>
+          Criar conta
+        </button>
+      </form>
+
+      {items.length > 1 && (
+        <>
+          <h3>Transferir entre contas</h3>
+          <p className="small muted">Mover dinheiro entre as suas contas não conta como gasto nem como entrada.</p>
+          <form
+            className="stack-tight"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const cents = parseBRL(amount);
+              if (!cents) return setError('Informe um valor maior que zero.');
+              void run(
+                () => api.post('/api/transfers', { fromId: from || items[0]!.id, toId: to || items[1]!.id, amountCents: cents, occurredOn: todayISO(), note: note || undefined }),
+                () => {
+                  setAmount('');
+                  setNote('');
+                },
+              );
+            }}
+          >
+            <label className="field">
+              De
+              <select value={from || items[0]!.id} onChange={(e) => setFrom(e.target.value)}>
+                {items.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Para
+              <select value={to || items[1]!.id} onChange={(e) => setTo(e.target.value)}>
+                {items.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Valor
+              <MoneyInput value={amount} onChange={setAmount} />
+            </label>
+            <label className="field">
+              Observação (opcional)
+              <input value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} />
+            </label>
+            <button type="submit" className="btn primary wide" disabled={busy}>
+              Transferir
+            </button>
+          </form>
+        </>
+      )}
+
+      {(trs.data?.items.length ?? 0) > 0 && (
+        <>
+          <h3>Últimas transferências</h3>
+          <ul className="list">
+            {trs.data!.items.map((t) => (
+              <li key={t.id} className="row">
+                <span className="grow">
+                  <span>
+                    {nameOf(t.fromId)} → {nameOf(t.toId)}
+                  </span>
+                  <span className="small muted">
+                    {dayMonth(t.occurredOn)}
+                    {t.note ? ` · ${t.note}` : ''}
+                  </span>
+                </span>
+                <span>{formatBRL(t.amountCents)}</span>
+                <button type="button" className="link danger" onClick={() => void run(() => api.del(`/api/transfers/${t.id}`))}>
+                  Desfazer
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}

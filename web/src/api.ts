@@ -273,6 +273,10 @@ const MESSAGES: Record<string, string> = {
   installment_not_pending: 'Essa parcela já foi paga ou cancelada.',
   category_exists: 'Já existe uma categoria com esse nome.',
   category_has_children: 'Apague ou mova as subcategorias antes.',
+  account_has_activity: 'Esta conta já tem lançamentos ou transferências, então não dá para apagar.',
+  account_is_default: 'Esta é a conta principal e não pode ser apagada.',
+  too_many_accounts: 'Você chegou ao limite de contas.',
+  same_account: 'Escolha duas contas diferentes.',
   no_category: 'Escolha uma categoria primeiro.',
   description_too_short: 'A descrição é curta demais para virar regra.',
   contract_canceled: 'Esse contrato foi cancelado.',
@@ -347,4 +351,25 @@ export interface RecurringSuggestion {
 export interface BalanceData {
   balanceCents: number;
   asOf: string;
+}
+
+export interface Account {
+  id: string;
+  name: string;
+  balanceCents: number;
+  isDefault: boolean;
+  canDelete: boolean;
+}
+export interface AccountsData {
+  items: Account[];
+  totalCents: number;
+  asOf: string;
+}
+export interface TransferRow {
+  id: string;
+  fromId: string;
+  toId: string;
+  amountCents: number;
+  occurredOn: string;
+  note: string | null;
 }
