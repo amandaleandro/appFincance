@@ -18,6 +18,8 @@ import { contractRoutes } from './routes/contracts.js';
 import { goalRoutes } from './routes/goals.js';
 import { importRoutes } from './routes/imports.js';
 import { investmentRoutes } from './routes/investments.js';
+import type { Sender } from './lib/push.js';
+import { pushRoutes } from './routes/push.js';
 import { calendarPublicRoutes, calendarRoutes } from './routes/calendar.js';
 import { walletAccountRoutes } from './routes/accounts.js';
 import { balanceRoutes } from './routes/balance.js';
@@ -34,6 +36,8 @@ export interface BuildOptions {
   database: Database;
   /** Pasta do build do frontend (web/dist). Se existir, é servida na mesma origem. */
   webRoot?: string;
+  /** Só para testes: troca o envio real de notificações. */
+  pushSender?: Sender;
 }
 
 const PG_ERRORS: Record<string, [number, string]> = {
@@ -42,7 +46,7 @@ const PG_ERRORS: Record<string, [number, string]> = {
   '23514': [422, 'constraint_violation'],
 };
 
-export async function buildApp({ config, database, webRoot }: BuildOptions) {
+export async function buildApp({ config, database, webRoot, pushSender }: BuildOptions) {
   const isProd = config.NODE_ENV === 'production';
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: 'info', redact: ['req.headers.cookie', 'req.headers.authorization'] },
@@ -128,6 +132,7 @@ export async function buildApp({ config, database, webRoot }: BuildOptions) {
     await scope.register(balanceRoutes);
     await scope.register(walletAccountRoutes);
     await scope.register(calendarRoutes);
+    await scope.register(pushRoutes, { sender: pushSender });
     await scope.register(categoryRuleRoutes);
   });
 

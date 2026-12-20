@@ -231,3 +231,17 @@ export const transfers = pgTable('transfers', {
   note: text('note'),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
+
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  endpoint: text('endpoint').notNull(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const pushSent = pgTable('push_sent', {
+  userId: uuid('user_id').notNull(),
+  sentOn: date('sent_on', { mode: 'string' }).notNull(),
+});

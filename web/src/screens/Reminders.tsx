@@ -75,10 +75,125 @@ function CalendarLink() {
   );
 }
 
+function urlBase64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
+  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  const out = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const standalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+
+function PushReminders() {
+  const status = useLoad(() => api.get<{ devices: number }>('/api/push/status'), []);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [info, setInfo] = useState<string>();
+  const [here, setHere] = useState<boolean>();
+
+  // este aparelho já está inscrito?
+  useLoad(async () => {
+    if (!supported()) return null;
+    const reg = await navigator.serviceWorker.ready;
+    setHere(!!(await reg.pushManager.getSubscription()));
+    return null;
+  }, []);
+
+  async function enable() {
+    setBusy(true);
+    setError(undefined);
+    setInfo(undefined);
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') throw new Error('As notificações não foram permitidas. Ajustes › Notificações › Finanças.');
+      const { publicKey } = await api.get<{ publicKey: string }>('/api/push/key');
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToBytes(publicKey) }));
+      const json = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+      await api.post('/api/push/subscribe', { endpoint: json.endpoint, keys: json.keys });
+      setHere(true);
+      setInfo('Pronto! Vou avisar de manhã quando houver conta vencendo.');
+      status.reload();
+    } catch (err) {
+      setError(err instanceof Error && !('status' in err) ? err.message : errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function disable() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        await api.del('/api/push/subscribe', { endpoint: sub.endpoint });
+        await sub.unsubscribe();
+      }
+      setHere(false);
+      setInfo(undefined);
+      status.reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function test() {
+    setBusy(true);
+    setError(undefined);
+    setInfo(undefined);
+    try {
+      await api.post('/api/push/test', {});
+      setInfo('Enviei um teste. Ele deve aparecer em instantes.');
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card stack-tight">
+      <strong>Aviso de conta vencendo</strong>
+      <p className="small muted">
+        Uma notificação por dia, por volta das 9h, quando houver conta a pagar vencendo hoje, amanhã ou atrasada há poucos dias. Sem aviso nos dias sem nada para pagar.
+      </p>
+      {!supported() || !standalone() ? (
+        <p className="small">
+          No iPhone, as notificações só funcionam com o app instalado: no Safari, toque em Compartilhar › Adicionar à Tela de Início, abra o app por esse ícone e volte aqui. Precisa do iOS 16.4 ou mais novo.
+        </p>
+      ) : (
+        <>
+          <ErrorNote message={error ?? status.error} />
+          {info && <p className="small ok" role="status">{info}</p>}
+          {here ? (
+            <>
+              <button type="button" className="btn" disabled={busy} onClick={() => void test()}>
+                Enviar uma notificação de teste
+              </button>
+              <button type="button" className="link danger" disabled={busy} onClick={() => void disable()}>
+                Desligar neste aparelho
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn primary wide" disabled={busy || here === undefined} onClick={() => void enable()}>
+              Ligar os avisos neste aparelho
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function Reminders() {
   return (
     <>
       <h2>Lembretes e calendário</h2>
+      <PushReminders />
       <CalendarLink />
     </>
   );

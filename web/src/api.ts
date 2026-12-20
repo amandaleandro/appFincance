@@ -277,6 +277,8 @@ const MESSAGES: Record<string, string> = {
   account_is_default: 'Esta é a conta principal e não pode ser apagada.',
   too_many_accounts: 'Você chegou ao limite de contas.',
   same_account: 'Escolha duas contas diferentes.',
+  no_push_device: 'Ligue os avisos neste aparelho primeiro.',
+  push_failed: 'Não consegui enviar agora. Tente de novo em instantes.',
   no_category: 'Escolha uma categoria primeiro.',
   description_too_short: 'A descrição é curta demais para virar regra.',
   contract_canceled: 'Esse contrato foi cancelado.',

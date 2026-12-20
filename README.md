@@ -183,3 +183,9 @@ O Painel mostra o **saldo na conta**: saldo de partida + entradas − saídas �
 - **Backups criptografados** (`backup.sh`): AES-256, chave em `/root/.appfin-backup.key` (criada na primeira execução; guarde uma cópia fora da VPS). Cada backup é aberto e conferido antes de ser aceito. `bash backup.sh --check ARQ` testa um arquivo; `--restore ARQ` restaura. Cópia para fora da VPS: `APPFIN_BACKUP_REMOTE="usuario@servidor:/pasta"` (scp por chave SSH).
 - **VPS** (`harden-vps.sh`): firewall (22, 80, 443), fail2ban, atualizações de segurança automáticas e, opcionalmente, SSH só por chave.
 - **Contêiner**: `no-new-privileges`, sem capacidades extras, limite de processos e memória; banco sem porta publicada.
+
+## Contas, calendário e lembretes
+
+- **Várias contas** (Mais › Contas): cada conta tem saldo próprio (`/api/accounts`); transferir entre contas não conta como entrada nem saída (`/api/transfers`). Ao lançar ou importar escolhe-se a conta. Aplicações e resgates descontam/devolvem na conta principal. Migration `0014` (remove a regra de uma carteira por tipo).
+- **Calendário do iPhone** (Mais › Lembretes e calendário): link secreto `webcal` (`/api/calendar/<código>.ics`); no banco fica só o hash do código, que pode ser trocado ou desligado a qualquer hora. Migration `0015`.
+- **Avisos de vencimento** (Web Push): uma notificação por dia, depois das 9h, para contas a pagar de hoje, amanhã ou atrasadas há até 7 dias. As chaves VAPID são geradas na primeira execução e guardadas em `app_secrets`; os endereços de push aceitos são só os de Apple, Google, Mozilla e Microsoft. O agendador roda dentro do app (a cada 15 minutos) e usa a função SQL `push_due_targets`, que precisa ser criada pelo dono do banco (o `app_owner` do compose é superusuário, então ignora o RLS). No iPhone exige o app instalado na tela inicial e iOS 16.4 ou mais novo. Migration `0016`.

@@ -30,6 +30,7 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         runtimeCaching: [],
+        importScripts: ['push-sw.js'],
       },
     }),
   ],
