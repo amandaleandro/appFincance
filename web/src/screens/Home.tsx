@@ -161,7 +161,7 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
       <input
         type="search"
         className="search"
-        placeholder="Buscar por nome (ex.: padaria, Pix, mercado)"
+        placeholder="Buscar (ex.: padaria, mercado)"
         aria-label="Buscar lançamentos"
         value={q}
         onChange={(e) => setQ(e.target.value)}

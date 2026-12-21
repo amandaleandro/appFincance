@@ -24,47 +24,63 @@ export function More({ wallets, version, onChanged, session, onSession }: { wall
     return (
       <>
         <h2>Mais</h2>
+        <h3 className="menu-group">Colocar dinheiro no app</h3>
         <ul className="list">
           <li>
-            <button type="button" className="row" onClick={() => setView('savings')}>
+            <button type="button" className="row" onClick={() => setView('import')}>
               <span className="menu-icon">
-                <Icon name="down" size={20} />
+                <Icon name="upload" size={20} />
               </span>
               <span className="grow">
-                <span>Economizar</span>
-                <span className="small muted">Para onde vai o dinheiro e onde dá para cortar</span>
+                <span>Importar extrato</span>
+                <span className="small muted">Nubank ou Mercado Pago (OFX ou CSV), sem duplicar</span>
               </span>
               <Icon name="chevron" size={18} />
             </button>
           </li>
           <li>
-            <button type="button" className="row" onClick={() => setView('categories')}>
-              <span className="menu-icon">
-                <Icon name="sliders" size={20} />
-              </span>
-              <span className="grow">
-                <span>Categorias</span>
-                <span className="small muted">Categorias e subcategorias dos seus gastos</span>
-              </span>
-              <Icon name="chevron" size={18} />
-            </button>
-          </li>
-          <li>
-            <button type="button" className="row" onClick={() => setView('reports')}>
+            <button type="button" className="row" onClick={() => setView('notes')}>
               <span className="menu-icon">
                 <Icon name="doc" size={20} />
               </span>
               <span className="grow">
-                <span>Relatórios</span>
-                <span className="small muted">Mês, ano ou período, com gráficos, PDF e planilha</span>
+                <span>Colar do Notas</span>
+                <span className="small muted">Copie o texto da nota e o app lança para você</span>
               </span>
               <Icon name="chevron" size={18} />
             </button>
           </li>
           <li>
-            <button type="button" className="row" onClick={() => setView('budget')}>
+            <button type="button" className="row" onClick={() => setView('accounts')}>
               <span className="menu-icon">
                 <Icon name="wallet" size={20} />
+              </span>
+              <span className="grow">
+                <span>Contas</span>
+                <span className="small muted">Nubank, Mercado Pago… cada uma com o seu saldo</span>
+              </span>
+              <Icon name="chevron" size={18} />
+            </button>
+          </li>
+          <li>
+            <button type="button" className="row" onClick={() => setView('duplicates')}>
+              <span className="menu-icon">
+                <Icon name="copy" size={20} />
+              </span>
+              <span className="grow">
+                <span>Lançamentos repetidos</span>
+                <span className="small muted">Acha o que foi lançado à mão e também veio no extrato</span>
+              </span>
+              <Icon name="chevron" size={18} />
+            </button>
+          </li>
+        </ul>
+        <h3 className="menu-group">Planejar</h3>
+        <ul className="list">
+          <li>
+            <button type="button" className="row" onClick={() => setView('budget')}>
+              <span className="menu-icon">
+                <Icon name="sliders" size={20} />
               </span>
               <span className="grow">
                 <span>Orçamento</span>
@@ -98,61 +114,55 @@ export function More({ wallets, version, onChanged, session, onSession }: { wall
             </button>
           </li>
           <li>
+            <button type="button" className="row" onClick={() => setView('savings')}>
+              <span className="menu-icon">
+                <Icon name="down" size={20} />
+              </span>
+              <span className="grow">
+                <span>Economizar</span>
+                <span className="small muted">Para onde vai o dinheiro e onde dá para cortar</span>
+              </span>
+              <Icon name="chevron" size={18} />
+            </button>
+          </li>
+        </ul>
+        <h3 className="menu-group">Ver e organizar</h3>
+        <ul className="list">
+          <li>
+            <button type="button" className="row" onClick={() => setView('reports')}>
+              <span className="menu-icon">
+                <Icon name="chart" size={20} />
+              </span>
+              <span className="grow">
+                <span>Relatórios</span>
+                <span className="small muted">Mês, ano ou período, com gráficos, PDF e planilha</span>
+              </span>
+              <Icon name="chevron" size={18} />
+            </button>
+          </li>
+          <li>
+            <button type="button" className="row" onClick={() => setView('categories')}>
+              <span className="menu-icon">
+                <Icon name="tag" size={20} />
+              </span>
+              <span className="grow">
+                <span>Categorias</span>
+                <span className="small muted">Categorias e subcategorias dos seus gastos</span>
+              </span>
+              <Icon name="chevron" size={18} />
+            </button>
+          </li>
+        </ul>
+        <h3 className="menu-group">Ajustes e segurança</h3>
+        <ul className="list">
+          <li>
             <button type="button" className="row" onClick={() => setView('reminders')}>
               <span className="menu-icon">
-                <Icon name="doc" size={20} />
+                <Icon name="bell" size={20} />
               </span>
               <span className="grow">
                 <span>Lembretes e calendário</span>
                 <span className="small muted">Avisos de vencimento e o calendário do iPhone</span>
-              </span>
-              <Icon name="chevron" size={18} />
-            </button>
-          </li>
-          <li>
-            <button type="button" className="row" onClick={() => setView('accounts')}>
-              <span className="menu-icon">
-                <Icon name="doc" size={20} />
-              </span>
-              <span className="grow">
-                <span>Contas</span>
-                <span className="small muted">Nubank, Mercado Pago… cada uma com o seu saldo</span>
-              </span>
-              <Icon name="chevron" size={18} />
-            </button>
-          </li>
-          <li>
-            <button type="button" className="row" onClick={() => setView('duplicates')}>
-              <span className="menu-icon">
-                <Icon name="doc" size={20} />
-              </span>
-              <span className="grow">
-                <span>Lançamentos repetidos</span>
-                <span className="small muted">Acha o que foi lançado à mão e também veio no extrato</span>
-              </span>
-              <Icon name="chevron" size={18} />
-            </button>
-          </li>
-          <li>
-            <button type="button" className="row" onClick={() => setView('notes')}>
-              <span className="menu-icon">
-                <Icon name="doc" size={20} />
-              </span>
-              <span className="grow">
-                <span>Colar do Notas</span>
-                <span className="small muted">Copie o texto da nota e o app lança para você</span>
-              </span>
-              <Icon name="chevron" size={18} />
-            </button>
-          </li>
-          <li>
-            <button type="button" className="row" onClick={() => setView('import')}>
-              <span className="menu-icon">
-                <Icon name="upload" size={20} />
-              </span>
-              <span className="grow">
-                <span>Importar extrato</span>
-                <span className="small muted">Nubank ou Mercado Pago (OFX ou CSV), sem duplicar</span>
               </span>
               <Icon name="chevron" size={18} />
             </button>

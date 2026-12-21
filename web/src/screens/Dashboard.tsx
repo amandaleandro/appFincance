@@ -164,6 +164,7 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
       </section>
       <ErrorNote message={goals.error ?? invs.error ?? open.error} />
 
+      <BalanceCard version={version} />
       {showSteps && (
         <section className="card stack-tight">
           <div className="between">
@@ -189,7 +190,6 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
           </ul>
         </section>
       )}
-      <BalanceCard version={version} />
       <MonthFlow month={month} version={version} />
       {budgetAlerts.length > 0 && (
         <section className="card stack-tight" role="status">
