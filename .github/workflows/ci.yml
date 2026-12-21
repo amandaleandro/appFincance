@@ -1,0 +1,46 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci_owner_pw
+          POSTGRES_DB: appfin_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_OWNER_URL: postgres://postgres:ci_owner_pw@127.0.0.1:5432/appfin_test
+      TEST_RUNTIME_URL: postgres://app_runtime:test_runtime_pw@127.0.0.1:5432/appfin_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            api/package-lock.json
+            web/package-lock.json
+      - name: API
+        working-directory: api
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npx vitest run
+      - name: Web
+        working-directory: web
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npx vitest run
+          npx vite build

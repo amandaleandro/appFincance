@@ -233,3 +233,8 @@ Um lançamento digitado (ou colado do Notas) que repete um do extrato (mesma con
 ## Desfazer ao apagar
 
 Ao apagar um lançamento, ele some da lista e aparece "Desfazer" por 6 segundos. Só depois disso o app chama a API para apagar de verdade. Se a pessoa sair da tela ou fechar o app, a exclusão é feita na hora. O Resumo para o contador já existe em Relatórios (escolher o período e "Salvar PDF").
+
+## Bloqueio de senha no banco e testes automáticos
+
+- As tentativas erradas de senha ficam na tabela `login_attempts` (chave = hash do e-mail), então reiniciar o servidor não zera o bloqueio. Migração `0022`.
+- `.github/workflows/ci.yml` roda tipos, testes e build da API e do web a cada push.

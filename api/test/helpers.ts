@@ -19,7 +19,7 @@ export async function setup(overrides: Record<string, string> = {}, pushSender?:
   await runMigrations(OWNER_URL, RUNTIME_PASSWORD);
   const owner = new pg.Pool({ connectionString: OWNER_URL });
   await owner.query('truncate users cascade');
-  await owner.query('truncate webauthn_challenges, audit_log');
+  await owner.query('truncate webauthn_challenges, audit_log, login_attempts');
 
   const config = loadConfig({
     NODE_ENV: 'test',

@@ -1,8 +1,9 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { count } from 'drizzle-orm';
+import type { Db } from '../db/client.js';
 import { passkeyCredentials, sessions, users } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { HttpError } from '../lib/http.js';
@@ -25,22 +26,32 @@ const passwordSchema = z.string().min(1).max(MAX_LENGTH + 50);
 
 /**
  * Tentativas erradas por e-mail (existindo ou não, para a resposta ser a mesma). Depois de 5 erros a
- * conta espera 5 min, e dobra a cada novo erro, até 1 hora. Vale só nesta instância e zera ao reiniciar.
+ * conta espera 5 min, e dobra a cada novo erro, até 1 hora. Fica no banco, então reiniciar o servidor
+ * não zera. A chave é um hash do e-mail.
  */
 class AttemptGuard {
-  private map = new Map<string, { fails: number; until: number }>();
-  locked(key: string): boolean {
-    const e = this.map.get(key);
-    return !!e && e.until > Date.now();
+  constructor(private db: Db) {}
+  private k = (key: string) => createHash('sha256').update(key.trim().toLowerCase()).digest('hex');
+  async locked(key: string): Promise<boolean> {
+    const r = await this.db.execute(sql`select 1 from login_attempts where key = ${this.k(key)} and locked_until > now()`);
+    return r.rows.length > 0;
   }
-  fail(key: string) {
-    if (this.map.size > 10_000) this.map.delete(this.map.keys().next().value as string);
-    const fails = (this.map.get(key)?.fails ?? 0) + 1;
-    const wait = fails >= MAX_FAILS ? Math.min(5 * 2 ** (fails - MAX_FAILS), 60) * 60_000 : 0;
-    this.map.set(key, { fails, until: Date.now() + wait });
+  async fail(key: string): Promise<void> {
+    const h = this.k(key);
+    await this.db.execute(sql`
+      insert into login_attempts (key, fails, locked_until, updated_at) values (${h}, 1, null, now())
+      on conflict (key) do update set
+        fails = login_attempts.fails + 1,
+        locked_until = case
+          when login_attempts.fails + 1 >= ${MAX_FAILS}
+            then now() + make_interval(mins => least(5 * power(2, login_attempts.fails + 1 - ${MAX_FAILS}), 60)::int)
+          else null end,
+        updated_at = now()`);
+    // limpeza simples: registros parados há mais de um dia não servem mais
+    await this.db.execute(sql`delete from login_attempts where updated_at < now() - interval '1 day' and (locked_until is null or locked_until < now())`);
   }
-  ok(key: string) {
-    this.map.delete(key);
+  async ok(key: string): Promise<void> {
+    await this.db.execute(sql`delete from login_attempts where key = ${this.k(key)}`);
   }
 }
 
@@ -49,7 +60,7 @@ export async function passwordRoutes(app: FastifyInstance) {
   const { db } = database;
   const auth = makeAuthHook(app);
   const limited = { config: { rateLimit: { max: config.RATE_LIMIT_AUTH_MAX, timeWindow: '1 minute' } } };
-  const guard = new AttemptGuard();
+  const guard = new AttemptGuard(db);
 
   const publicUser = (u: { id: string; email: string; displayName: string }) => ({ id: u.id, email: u.email, displayName: u.displayName });
 
@@ -89,16 +100,16 @@ export async function passwordRoutes(app: FastifyInstance) {
   // ---------------------------------------------------------------- entrar com senha
   app.post('/api/auth/password/login', limited, async (req, reply) => {
     const body = z.object({ email: emailSchema, password: passwordSchema }).parse(req.body);
-    if (guard.locked(body.email)) throw new HttpError(429, 'too_many_attempts');
+    if (await guard.locked(body.email)) throw new HttpError(429, 'too_many_attempts');
     const [user] = await db.select().from(users).where(sql`lower(${users.email}) = ${body.email}`).limit(1);
     // sempre gasta o mesmo tempo, exista a conta ou tenha ela senha ou não
     const ok = await verifyPassword(body.password, user?.passwordHash ?? (await dummyHash()));
     if (!user || !user.passwordHash || !ok) {
-      guard.fail(body.email);
+      await guard.fail(body.email);
       await audit(database, { userId: user?.id, action: 'auth.password_failed', ip: req.ip }, req.log);
       throw new HttpError(401, 'invalid_credentials');
     }
-    guard.ok(body.email);
+    await guard.ok(body.email);
     await startSession(req, reply, user.id);
     await audit(database, { userId: user.id, action: 'auth.password_login', ip: req.ip }, req.log);
     return { user: publicUser(user) };
@@ -124,12 +135,12 @@ export async function passwordRoutes(app: FastifyInstance) {
     checkPolicy(body.password, user.email);
     if (user.passwordHash) {
       const key = `user:${user.id}`;
-      if (guard.locked(key)) throw new HttpError(429, 'too_many_attempts');
+      if (await guard.locked(key)) throw new HttpError(429, 'too_many_attempts');
       if (!body.current || !(await verifyPassword(body.current, user.passwordHash))) {
-        guard.fail(key);
+        await guard.fail(key);
         throw new HttpError(401, 'invalid_credentials');
       }
-      guard.ok(key);
+      await guard.ok(key);
     } else {
       // primeira senha de uma conta só com passkey: exige uma entrada recente, para uma sessão roubada
       // não criar uma porta de entrada permanente
@@ -151,12 +162,12 @@ export async function passwordRoutes(app: FastifyInstance) {
     const user = await currentUser(req.userId);
     if (!user.passwordHash) throw new HttpError(409, 'no_password');
     const key = `user:${user.id}`;
-    if (guard.locked(key)) throw new HttpError(429, 'too_many_attempts');
+    if (await guard.locked(key)) throw new HttpError(429, 'too_many_attempts');
     if (!(await verifyPassword(body.current, user.passwordHash))) {
-      guard.fail(key);
+      await guard.fail(key);
       throw new HttpError(401, 'invalid_credentials');
     }
-    guard.ok(key);
+    await guard.ok(key);
     const [{ n } = { n: 0 }] = await db.select({ n: count() }).from(passkeyCredentials).where(eq(passkeyCredentials.userId, user.id));
     if (n === 0) throw new HttpError(409, 'no_passkey');
     await db.update(users).set({ passwordHash: null }).where(eq(users.id, user.id));

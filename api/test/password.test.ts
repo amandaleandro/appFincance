@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { passwordProblem } from '../src/lib/password.js';
 import { passkeyCredentials } from '../src/db/schema.js';
@@ -58,6 +59,17 @@ describe('login com e-mail e senha', () => {
     }
     const locked = await ctx.call('POST', '/api/auth/password/login', { body: { email: 'pw3@example.com', password: GOOD } });
     expect(locked.status).toBe(429);
+    // o bloqueio fica no banco (sobrevive a reinício) e não guarda o e-mail em claro
+    const key = createHash('sha256').update('pw3@example.com').digest('hex');
+    const rows = (await ctx.owner.query('select key, fails from login_attempts where key = $1', [key])).rows as { key: string; fails: number }[];
+    expect(rows).toHaveLength(1);
+    expect((await ctx.owner.query("select 1 from login_attempts where key like '%@%'")).rows).toHaveLength(0);
+    expect(rows[0]!.fails).toBe(5);
+    // e entrar certo depois do bloqueio expirar zera a contagem
+    await ctx.owner.query("update login_attempts set locked_until = now() - interval '1 minute'");
+    const again = await ctx.call('POST', '/api/auth/password/login', { body: { email: 'pw3@example.com', password: GOOD } });
+    expect(again.status).toBe(200);
+    expect((await ctx.owner.query('select 1 from login_attempts where key = $1', [key])).rows).toHaveLength(0);
   });
 
   it('conta só com passkey cria senha com entrada recente, troca e remove', async () => {
