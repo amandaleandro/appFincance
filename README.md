@@ -229,3 +229,7 @@ Um lançamento digitado (ou colado do Notas) que repete um do extrato (mesma con
 
 - Em Lançamentos há uma busca por nome (`GET /api/transactions/search?q=`) que procura em todos os meses, até 100 resultados.
 - O Painel mostra "Primeiros passos" para quem ainda não colocou lançamentos, vencimentos ou metas. Dá para esconder; some sozinho quando tudo estiver feito.
+
+## Desfazer ao apagar
+
+Ao apagar um lançamento, ele some da lista e aparece "Desfazer" por 6 segundos. Só depois disso o app chama a API para apagar de verdade. Se a pessoa sair da tela ou fechar o app, a exclusão é feita na hora. O Resumo para o contador já existe em Relatórios (escolher o período e "Salvar PDF").

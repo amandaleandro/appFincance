@@ -1,5 +1,5 @@
 import { EditTx } from './EditTx';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage, type Budget, type Category, type OpenInstallments, type Summary, type Tx, type Wallet } from '../api';
 import { categoryColor } from '../charts';
 import { BalanceCard } from './BalanceCard';
@@ -40,15 +40,62 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
     return (c?.parentId ? categories.find((x) => x.id === c.parentId) : c)?.name;
   };
 
-  async function remove(id: string) {
+  // Apagar com "Desfazer": o lançamento some da lista na hora, mas só é apagado de verdade depois de alguns segundos.
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [undoId, setUndoId] = useState<string | null>(null);
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  const commit = useCallback(
+    async (id: string) => {
+      timers.current.delete(id);
+      try {
+        await api.del(`/api/transactions/${id}`);
+        onChanged();
+      } catch (err) {
+        setError(errorMessage(err));
+      } finally {
+        setHidden((h) => h.filter((x) => x !== id));
+        setUndoId((u) => (u === id ? null : u));
+      }
+    },
+    [onChanged],
+  );
+
+  useEffect(() => {
+    const map = timers.current;
+    // Se a pessoa sair da tela ou fechar o app, o que ela mandou apagar é apagado na hora.
+    const flush = () => {
+      for (const [id, t] of map) {
+        clearTimeout(t);
+        void api.del(`/api/transactions/${id}`).catch(() => undefined);
+      }
+      map.clear();
+    };
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []);
+
+  function remove(id: string) {
     setError(undefined);
-    try {
-      await api.del(`/api/transactions/${id}`);
-      setOpenId(null);
-      onChanged();
-    } catch (err) {
-      setError(errorMessage(err));
-    }
+    setOpenId(null);
+    setHidden((h) => [...h, id]);
+    setUndoId(id);
+    timers.current.set(
+      id,
+      setTimeout(() => void commit(id), 6000),
+    );
+  }
+
+  function undo() {
+    if (!undoId) return;
+    const t = timers.current.get(undoId);
+    if (t) clearTimeout(t);
+    timers.current.delete(undoId);
+    setHidden((h) => h.filter((x) => x !== undoId));
+    setUndoId(null);
   }
 
   const s = summary.data;
@@ -132,7 +179,7 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
         </div>
       )}
       <ul className="list">
-        {(searching ? found.data?.items : txs.data?.items)?.map((t) => (
+        {(searching ? found.data?.items : txs.data?.items)?.filter((t) => !hidden.includes(t.id)).map((t) => (
           <li key={t.id}>
             <button type="button" className="row" onClick={() => setOpenId(openId === t.id ? null : t.id)}>
               <span className={t.kind === 'income' ? 'badge tone-in' : 'badge tone-out'}>
@@ -157,12 +204,20 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
                   setOpenId(null);
                   onChanged();
                 }}
-                onDelete={() => void remove(t.id)}
+                onDelete={() => remove(t.id)}
               />
             )}
           </li>
         ))}
       </ul>
+      {undoId && (
+        <div className="undo-toast" role="status">
+          <span>Lançamento apagado.</span>
+          <button type="button" className="link" onClick={undo}>
+            Desfazer
+          </button>
+        </div>
+      )}
     </>
   );
 }
