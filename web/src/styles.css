@@ -1101,3 +1101,132 @@ input.search {
 .undo-toast { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 30; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: #1f2937; color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
 .undo-toast .link { color: #93c5fd; font-weight: 600; }
 h3.menu-group { margin: 1.4rem 0 0.5rem; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+
+/* ===== Visual de app financeiro ===== */
+:root {
+  --bg: #f2f5f4;
+  --line: #e5eae9;
+  --radius: 18px;
+  --shadow: 0 1px 2px rgb(11 59 56 / 0.04), 0 6px 18px rgb(11 59 56 / 0.05);
+  --deep: #0b3b38;
+  --mint: #7ee7d3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1011;
+    --card: #141a1c;
+    --line: #232b2e;
+    --deep: #0f4e49;
+  }
+}
+.card, .list { border-color: transparent; }
+.big, .amount, .hero-value, .balance-value { font-variant-numeric: tabular-nums; }
+
+/* Cartão de saldo: o ponto forte da tela */
+.balance-hero {
+  position: relative;
+  overflow: hidden;
+  margin: 0.6rem 0;
+  padding: 1.15rem 1.2rem 1.1rem;
+  border-radius: 22px;
+  color: #fff;
+  background: radial-gradient(120% 140% at 100% 0%, #14706a 0%, var(--deep) 55%, #072a28 100%);
+  box-shadow: 0 10px 28px rgb(11 59 56 / 0.28);
+}
+.balance-hero::after {
+  content: '';
+  position: absolute;
+  right: -48px;
+  top: -48px;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  border: 26px solid rgb(126 231 211 / 0.09);
+  pointer-events: none;
+}
+.balance-value {
+  display: block;
+  font-size: 2.35rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  margin: 0.2rem 0 0.1rem;
+}
+.balance-hero .muted, .balance-hero .small { color: rgb(255 255 255 / 0.72); }
+.balance-hero .link { color: var(--mint); font-weight: 600; }
+.balance-hero .danger { color: #ffb4ab; }
+.balance-hero .btn.primary { background: var(--mint); color: #06302c; }
+.balance-hero .field { color: rgb(255 255 255 / 0.85); }
+.balance-hero ul.plain { border-top: 1px solid rgb(255 255 255 / 0.14); padding-top: 0.6rem; margin-top: 0.3rem; }
+
+/* Frase do dia: discreta, para não competir com o saldo */
+.hero.calm {
+  background: var(--brand-soft);
+  color: var(--ink);
+  box-shadow: none;
+  padding: 0.85rem 1rem;
+}
+.hero.calm .hero-label, .hero.calm .hero-sub { opacity: 1; color: var(--muted); }
+.hero.calm .link { color: var(--brand); }
+.hero.calm .quote { font-size: 1rem; font-weight: 600; margin: 0.25rem 0; }
+
+/* Lista agrupada por dia, com avatar */
+.day-group { margin-top: 0.9rem; }
+.day-head { margin: 0 0 0.4rem 0.25rem; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.avatar {
+  --c: #64748b;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, var(--card));
+}
+.avatar.in { --c: var(--ok); }
+.avatar.sw0 { --c: #0f766e; }
+.avatar.sw1 { --c: #3b82f6; }
+.avatar.sw2 { --c: #d97706; }
+.avatar.sw3 { --c: #d4574a; }
+.avatar.sw4 { --c: #8b5cf6; }
+.avatar.sw5 { --c: #ec4899; }
+.avatar.sw6 { --c: #64748b; }
+.avatar.sw7 { --c: #65a30d; }
+.row .amount { font-size: 1rem; }
+
+/* Barra inferior translúcida */
+.tabbar {
+  background: color-mix(in srgb, var(--card) 86%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border-top-color: var(--line);
+}
+.tabbar button { position: relative; }
+.tabbar button.active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 28px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--brand);
+}
+.fab { box-shadow: 0 8px 22px rgb(15 118 110 / 0.4); }
+
+/* Resumo do mês: claro, para não competir com o cartão de saldo */
+.hero.month, .hero.month.negative {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.hero.month .hero-label, .hero.month .hero-sub { color: var(--muted); opacity: 1; }
+.hero.month .hero-value { font-size: 2rem; }
+.hero.month.negative .hero-value { color: var(--danger); }
+.hero.month .hero-split { border-top-color: var(--line); }
+.hero.month .hero-split strong { color: var(--ink); }
+.hero.month .in-dot { background: var(--ok); }
+.hero.month .out-dot { background: #e5484d; }
+.card > .between > h3, section.card > .between > h3 { margin: 0; font-size: 1.05rem; }

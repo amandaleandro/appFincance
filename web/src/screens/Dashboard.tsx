@@ -100,9 +100,9 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
     }
   };
   const steps: { label: string; done: boolean; cta: string; go: 'installments' | 'more' }[] = [
-    { label: 'Colocar seus gastos e ganhos (importe o extrato ou toque no +)', done: Boolean(rep.data?.byMonth.some((m) => m.incomeCents > 0 || m.expenseCents > 0)), cta: 'Importar extrato', go: 'more' },
-    { label: 'Cadastrar uma conta a pagar ou a receber', done: (open.data?.items.length ?? 0) > 0, cta: 'Abrir Vencimentos', go: 'installments' },
-    { label: 'Criar uma meta (algo que você quer juntar)', done: (goals.data?.items.length ?? 0) > 0, cta: 'Criar meta', go: 'more' },
+    { label: 'Colocar seus gastos e ganhos (importe o extrato ou toque no +)', done: Boolean(rep.data?.byMonth.some((m) => m.incomeCents > 0 || m.expenseCents > 0)), cta: 'Importar', go: 'more' },
+    { label: 'Cadastrar uma conta a pagar ou a receber', done: (open.data?.items.length ?? 0) > 0, cta: 'Abrir', go: 'installments' },
+    { label: 'Criar uma meta (algo que você quer juntar)', done: (goals.data?.items.length ?? 0) > 0, cta: 'Criar', go: 'more' },
   ];
   const loadedAll = Boolean(rep.data && open.data && goals.data);
   const showSteps = loadedAll && !stepsHidden && steps.some((st) => !st.done);

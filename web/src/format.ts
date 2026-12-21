@@ -102,3 +102,18 @@ export function shortMonth(month: string): string {
   const [y, m] = month.split('-').map(Number) as [number, number];
   return new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
 }
+
+const WEEK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const isoLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** "Hoje", "Ontem" ou "sex, 05 dez" para agrupar a lista por dia. */
+export function dayLabel(iso: string, now: Date = new Date()): string {
+  if (iso === isoLocal(now)) return 'Hoje';
+  const y = new Date(now);
+  y.setDate(y.getDate() - 1);
+  if (iso === isoLocal(y)) return 'Ontem';
+  const [yy, mm, dd] = iso.split('-').map(Number) as [number, number, number];
+  const d = new Date(yy, mm - 1, dd);
+  return `${WEEK[d.getDay()]}, ${String(dd).padStart(2, '0')} ${MONTHS[mm - 1]}`;
+}

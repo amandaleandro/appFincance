@@ -5,7 +5,7 @@ import { categoryColor } from '../charts';
 import { BalanceCard } from './BalanceCard';
 import { MonthFlow } from './MonthFlow';
 import { CategorySelect, ErrorNote, Icon, MonthNav } from '../components';
-import { currentMonth, dayMonth, formatBRL } from '../format';
+import { currentMonth, dayLabel, formatBRL } from '../format';
 import { useLoad } from '../hooks';
 
 interface Props {
@@ -98,6 +98,14 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
     setUndoId(null);
   }
 
+  const visible = ((searching ? found.data?.items : txs.data?.items) ?? []).filter((t) => !hidden.includes(t.id));
+  const groups: [string, Tx[]][] = [];
+  for (const t of visible) {
+    const last = groups[groups.length - 1];
+    if (last && last[0] === t.occurredOn) last[1].push(t);
+    else groups.push([t.occurredOn, [t]]);
+  }
+
   const s = summary.data;
   const overduePay = (open.data?.items ?? []).filter((i) => i.overdue);
   const overdueOut = overduePay.filter((i) => i.direction === 'payable').reduce((n, i) => n + i.amountCents, 0);
@@ -110,7 +118,7 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
       <MonthNav month={month} onChange={onMonth} />
       <ErrorNote message={summary.error ?? txs.error ?? error} />
 
-      <section className={totalIncome - totalExpense < 0 ? 'hero negative' : 'hero'}>
+      <section className={totalIncome - totalExpense < 0 ? 'hero month negative' : 'hero month'}>
         <div className="hero-label">{totalIncome - totalExpense < 0 ? 'Faltou no mês' : 'Sobrou no mês'}</div>
         <div className="hero-value">{formatBRL(Math.abs(totalIncome - totalExpense))}</div>
         <div className="hero-split">
@@ -178,38 +186,42 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
           <p className="small muted">Toque no + para registrar uma entrada ou um gasto.</p>
         </div>
       )}
-      <ul className="list">
-        {(searching ? found.data?.items : txs.data?.items)?.filter((t) => !hidden.includes(t.id)).map((t) => (
-          <li key={t.id}>
-            <button type="button" className="row" onClick={() => setOpenId(openId === t.id ? null : t.id)}>
-              <span className={t.kind === 'income' ? 'badge tone-in' : 'badge tone-out'}>
-                <Icon name={t.kind === 'income' ? 'down' : 'up'} size={18} />
-              </span>
-              <span className="grow">
-                <span>{t.description || categoryName(t.categoryId) || (t.kind === 'income' ? 'Entrada' : 'Saída')}</span>
-                <span className="small muted">
-                  {t.categoryId && <span className={`dot ${categoryColor(rootName(t.categoryId))}`} />}
-                  {[dayMonth(t.occurredOn), categoryName(t.categoryId)].filter(Boolean).join(' · ')}
-                </span>
-              </span>
-              <span className={t.kind === 'income' ? 'ok amount' : 'amount'}>
-                {t.kind === 'income' ? '+' : '−'} {formatBRL(t.amountCents)}
-              </span>
-            </button>
-            {openId === t.id && (
-              <EditTx
-                tx={t}
-                categories={categories}
-                onSaved={() => {
-                  setOpenId(null);
-                  onChanged();
-                }}
-                onDelete={() => remove(t.id)}
-              />
-            )}
-          </li>
-        ))}
-      </ul>
+      {groups.map(([day, items]) => (
+        <div key={day} className="day-group">
+          <h3 className="day-head">{dayLabel(day)}</h3>
+          <ul className="list">
+            {items.map((t) => (
+              <li key={t.id}>
+                <button type="button" className="row" onClick={() => setOpenId(openId === t.id ? null : t.id)}>
+                  <span className={`avatar ${t.kind === 'income' ? 'in' : categoryColor(rootName(t.categoryId))}`} aria-hidden="true">
+                    {(t.description || categoryName(t.categoryId) || (t.kind === 'income' ? 'E' : 'S')).trim().charAt(0).toUpperCase()}
+                  </span>
+                  <span className="grow">
+                    <span>{t.description || categoryName(t.categoryId) || (t.kind === 'income' ? 'Entrada' : 'Saída')}</span>
+                    <span className="small muted">
+                      {categoryName(t.categoryId) ?? (t.kind === 'income' ? 'Entrada' : 'Sem categoria')}
+                    </span>
+                  </span>
+                  <span className={t.kind === 'income' ? 'ok amount' : 'amount'}>
+                    {t.kind === 'income' ? '+' : '−'} {formatBRL(t.amountCents)}
+                  </span>
+                </button>
+                {openId === t.id && (
+                  <EditTx
+                    tx={t}
+                    categories={categories}
+                    onSaved={() => {
+                      setOpenId(null);
+                      onChanged();
+                    }}
+                    onDelete={() => remove(t.id)}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
       {undoId && (
         <div className="undo-toast" role="status">
           <span>Lançamento apagado.</span>

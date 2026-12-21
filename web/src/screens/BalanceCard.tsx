@@ -65,7 +65,7 @@ export function BalanceCard({ version }: { version: number }) {
 
   const total = acc.data?.totalCents;
   return (
-    <section className="card stack-tight">
+    <section className="balance-hero stack-tight">
       <div className="between">
         <span className="small muted">{many ? 'Dinheiro que você tem agora (todas as contas)' : 'Dinheiro na conta agora'}</span>
         {!many && items[0] && (
@@ -75,7 +75,7 @@ export function BalanceCard({ version }: { version: number }) {
         )}
 
       </div>
-      <strong className={`big${total !== undefined && total < 0 ? ' danger' : ''}`}>{total !== undefined ? formatBRL(total) : '…'}</strong>
+      <strong className={`balance-value${total !== undefined && total < 0 ? ' danger' : ''}`}>{total !== undefined ? formatBRL(total) : '…'}</strong>
       <ErrorNote message={acc.error} />
       {!many && !editId && <span className="small muted">Soma o que você lançou ou importou. Se não bater com o banco, toque em “Acertar saldo”.</span>}
       {!many && editId && form(editId)}
