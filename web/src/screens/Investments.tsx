@@ -37,10 +37,10 @@ export function Investments({ wallets }: { wallets: Wallet[] }) {
       )}
 
       {data.data && active.length > 0 && (
-        <section className="hero calm">
-          <div className="hero-label">Total investido</div>
-          <div className="hero-value">{formatBRL(data.data.total.valueCents)}</div>
-          <div className="hero-sub">Aplicado (líquido): {formatBRL(data.data.total.investedCents)}</div>
+        <section className="balance-hero stack-tight">
+          <span className="small muted">Total investido</span>
+          <strong className="balance-value">{formatBRL(data.data.total.valueCents)}</strong>
+          <span className="small muted">Aplicado (líquido): {formatBRL(data.data.total.investedCents)}</span>
         </section>
       )}
       {data.data && items.length === 0 && !adding && <p className="muted">Nenhum investimento ainda.</p>}
@@ -114,11 +114,14 @@ function InvestmentRow({ inv, wallets, onChanged }: { inv: Investment; wallets: 
           <span className="small muted">
             {inv.kind ? `${inv.kind} · ` : ''}aplicado {formatBRL(inv.investedCents)}
           </span>
-          <span className="small muted">
-            {inv.yieldCents === null
-              ? 'Informe o valor de hoje para ver o rendimento'
-              : `${inv.yieldCents >= 0 ? 'Rendeu' : 'Perdeu'} ${formatBRL(Math.abs(inv.yieldCents))}${inv.currentOn ? ` (em ${dayMonth(inv.currentOn)})` : ''}`}
-          </span>
+          {inv.yieldCents === null ? (
+            <span className="small muted">Informe o valor de hoje para ver o rendimento</span>
+          ) : (
+            <span className={`yield-chip ${inv.yieldCents >= 0 ? 'up' : 'down'}`}>
+              {inv.yieldCents >= 0 ? '▲ Rendeu' : '▼ Perdeu'} {formatBRL(Math.abs(inv.yieldCents))}
+              {inv.currentOn ? ` · em ${dayMonth(inv.currentOn)}` : ''}
+            </span>
+          )}
         </span>
         <span className="amount">{formatBRL(inv.valueCents)}</span>
       </div>

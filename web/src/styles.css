@@ -1341,3 +1341,13 @@ input.search { border-radius: 16px; }
 .goal-hint { padding: 0.1rem 1rem 0.2rem; margin: 0; }
 .goal-top .grow { flex: 1; }
 .due-chip { white-space: nowrap; display: inline-block; }
+
+/* Orçamento */
+.goal-pct.over { background: #fde8eb; color: var(--danger); }
+@media (prefers-color-scheme: dark) { .goal-pct.over { background: #3a1820; } }
+
+/* Investimentos */
+.yield-chip { align-self: flex-start; margin-top: 0.25rem; font-size: 0.82rem; font-weight: 600; border-radius: 999px; padding: 0.15rem 0.6rem; font-variant-numeric: tabular-nums; }
+.yield-chip.up { background: var(--brand-soft); color: var(--ok); }
+.yield-chip.down { background: #fde8eb; color: var(--danger); }
+@media (prefers-color-scheme: dark) { .yield-chip.down { background: #3a1820; } }
