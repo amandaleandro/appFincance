@@ -1276,3 +1276,13 @@ input.search { border-radius: 16px; }
   .day-group { animation: fade-up 0.35s ease-out both; }
   @keyframes fade-up { from { transform: translateY(8px); opacity: 0; } }
 }
+
+/* Indicações e apoio */
+.notice { background: var(--brand-soft); border-radius: 16px; padding: 0.75rem 0.9rem; margin: 0.5rem 0 0.9rem; }
+.partner { display: flex; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem; }
+.partner .grow { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.partner .tag { align-self: flex-start; font-size: 0.72rem; font-weight: 600; color: var(--brand); background: var(--brand-soft); border-radius: 999px; padding: 0.1rem 0.55rem; }
+.partner .btn { flex: none; text-decoration: none; }
+.pix-key { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
+.pix-key code { word-break: break-all; font-size: 0.9rem; }
+.card.stack-tight > h3 { margin: 0; }

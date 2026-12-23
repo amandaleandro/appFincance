@@ -20,6 +20,7 @@ const PATHS: Record<string, ReactNode> = {
   copy: <path d="M9 9h10v11H9zM5 15V4h10" />,
   chart: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
   tag: <path d="M3 12V4h8l10 10-8 8zM7.5 8h.01" />,
+  heart: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />,
   chevron: <path d="M9 6l6 6-6 6" />,
   up: <path d="M12 19V5M6 11l6-6 6 6" />,
   down: <path d="M12 5v14M6 13l6 6 6-6" />,
