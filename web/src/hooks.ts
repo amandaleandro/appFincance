@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { errorMessage } from './api';
 
 interface LoadState<T> {
@@ -26,4 +26,33 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): LoadState<T
   }, [...deps, tick]);
 
   return { ...state, reload };
+}
+
+/** Faz um número "contar" até o valor novo. Sem animação para quem pediu menos movimento. */
+export function useCountUp(target: number | undefined, ms = 800): number | undefined {
+  const [shown, setShown] = useState<number | undefined>(undefined);
+  const from = useRef(0);
+  useEffect(() => {
+    if (target === undefined) return;
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) {
+      setShown(target);
+      from.current = target;
+      return;
+    }
+    const start = from.current;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - t0) / ms);
+      const eased = 1 - Math.pow(1 - k, 3);
+      const v = Math.round(start + (target - start) * eased);
+      setShown(v);
+      from.current = v;
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return shown;
 }
