@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api, errorMessage, type AccountsData, type Category, type OpenInstallment, type OpenInstallments } from '../api';
 import { CategorySelect, chosenAccountId, ErrorNote, Icon, MoneyInput } from '../components';
-import { dayMonth, formatBRL, monthLabel, parseBRL, todayISO } from '../format';
+import { dayMonth, formatBRL, monthLabel, parseBRL, todayISO, daysFromToday, dueLabel } from '../format';
 import { useLoad } from '../hooks';
 
 export function Installments({ version, onChanged }: { version: number; onChanged: () => void }) {
@@ -38,8 +38,9 @@ export function Installments({ version, onChanged }: { version: number; onChange
   const overduePay = sumOf('payable', true);
   const overdueReceive = sumOf('receivable', true);
   const overdue = items.filter((i) => i.overdue);
+  const soon = items.filter((x) => !x.overdue && daysFromToday(x.dueOn) <= 7);
   const byMonth = new Map<string, OpenInstallment[]>();
-  for (const i of items.filter((x) => !x.overdue)) {
+  for (const i of items.filter((x) => !x.overdue && daysFromToday(x.dueOn) > 7)) {
     const m = i.dueOn.slice(0, 7);
     byMonth.set(m, [...(byMonth.get(m) ?? []), i]);
   }
@@ -57,6 +58,9 @@ export function Installments({ version, onChanged }: { version: number; onChange
             <span className={i.overdue ? 'small danger' : 'small muted'}>
               {i.totalCount > 1 ? `Parcela ${i.number} de ${i.totalCount} · ` : ''}
               {i.overdue ? 'venceu' : 'vence'} {dayMonth(i.dueOn)}
+              {daysFromToday(i.dueOn) <= 7 && (
+                <span className={`due-chip${i.overdue ? ' late' : daysFromToday(i.dueOn) <= 1 ? ' hot' : ''}`}>{dueLabel(daysFromToday(i.dueOn))}</span>
+              )}
             </span>
           </span>
           <span className={incoming ? 'amount in' : 'amount'}>{formatBRL(i.amountCents)}</span>
@@ -172,14 +176,29 @@ export function Installments({ version, onChanged }: { version: number; onChange
       {view === 'calendar' && items.length > 0 && <AgendaCalendar items={items} row={row} />}
 
       {view === 'list' && overdue.length > 0 && (
-        <>
-          <h3 className="danger">Atrasadas</h3>
+        <section className="venc-group">
+          <div className="group-head danger">
+            <h3>Atrasadas</h3>
+            <span>{overdue.length}</span>
+          </div>
           <ul className="list">{overdue.map(row)}</ul>
-        </>
+        </section>
+      )}
+      {view === 'list' && soon.length > 0 && (
+        <section className="venc-group">
+          <div className="group-head">
+            <h3>Próximos 7 dias</h3>
+            <span>{formatBRL(soon.filter((i) => i.direction === 'payable').reduce((n, i) => n + i.amountCents, 0))} a pagar</span>
+          </div>
+          <ul className="list">{soon.map(row)}</ul>
+        </section>
       )}
       {view === 'list' && [...byMonth.entries()].map(([month, rows]) => (
-        <section key={month}>
-          <h3>{monthLabel(month)}</h3>
+        <section key={month} className="venc-group">
+          <div className="group-head">
+            <h3>{monthLabel(month)}</h3>
+            <span>{formatBRL(rows.filter((i) => i.direction === 'payable').reduce((n, i) => n + i.amountCents, 0))} a pagar</span>
+          </div>
           <ul className="list">{rows.map(row)}</ul>
         </section>
       ))}

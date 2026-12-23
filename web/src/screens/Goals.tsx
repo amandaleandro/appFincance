@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Goal, type GoalsData } from '../api';
-import { barClass, ErrorNote, MoneyInput } from '../components';
+import { barClass, ErrorNote, Icon, MoneyInput } from '../components';
 import { formatBRL, parseBRL, todayISO } from '../format';
 import { useLoad } from '../hooks';
 import { EditGoal } from './EditPanels';
@@ -60,8 +60,8 @@ export function Goals() {
             {plan.averageSurplusCents === null
               ? 'Sem meses fechados com lançamentos para estimar sua sobra.'
               : plan.averageSurplusCents >= plan.totalMonthlyNeededCents
-                ? `Sua sobra média é ${formatBRL(plan.averageSurplusCents)} por mês (últimos ${plan.basisMonths} mês(es)): dá para cumprir.`
-                : `Sua sobra média é ${formatBRL(plan.averageSurplusCents)} por mês (últimos ${plan.basisMonths} mês(es)): faltam ${formatBRL(plan.totalMonthlyNeededCents - plan.averageSurplusCents)} por mês. Reduza gastos ou alongue os prazos.`}
+                ? `Sua sobra média é ${formatBRL(plan.averageSurplusCents)} por mês (últimos ${plan.basisMonths} ${plan.basisMonths === 1 ? 'mês' : 'meses'}): dá para cumprir.`
+                : `Sua sobra média é ${formatBRL(plan.averageSurplusCents)} por mês (últimos ${plan.basisMonths} ${plan.basisMonths === 1 ? 'mês' : 'meses'}): faltam ${formatBRL(plan.totalMonthlyNeededCents - plan.averageSurplusCents)} por mês. Reduza gastos ou alongue os prazos.`}
           </p>
           <p className="small muted">“Sobra” é o que sobra do que você ganha depois de pagar tudo.</p>
         </section>
@@ -127,28 +127,36 @@ function GoalRow({ goal: g, onChanged, onArchive }: { goal: Goal; onChanged: () 
     }
   }
 
+  const pct = g.targetCents > 0 ? Math.min(100, Math.floor((g.savedCents / g.targetCents) * 100)) : 0;
+
   return (
-    <li>
-      <div className="row static">
-        <span className="grow">
-          <span>{g.name}</span>
-          <span className="small muted">
-            {formatBRL(g.savedCents)} de {formatBRL(g.targetCents)} · até {monthYear(g.targetDate)}
-          </span>
-          <span className="small muted">
-            {g.reached
-              ? 'Meta alcançada!'
-              : g.monthlyNeededCents === null
-                ? 'Prazo vencido'
-                : `Guardar ${formatBRL(g.monthlyNeededCents)} por mês (${g.monthsLeft} mês(es)) · neste mês ${formatBRL(g.contributedThisMonthCents)}`}
-          </span>
+    <li className="goal">
+      <div className="goal-top">
+        <span className="goal-icon" aria-hidden="true">
+          <Icon name="target" size={22} />
         </span>
+        <span className="grow">
+          <strong className="goal-name">{g.name}</strong>
+          <span className="small muted">até {monthYear(g.targetDate)}</span>
+        </span>
+        <span className={`goal-pct${g.reached ? ' done' : ''}`}>{g.reached ? 'Alcançada' : `${pct}%`}</span>
+      </div>
+      <div className="goal-money">
+        <strong>{formatBRL(g.savedCents)}</strong>
+        <span className="muted"> de {formatBRL(g.targetCents)}</span>
       </div>
       <div className="pad">
         <div className={`progress ${barClass(g.savedCents, g.targetCents)}`} role="presentation">
           <span />
         </div>
       </div>
+      <p className="goal-hint small muted">
+        {g.reached
+          ? 'Parabéns, você chegou lá!'
+          : g.monthlyNeededCents === null
+            ? 'Prazo vencido. Ajuste a data ou arquive.'
+            : `Guarde ${formatBRL(g.monthlyNeededCents)} por mês, durante ${g.monthsLeft} ${g.monthsLeft === 1 ? 'mês' : 'meses'}. Neste mês: ${formatBRL(g.contributedThisMonthCents)}.`}
+      </p>
       <ErrorNote message={error} />
       {open ? (
         <form

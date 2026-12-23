@@ -117,3 +117,20 @@ export function dayLabel(iso: string, now: Date = new Date()): string {
   const d = new Date(yy, mm - 1, dd);
   return `${WEEK[d.getDay()]}, ${String(dd).padStart(2, '0')} ${MONTHS[mm - 1]}`;
 }
+
+/** Quantos dias faltam para a data (negativo se já passou), no calendário local. */
+export function daysFromToday(iso: string, now: Date = new Date()): number {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  const a = Date.UTC(y, m - 1, d);
+  const b = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((a - b) / 86_400_000);
+}
+
+/** "hoje", "amanhã", "em 3 dias", "atrasou 2 dias". */
+export function dueLabel(days: number): string {
+  if (days === 0) return 'hoje';
+  if (days === 1) return 'amanhã';
+  if (days === -1) return 'atrasou 1 dia';
+  if (days < 0) return `atrasou ${-days} dias`;
+  return `em ${days} dias`;
+}

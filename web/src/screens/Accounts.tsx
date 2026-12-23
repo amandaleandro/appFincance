@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type AccountsData, type TransferRow } from '../api';
-import { ErrorNote, MoneyInput } from '../components';
+import { ErrorNote, Icon, MoneyInput } from '../components';
 import { dayMonth, formatBRL, parseBRL, todayISO } from '../format';
 import { useLoad } from '../hooks';
 
@@ -65,45 +65,62 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
                 </button>
               </form>
             ) : (
-              <div className="row">
-                <span className="grow">
-                  <span>{a.name}</span>
-                  {a.isDefault && <span className="small muted">Conta principal</span>}
-                  {a.benefit && (
+              <>
+                <div className="acct">
+                  <span className={`acct-icon ${a.card ? 'card' : a.benefit ? 'benefit' : 'bank'}`} aria-hidden="true">
+                    <Icon name={a.card ? 'card' : a.benefit ? 'meal' : 'wallet'} size={22} />
+                  </span>
+                  <span className="grow">
+                    <strong className="acct-name">{a.name}</strong>
                     <span className="small muted">
-                      Vale · entrou {formatBRL(a.benefit.creditedCents)} e gastou {formatBRL(a.benefit.spentCents)} neste mês
+                      {a.card
+                        ? `Cartão · fecha dia ${a.card.closingDay}, vence dia ${a.card.dueDay}`
+                        : a.benefit
+                          ? `Vale · gastou ${formatBRL(a.benefit.spentCents)} no mês`
+                          : a.isDefault
+                            ? 'Conta principal'
+                            : 'Conta'}
                     </span>
-                  )}
-                  {a.card && (
-                    <span className="small muted">
-                      Cartão · fecha dia {a.card.closingDay}, vence dia {a.card.dueDay}
-                    </span>
-                  )}
-                </span>
-                {a.card ? (
-                  <strong className={a.card.owedCents > 0 ? 'danger' : ''}>deve {formatBRL(a.card.owedCents)}</strong>
-                ) : (
-                  <strong className={a.balanceCents < 0 ? 'danger' : ''}>{formatBRL(a.balanceCents)}</strong>
-                )}
-                <button type="button" className="link" onClick={() => setRename({ id: a.id, name: a.name })}>
-                  Renomear
-                </button>
-                {a.canDelete && (
-                  <button
-                    type="button"
-                    className="link danger"
-                    onClick={() => window.confirm(`Apagar a conta “${a.name}”?`) && void run(() => api.del(`/api/accounts/${a.id}`))}
-                  >
-                    Apagar
+                  </span>
+                  <span className="acct-balance">
+                    {a.card ? (
+                      <strong className={a.card.owedCents > 0 ? 'danger' : ''}>{formatBRL(a.card.owedCents)}</strong>
+                    ) : (
+                      <strong className={a.balanceCents < 0 ? 'danger' : ''}>{formatBRL(a.balanceCents)}</strong>
+                    )}
+                    <span className="small muted">{a.card ? 'a pagar' : 'saldo'}</span>
+                  </span>
+                </div>
+                <div className="acct-actions">
+                  <button type="button" className="link" onClick={() => setRename({ id: a.id, name: a.name })}>
+                    Renomear
                   </button>
-                )}
-              </div>
+                  {a.canDelete && (
+                    <button
+                      type="button"
+                      className="link danger"
+                      onClick={() => window.confirm(`Apagar a conta “${a.name}”?`) && void run(() => api.del(`/api/accounts/${a.id}`))}
+                    >
+                      Apagar
+                    </button>
+                  )}
+                </div>
+              </>
             )}
             {a.card && rename?.id !== a.id && (
               <div className="pad stack-tight">
-                <span className="small muted">
-                  A pagar (fatura já fechada): {formatBRL(a.card.closedCents)}, vence {dayMonth(a.card.closedDueOn)}. Compras novas (fatura em aberto): {formatBRL(a.card.openCents)}, fecha {dayMonth(a.card.closesOn)}.
-                </span>
+                <div className="invoice">
+                  <div>
+                    <span className="small muted">Fatura fechada</span>
+                    <strong>{formatBRL(a.card.closedCents)}</strong>
+                    <span className="small muted">vence {dayMonth(a.card.closedDueOn)}</span>
+                  </div>
+                  <div>
+                    <span className="small muted">Em aberto</span>
+                    <strong>{formatBRL(a.card.openCents)}</strong>
+                    <span className="small muted">fecha {dayMonth(a.card.closesOn)}</span>
+                  </div>
+                </div>
                 {payFor === a.id ? (
                   <form
                     className="stack-tight"

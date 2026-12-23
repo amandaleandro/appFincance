@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Category, type Wallet } from '../api';
-import { AccountPicker, CategorySelect, chosenAccountId, ErrorNote, MoneyInput } from '../components';
+import { AccountPicker, chosenAccountId, ErrorNote, MoneyInput } from '../components';
 import { parseBRL, todayISO } from '../format';
 
 interface Props {
@@ -22,7 +22,20 @@ export function AddSheet({ wallets, categories, onClose, onSaved, initial }: Pro
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  const options = categories.filter((c) => c.kind === kind);
+  const mine = categories.filter((c) => c.kind === kind);
+  const tops = mine.filter((c) => c.parentId === null);
+  const rootId = mine.find((c) => c.id === categoryId)?.parentId ?? categoryId;
+  const subs = rootId ? mine.filter((c) => c.parentId === rootId) : [];
+  const [when, setWhen] = useState<'today' | 'yesterday' | 'other'>('today');
+  function pickWhen(w: 'today' | 'yesterday' | 'other') {
+    setWhen(w);
+    if (w === 'today') setDate(todayISO());
+    if (w === 'yesterday') {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      setDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+    }
+  }
 
   async function save() {
     const amountCents = parseBRL(amount);
@@ -61,6 +74,7 @@ export function AddSheet({ wallets, categories, onClose, onSaved, initial }: Pro
           void save();
         }}
       >
+        <div className="sheet-grip" aria-hidden="true" />
         <div className="seg kind" role="group" aria-label="Tipo">
           <button type="button" className={kind === 'income' ? 'active income' : ''} onClick={() => { setKind('income'); setCategoryId(''); }}>
             Entrou
@@ -70,42 +84,63 @@ export function AddSheet({ wallets, categories, onClose, onSaved, initial }: Pro
           </button>
         </div>
 
-        <AccountPicker accounts={wallets} value={walletId} onChange={setWalletId} />
-        <label className="field">
-          Valor (R$)
-          <MoneyInput
-            className="amount-input"
-            value={amount}
-            onChange={setAmount}
-           
-            placeholder="0,00"
-            autoFocus
-            required
-          />
+        <label className="amount-field">
+          <span className="small muted">Valor</span>
+          <span className="amount-line">
+            <span className="amount-cur">R$</span>
+            <MoneyInput className="amount-input" value={amount} onChange={setAmount} placeholder="0,00" autoFocus required />
+          </span>
         </label>
 
         <label className="field">
           Descrição
-          <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} />
+          <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} placeholder={kind === 'income' ? 'Ex.: Aula da Marina' : 'Ex.: Mercado, padaria'} />
         </label>
 
-        <label className="field">
+        <div className="field">
           Categoria
-          <CategorySelect categories={categories} kind={kind} value={categoryId} onChange={setCategoryId} />
-        </label>
+          <div className="chips" role="group" aria-label="Categoria">
+            <button type="button" className={`chip${categoryId === '' ? ' on' : ''}`} onClick={() => setCategoryId('')}>
+              Nenhuma
+            </button>
+            {tops.map((t) => (
+              <button key={t.id} type="button" className={`chip${rootId === t.id ? ' on' : ''}`} onClick={() => setCategoryId(t.id)}>
+                {t.name}
+              </button>
+            ))}
+          </div>
+          {subs.length > 0 && (
+            <div className="chips sub" role="group" aria-label="Subcategoria">
+              {subs.map((c) => (
+                <button key={c.id} type="button" className={`chip${categoryId === c.id ? ' on' : ''}`} onClick={() => setCategoryId(c.id)}>
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
-        <details className="more-details">
-          <summary>Mais detalhes (data)</summary>
-        <label className="field">
-          Data
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-        </label>
+        <div className="field">
+          Quando
+          <div className="chips" role="group" aria-label="Data">
+            <button type="button" className={`chip${when === 'today' ? ' on' : ''}`} onClick={() => pickWhen('today')}>
+              Hoje
+            </button>
+            <button type="button" className={`chip${when === 'yesterday' ? ' on' : ''}`} onClick={() => pickWhen('yesterday')}>
+              Ontem
+            </button>
+            <button type="button" className={`chip${when === 'other' ? ' on' : ''}`} onClick={() => pickWhen('other')}>
+              Outra data
+            </button>
+          </div>
+          {when === 'other' && <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />}
+        </div>
 
-        </details>
+        {wallets.length > 1 && <AccountPicker accounts={wallets} value={walletId} onChange={setWalletId} />}
 
         <ErrorNote message={error} />
         <button type="submit" className="btn primary wide" disabled={busy}>
-          {busy ? 'Salvando…' : 'Salvar'}
+          {busy ? 'Salvando…' : kind === 'income' ? 'Salvar ganho' : 'Salvar gasto'}
         </button>
         <button type="button" className="link" onClick={onClose}>
           Cancelar

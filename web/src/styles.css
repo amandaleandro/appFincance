@@ -1286,3 +1286,58 @@ input.search { border-radius: 16px; }
 .pix-key { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
 .pix-key code { word-break: break-all; font-size: 0.9rem; }
 .card.stack-tight > h3 { margin: 0; }
+
+/* Contas */
+.acct { display: flex; align-items: center; gap: 0.8rem; padding: 0.9rem 1rem 0.3rem; }
+.acct .grow { display: flex; flex-direction: column; min-width: 0; gap: 0.1rem; }
+.acct-name { font-size: 1.05rem; overflow-wrap: anywhere; }
+.acct-icon { flex: none; width: 46px; height: 46px; border-radius: 16px; display: grid; place-items: center; }
+.acct-icon.bank { background: var(--brand-soft); color: var(--brand); }
+.acct-icon.card { background: color-mix(in srgb, #3b82f6 14%, var(--card)); color: #2f6fe0; }
+.acct-icon.benefit { background: color-mix(in srgb, #e08a00 15%, var(--card)); color: #c27400; }
+.acct-balance { display: flex; flex-direction: column; align-items: flex-end; font-family: var(--round); font-size: 1.1rem; white-space: nowrap; }
+.acct-actions { display: flex; gap: 1.2rem; padding: 0.1rem 1rem 0.75rem calc(1rem + 46px + 0.8rem); }
+.invoice { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.invoice > div { display: flex; flex-direction: column; gap: 0.1rem; background: var(--bg); border-radius: 16px; padding: 0.65rem 0.8rem; }
+.invoice strong { font-family: var(--round); font-size: 1.1rem; }
+
+/* Vencimentos */
+.venc-group { margin-top: 1.1rem; }
+.group-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0.3rem 0.45rem; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+.group-head h3 { margin: 0; font-size: 1rem; font-family: var(--round); color: var(--ink); }
+.group-head.danger h3 { color: var(--danger); }
+.group-head.danger { color: var(--danger); }
+.due-chip { flex: none; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--brand-soft); color: var(--brand); }
+.due-chip.hot { background: color-mix(in srgb, #e08a00 18%, var(--card)); color: #b36b00; }
+.due-chip.late { background: var(--danger-soft); color: var(--danger); }
+
+/* Folha de novo lançamento */
+.sheet { border-radius: 28px 28px 0 0; }
+.sheet-grip { width: 42px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 0.2rem; }
+.amount-field { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.4rem 0 0.2rem; }
+.amount-line { display: flex; align-items: baseline; justify-content: center; gap: 0.4rem; width: 100%; }
+.amount-cur { font-family: var(--round); font-size: 1.4rem; font-weight: 700; color: var(--muted); }
+.sheet .amount-input { width: auto; max-width: 70%; min-width: 4ch; border: 0; background: none; box-shadow: none; text-align: center; font-family: var(--round); font-size: 2.8rem !important; font-weight: 700; letter-spacing: -0.03em; padding: 0; field-sizing: content; }
+.sheet .amount-input:focus { outline: none; }
+.chips { display: flex; gap: 0.5rem; flex-wrap: nowrap; overflow-x: auto; padding: 0.4rem 0 0.2rem; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.chips::-webkit-scrollbar { display: none; }
+.chips.sub { padding-top: 0.1rem; }
+.chip { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 0.5rem 0.95rem; font-size: 0.92rem; font-weight: 500; }
+.chip.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 600; }
+.sheet .seg.kind button { border-radius: 14px; }
+.due-chip { margin-left: 0.5rem; vertical-align: 1px; }
+.acct-actions .link { padding-left: 0; }
+
+/* Metas */
+.list li.goal { padding: 1rem 0 0.2rem; }
+.goal-top { display: flex; align-items: center; gap: 0.8rem; padding: 0 1rem; }
+.goal-top .grow { display: flex; flex-direction: column; min-width: 0; }
+.goal-name { font-size: 1.1rem; font-family: var(--round); }
+.goal-icon { flex: none; width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+.goal-pct { flex: none; font-family: var(--round); font-weight: 700; font-size: 1.05rem; color: var(--brand); background: var(--brand-soft); border-radius: 999px; padding: 0.25rem 0.7rem; }
+.goal-pct.done { background: var(--brand); color: var(--brand-ink); font-size: 0.85rem; }
+.goal-money { padding: 0.7rem 1rem 0.2rem; font-size: 1.5rem; font-family: var(--round); }
+.goal-money .muted { font-size: 0.95rem; font-family: inherit; }
+.goal-hint { padding: 0.1rem 1rem 0.2rem; margin: 0; }
+.goal-top .grow { flex: 1; }
+.due-chip { white-space: nowrap; display: inline-block; }
