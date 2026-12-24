@@ -1357,3 +1357,21 @@ input.search { border-radius: 16px; }
 .seg button { border: 0; background: transparent; padding: 0.65rem; border-radius: 999px; font: inherit; font-weight: 600; color: var(--muted); min-height: 44px; }
 .seg button.on { background: var(--brand); color: var(--brand-ink); }
 .auth-or { text-align: center; margin: 0.2rem 0; }
+
+/* Importar: área de envio e passos */
+.dropzone { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; text-align: center; padding: 1.6rem 1rem; border: 2px dashed color-mix(in srgb, var(--brand) 45%, var(--line)); border-radius: var(--radius); background: var(--brand-soft); color: var(--ink); cursor: pointer; position: relative; transition: background 0.2s, transform 0.15s; }
+.dropzone:active { transform: scale(0.985); }
+.dropzone:focus-within { outline: 3px solid color-mix(in srgb, var(--brand) 40%, transparent); outline-offset: 2px; }
+.dropzone.busy { opacity: 0.7; pointer-events: none; }
+.dropzone-icon { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: var(--brand-ink); margin-bottom: 0.2rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 0.5rem 0 1rem; display: grid; gap: 0.6rem; }
+ol.steps li { counter-increment: step; display: grid; grid-template-columns: 1.7rem 1fr; gap: 0.7rem; align-items: start; }
+ol.steps li::before { content: counter(step); width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); font-weight: 700; font-size: 0.85rem; }
+.amount-stack { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
+.amount-stack .small { font-weight: 400; }
+
+/* Endereços longos (Atalhos) e textos corridos dentro de cartões */
+.card .code { display: block; margin-top: 0.3rem; padding: 0.55rem 0.7rem; background: var(--brand-soft); border-radius: 12px; font-size: 0.82rem; letter-spacing: 0; overflow-wrap: anywhere; word-break: break-all; }
+.card { overflow-wrap: anywhere; }
+.card h3 { margin-top: 0; }

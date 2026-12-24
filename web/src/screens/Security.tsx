@@ -50,7 +50,7 @@ function RecoveryCodes() {
   }
 
   return (
-    <section className="stack">
+    <section className="card stack">
       <h3>Códigos de emergência</h3>
       <p className="muted">
         Se você perder o celular, cada código deixa você entrar uma vez, usando seu e-mail na tela de login. Anote num papel e guarde em casa, fora do celular.
@@ -107,7 +107,7 @@ function Profile({ session, onSession }: { session: Session; onSession: (s: Sess
 
   return (
     <form
-      className="stack"
+      className="card stack"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
@@ -180,7 +180,7 @@ function PasswordSection({ session, onSession }: { session: Session; onSession: 
 
   return (
     <form
-      className="stack"
+      className="card stack"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
@@ -267,6 +267,7 @@ export function Security({ session, onSession }: { session: Session; onSession: 
       <h2>Perfil e segurança</h2>
       <Profile session={session} onSession={onSession} />
       <PasswordSection session={session} onSession={onSession} />
+      <section className="card stack">
       <h3>Celulares e computadores que entram na sua conta</h3>
       <p className="muted">
         Cada celular ou computador entra com o próprio Face ID ou digital. Cadastre um segundo (iPad, outro celular) para não ficar sem acesso se perder o principal.
@@ -315,6 +316,7 @@ export function Security({ session, onSession }: { session: Session; onSession: 
           Abra o app no aparelho novo, entre (ou use um aparelho já logado) e toque aqui.
         </p>
       </form>
+      </section>
 
       <RecoveryCodes />
     </>

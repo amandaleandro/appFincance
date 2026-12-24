@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { api, errorMessage, type GoalsData, type ImportItem, type InvestmentsData, type ImportPreview, type ImportResult, type Wallet } from '../api';
-import { AccountPicker, chosenAccountId, ErrorNote, MoneyInput } from '../components';
+import { AccountPicker, chosenAccountId, ErrorNote, MoneyInput, Icon } from '../components';
 import { dayMonth, formatBRL, maskMoney, parseBRL } from '../format';
 import { useLoad } from '../hooks';
 
@@ -137,10 +137,15 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
 
       <AccountPicker accounts={wallets} value={walletId} onChange={setWalletId} label="De qual conta é este extrato?" />
 
-      <label className="field">
-        Arquivo do extrato
+      <label className={`dropzone${busy ? ' busy' : ''}`}>
+        <span className="dropzone-icon" aria-hidden="true">
+          <Icon name="upload" size={26} />
+        </span>
+        <strong>{busy ? 'Lendo o arquivo…' : 'Escolher o arquivo do extrato'}</strong>
+        <span className="small muted">PDF, OFX ou CSV, direto do app do seu banco</span>
         <input
           ref={input}
+          className="sr-only"
           type="file"
           accept=".ofx,.csv,.txt,.pdf,text/csv,text/plain,application/x-ofx,application/pdf"
           disabled={busy}
