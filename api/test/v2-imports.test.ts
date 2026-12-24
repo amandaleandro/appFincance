@@ -94,6 +94,57 @@ describe('importação v2', () => {
   });
 });
 
+const ofxBal = (bal: string, on: string, ...rows: { id: string; date: string; amount: string; memo?: string }[]) =>
+  ofx(...rows).replace('</BANKTRANLIST>', `</BANKTRANLIST><LEDGERBAL><BALAMT>${bal}<DTASOF>${on}120000</LEDGERBAL>`);
+
+describe('saldo da conta ao importar (Nubank e Mercado Pago)', () => {
+  it('extrato de um período só: o saldo do app passa a ser o saldo do banco, mesmo sem saldo inicial', async () => {
+    const u = await ctx.newUser('s1@example.com');
+    const a = await mk(u.cookie, { name: 'Nubank', kind: 'checking' }); // saldo inicial zero
+    const file = ofxBal('1234.56', '20261215', { id: 'S1', date: '20261210', amount: '-45.90' }, { id: 'S2', date: '20261211', amount: '150.00' });
+    const pv = await preview(u.cookie, a, file);
+    expect(pv.json.balanceCheck).toMatchObject({ statementCents: 1234_56, on: '2026-12-15' });
+    await confirm(u.cookie, a, file);
+    expect((await ctx.call('GET', '/api/v2/accounts', { cookie: u.cookie })).json.items[0].balanceCents).toBe(1234_56);
+  });
+
+  it('o saldo é acertado na data do extrato e não estraga lançamentos mais novos', async () => {
+    const u = await ctx.newUser('s2@example.com');
+    const a = await mk(u.cookie, { name: 'Conta', kind: 'checking' });
+    await ctx.call('POST', '/api/v2/entries', { cookie: u.cookie, body: { accountId: a, occurredOn: '2026-12-20', amountCents: -100_00, description: 'depois do extrato' } });
+    await confirm(u.cookie, a, ofxBal('500.00', '20261215', { id: 'T1', date: '20261210', amount: '-10.00' }));
+    // saldo em 15/12 = 500; depois saiu 100 em 20/12 → 400 hoje
+    expect((await ctx.call('GET', '/api/v2/accounts', { cookie: u.cookie })).json.items[0].balanceCents).toBe(400_00);
+  });
+
+  it('extrato sem saldo (CSV): usa o saldo digitado pela pessoa', async () => {
+    const u = await ctx.newUser('s3@example.com');
+    const a = await mk(u.cookie, { name: 'Nubank', kind: 'checking' });
+    const csv = 'Data,Valor,Identificador,Descrição\n10/12/2026,-45.90,id-1,Mercado\n11/12/2026,150.00,id-2,Pix recebido';
+    const pv = await preview(u.cookie, a, csv);
+    expect(pv.json.balanceCheck.message).toContain('não informa o saldo');
+    await confirm(u.cookie, a, csv, { typedBalanceCents: 777_00 });
+    expect((await ctx.call('GET', '/api/v2/accounts', { cookie: u.cookie })).json.items[0].balanceCents).toBe(777_00);
+  });
+
+  it('Pix entre as próprias contas não vira gasto nem ganho, mas entra no saldo de cada conta', async () => {
+    const u = await ctx.newUser('s4@example.com');
+    await ctx.call('PATCH', '/api/me', { cookie: u.cookie, body: { displayName: 'Amanda Silva' } });
+    const nu = await mk(u.cookie, { name: 'Nubank', kind: 'checking', openingCents: 1000_00 });
+    const mp = await mk(u.cookie, { name: 'Mercado Pago', kind: 'checking', openingCents: 0 });
+    const r1 = await confirm(u.cookie, nu, ofx({ id: 'P1', date: '20261210', amount: '-300.00', memo: 'Pix enviado Amanda Silva' }), { setBalance: false });
+    const r2 = await confirm(u.cookie, mp, ofx({ id: 'P2', date: '20261210', amount: '300.00', memo: 'Pix recebido Amanda Silva' }), { setBalance: false });
+    expect(r1.json.ownTransfers).toBe(1);
+    expect(r2.json.ownTransfers).toBe(1);
+    const accs = (await ctx.call('GET', '/api/v2/accounts', { cookie: u.cookie })).json.items;
+    expect(accs.find((x: any) => x.id === nu).balanceCents).toBe(700_00);
+    expect(accs.find((x: any) => x.id === mp).balanceCents).toBe(300_00);
+    expect((await ctx.call('GET', '/api/v2/dashboard', { cookie: u.cookie })).json.totalCents).toBe(1000_00); // o total não muda
+    const month = (await ctx.call('GET', '/api/v2/dashboard', { cookie: u.cookie })).json.month;
+    expect(month.incomeCents + month.expenseCents).toBe(0);
+  });
+});
+
 describe('repetidos v2', () => {
   it('acha, mostra e junta o digitado com o do extrato; "novo" mantém os dois', async () => {
     const u = await ctx.newUser('d1@example.com');

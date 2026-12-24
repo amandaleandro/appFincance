@@ -6,7 +6,7 @@ import { accounts, entries, users } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { suggestCategoriesFor } from '../lib/category-suggest.js';
 import { investmentHint, memoText, mentionsHolder } from '../lib/categorize.js';
-import { addDays, daysBetween } from '../lib/dates.js';
+import { addDays, daysBetween, todayIn } from '../lib/dates.js';
 import { HttpError, uuidSchema } from '../lib/http.js';
 import { MAX_STATEMENT_CHARS, parseStatementAny, type StatementEntry } from '../lib/statement.js';
 import { findDuplicates, mergeDuplicates } from '../lib/v2-duplicates.js';
@@ -38,11 +38,21 @@ const confirmBody = body.extend({
   overrides: z.record(z.string().max(100), z.enum(['new', 'skip'])).default({}),
   /** linha do extrato → conta de investimento ou meta que recebe (ou devolve) o dinheiro */
   targets: z.record(z.string().max(100), uuidSchema).default({}),
-  /** usar o saldo que o extrato informa como saldo da conta */
-  setBalance: z.boolean().default(false),
+  /** acertar a conta para o saldo que o extrato informa (padrão: sim, para a conta sempre bater com o banco) */
+  setBalance: z.boolean().default(true),
+  /** extratos sem saldo (como o CSV do Nubank): o saldo que a pessoa vê no app do banco, hoje */
+  typedBalanceCents: z.number().int().min(-1_000_000_000_000).max(1_000_000_000_000).optional(),
 });
 
 const extId = (fitid: string) => `stmt:${fitid}`;
+
+/** Saldo da conta numa data: saldo inicial mais o que foi movimentado até aquele dia (inclusive). */
+async function balanceAsOf(tx: Tx, accountId: string, on: string): Promise<number> {
+  const [r] = (
+    await tx.execute(sql`select a.opening_cents + coalesce((select sum(e.amount_cents) from entries e where e.account_id = a.id and e.occurred_on <= ${on}::date), 0) as bal from accounts a where a.id = ${accountId}`)
+  ).rows as { bal: string }[];
+  return Number(r?.bal ?? 0);
+}
 
 async function buildPlan(tx: Tx, userId: string, accountId: string, list: StatementEntry[], holder: string | null): Promise<PlanItem[]> {
   const [acc] = await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, accountId));
@@ -176,7 +186,18 @@ export async function v2ImportRoutes(app: FastifyInstance) {
     const { format, entries: list, holder, balance } = await parseStatementAny(b.content);
     const items = await withUser(req.userId, (tx) => buildPlan(tx, req.userId, b.accountId, list, holder));
     const fresh = count(items, 'new');
+    const lastDay = list.map((e) => e.date).sort().pop()!;
+    const asOf = balance?.on ?? lastDay;
+    const current = balance ? await withUser(req.userId, (tx) => balanceAsOf(tx, b.accountId, asOf)) : null;
     return {
+      balanceCheck: balance
+        ? {
+            statementCents: balance.cents,
+            on: asOf,
+            appCents: current,
+            message: current === balance.cents ? 'O saldo do extrato já bate com o do app.' : 'O extrato informa o saldo da conta. Depois de importar, eu acerto o saldo do app para bater com o do banco.',
+          }
+        : { statementCents: null, on: null, appCents: null, message: 'Este extrato não informa o saldo. Digite o saldo que aparece no app do seu banco para a conta ficar certa.' },
       format,
       statementBalance: balance,
       total: items.length,
@@ -217,7 +238,14 @@ export async function v2ImportRoutes(app: FastifyInstance) {
           continue;
         }
         if (item.own && override !== 'new') {
-          out.ownTransfers++;
+          // Pix entre contas da própria pessoa: não é gasto nem ganho, mas mexe no saldo desta conta.
+          // Vira uma perna de transferência (a outra perna entra quando o extrato da outra conta for importado).
+          const made = await tx
+            .insert(entries)
+            .values({ userId: req.userId, accountId: b.accountId, occurredOn: item.entry.date, amountCents: item.cents, kind: 'transfer', transferId: crypto.randomUUID(), description: item.entry.memo.slice(0, 200), externalId: extId(item.entry.fitid) })
+            .onConflictDoNothing()
+            .returning({ id: entries.id });
+          if (made.length > 0) out.ownTransfers++;
           continue;
         }
         const target = b.targets[item.entry.fitid];
@@ -281,16 +309,13 @@ export async function v2ImportRoutes(app: FastifyInstance) {
         if (made.length > 0) out.imported++;
       }
       out.merged = await mergeDuplicates(tx);
-      if (b.setBalance && balance) {
-        const [cur] = (
-          await tx.execute(sql`select a.opening_cents + coalesce((select sum(e.amount_cents) from entries e where e.account_id = a.id), 0) as bal from accounts a where a.id = ${b.accountId}`)
-        ).rows as { bal: string }[];
-        const diff = balance.cents - Number(cur?.bal ?? 0);
+      const target = b.typedBalanceCents !== undefined ? { cents: b.typedBalanceCents, on: todayIn(app.config.TIMEZONE) } : b.setBalance && balance ? { cents: balance.cents, on: balance.on ?? list.map((e) => e.date).sort().pop()! } : null;
+      if (target) {
+        const diff = target.cents - (await balanceAsOf(tx, b.accountId, target.on));
         if (diff !== 0) {
-          const on = balance.on ?? list.map((e) => e.date).sort().pop() ?? new Date().toISOString().slice(0, 10);
-          await tx.insert(entries).values({ userId: req.userId, accountId: b.accountId, occurredOn: on, amountCents: diff, description: 'Acerto de saldo pelo extrato' });
+          await tx.insert(entries).values({ userId: req.userId, accountId: b.accountId, occurredOn: target.on, amountCents: diff, description: 'Acerto de saldo pelo extrato' });
         }
-        out.balanceCents = balance.cents;
+        out.balanceCents = target.cents;
       }
       return out;
     });
