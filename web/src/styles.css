@@ -1418,3 +1418,16 @@ p.lead { font-size: 0.95rem; line-height: 1.5; }
 /* Primeiros passos: o botão de ação não pode quebrar letra por letra */
 ul.plain > li.between > button.link { white-space: nowrap; flex-shrink: 0; margin-left: 0.75rem; }
 .card .code.code-big { display: inline-block; font-size: 1.25rem; font-weight: 700; letter-spacing: 0.14em; margin-top: 0.3rem; word-break: normal; overflow-wrap: normal; }
+
+/* Painel enxuto */
+.top-tools { min-height: 1.6rem; }
+.next-step { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem 0.75rem; align-items: center; }
+.next-step .grow { display: grid; gap: 0.15rem; }
+.next-step .link { grid-column: 1 / -1; justify-self: start; padding: 0; }
+.day-quote { text-align: center; margin: 1.5rem 0 0.5rem; font-style: italic; }
+
+/* Mês: resultado em destaque, entrou/saiu lado a lado (valores nunca quebram) */
+.month-left { display: grid; gap: 0.1rem; }
+.month-left strong { font-family: var(--round); font-size: 1.9rem; line-height: 1.1; white-space: nowrap; }
+.month-split { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+.month-split strong { font-size: 1.1rem; white-space: nowrap; }

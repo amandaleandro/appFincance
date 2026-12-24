@@ -21,7 +21,11 @@ export function MonthFlow({ month, version, byAccountOnly = false }: { month: st
       {!byAccountOnly && (
         <>
           <span className="small muted">Em {monthLabel(month)}</span>
-          <div className="grid3">
+          <div className="month-left">
+            <span className="small muted">{left < 0 ? 'Faltou' : 'Sobrou'} neste mês</span>
+            <strong className={left < 0 ? 'danger' : 'ok'}>{formatBRL(Math.abs(left))}</strong>
+          </div>
+          <div className="month-split">
             <div>
               <div className="small muted">Entrou</div>
               <strong className="ok">{formatBRL(inTotal)}</strong>
@@ -30,12 +34,8 @@ export function MonthFlow({ month, version, byAccountOnly = false }: { month: st
               <div className="small muted">Saiu</div>
               <strong>{formatBRL(outTotal)}</strong>
             </div>
-            <div>
-              <div className="small muted">{left < 0 ? 'Faltou' : 'Sobrou'}</div>
-              <strong className={left < 0 ? 'danger' : ''}>{formatBRL(Math.abs(left))}</strong>
-            </div>
           </div>
-          <span className="small muted">“Saiu” são seus gastos do mês, inclusive no cartão. Passar dinheiro entre as suas contas não conta.</span>
+          <span className="small muted">“Saiu” inclui o cartão. Passar dinheiro entre suas contas não conta.</span>
         </>
       )}
       {showRows && (

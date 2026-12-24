@@ -105,6 +105,7 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
     { label: 'Criar uma meta (algo que você quer juntar)', done: (goals.data?.items.length ?? 0) > 0, cta: 'Criar', go: 'more' },
   ];
   const loadedAll = Boolean(rep.data && open.data && goals.data);
+  const nextStep = steps.find((st) => !st.done);
   const showSteps = loadedAll && !stepsHidden && steps.some((st) => !st.done);
 
   const today = todayISO();
@@ -143,54 +144,35 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
 
   return (
     <>
-      <section className="hero calm">
-        <div className="between">
-          <div className="hero-label">Para hoje</div>
-          <button
-            type="button"
-            className="link"
-            aria-label={valuesHidden() ? 'Mostrar valores' : 'Esconder valores'}
-            onClick={() => setValuesHidden(!valuesHidden())}
-          >
-            {valuesHidden() ? 'Mostrar valores' : 'Esconder valores'}
-          </button>
-        </div>
-        <p className="quote">{phraseOfTheDay()}</p>
-        {best && (
-          <div className="hero-sub">
-            Você já guardou {formatBRL(best.savedCents)} para “{best.name}”.
-          </div>
-        )}
-      </section>
+      <div className="between top-tools">
+        <span className="small muted">{best ? `Guardado para “${best.name}”: ${formatBRL(best.savedCents)}` : ''}</span>
+        <button
+          type="button"
+          className="link"
+          aria-label={valuesHidden() ? 'Mostrar valores' : 'Esconder valores'}
+          onClick={() => setValuesHidden(!valuesHidden())}
+        >
+          {valuesHidden() ? 'Mostrar valores' : 'Esconder valores'}
+        </button>
+      </div>
       <ErrorNote message={goals.error ?? invs.error ?? open.error} />
 
       <BalanceCard version={version} />
-      {showSteps && (
-        <section className="card stack-tight">
-          <div className="between">
-            <h3>Primeiros passos</h3>
-            <button type="button" className="link" onClick={dismissSteps}>
-              Esconder
-            </button>
+      <MonthFlow month={month} version={version} />
+      {showSteps && nextStep && (
+        <section className="card next-step">
+          <div className="grow">
+            <span className="small muted">Próximo passo</span>
+            <strong>{nextStep.label}</strong>
           </div>
-          <ul className="plain stack-tight">
-            {steps.map((st) => (
-              <li key={st.label} className="between">
-                <span className={st.done ? 'muted' : ''}>
-                  {st.done ? '✓ ' : '○ '}
-                  {st.label}
-                </span>
-                {!st.done && (
-                  <button type="button" className="link" onClick={() => onGo(st.go)}>
-                    {st.cta}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <button type="button" className="btn primary" onClick={() => onGo(nextStep.go)}>
+            {nextStep.cta}
+          </button>
+          <button type="button" className="link small" onClick={dismissSteps}>
+            Esconder
+          </button>
         </section>
       )}
-      <MonthFlow month={month} version={version} />
       {budgetAlerts.length > 0 && (
         <section className="card stack-tight" role="status">
           <h3>Atenção no orçamento do mês</h3>
@@ -260,17 +242,29 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
           </section>
         ))}
 
-      <div className="between">
-        <h3 className="dash-h">A pagar (próx. {WINDOW_DAYS} dias)</h3>
-        <strong>{formatBRL(sum(toPay))}</strong>
-      </div>
-      {list(toPay, false)}
-
-      <div className="between">
-        <h3 className="dash-h">A receber (próx. {WINDOW_DAYS} dias)</h3>
-        <strong className="ok">{formatBRL(sum(toReceive))}</strong>
-      </div>
-      {list(toReceive, true)}
+      {(toPay.length > 0 || toReceive.length > 0) && (
+        <>
+          <h3>Próximos {WINDOW_DAYS} dias</h3>
+          {toPay.length > 0 && (
+            <>
+              <div className="between">
+                <span className="small muted">A pagar</span>
+                <strong>{formatBRL(sum(toPay))}</strong>
+              </div>
+              {list(toPay, false)}
+            </>
+          )}
+          {toReceive.length > 0 && (
+            <>
+              <div className="between">
+                <span className="small muted">A receber</span>
+                <strong className="ok">{formatBRL(sum(toReceive))}</strong>
+              </div>
+              {list(toReceive, true)}
+            </>
+          )}
+        </>
+      )}
 
       {rep.data && rep.data.byMonth.some((m) => m.incomeCents > 0 || m.expenseCents > 0) && (
         <>
@@ -299,13 +293,14 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
         </>
       )}
 
-      <div className="between">
-        <h3>Metas</h3>
-        <button type="button" className="link" onClick={() => onGo('more')}>
-          Ver todas
-        </button>
-      </div>
-      {goals.data && activeGoals.length === 0 && <p className="small muted pad">Crie uma meta em Mais › Metas.</p>}
+      {activeGoals.length > 0 && (
+        <div className="between">
+          <h3>Metas</h3>
+          <button type="button" className="link" onClick={() => onGo('more')}>
+            Ver todas
+          </button>
+        </div>
+      )}
       <ul className="list">
         {activeGoals.slice(0, 4).map((g) => (
           <li key={g.id} className="pad stack-tight">
@@ -326,13 +321,14 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
         ))}
       </ul>
 
-      <div className="between">
-        <h3>Investimentos</h3>
-        <button type="button" className="link" onClick={() => onGo('more')}>
-          Ver todos
-        </button>
-      </div>
-      {invs.data && activeInvs.length === 0 && <p className="small muted pad">Cadastre em Mais › Investimentos.</p>}
+      {activeInvs.length > 0 && (
+        <div className="between">
+          <h3>Investimentos</h3>
+          <button type="button" className="link" onClick={() => onGo('more')}>
+            Ver todos
+          </button>
+        </div>
+      )}
       {activeInvs.length > 0 && invs.data && (
         <>
           <div className="flow two">
@@ -361,6 +357,7 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
           </ul>
         </>
       )}
+      <p className="small muted day-quote">{phraseOfTheDay()}</p>
     </>
   );
 }

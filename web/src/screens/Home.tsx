@@ -2,7 +2,6 @@ import { EditTx } from './EditTx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage, type Budget, type Category, type OpenInstallments, type Summary, type Tx, type Wallet } from '../api';
 import { categoryColor } from '../charts';
-import { BalanceCard } from './BalanceCard';
 import { MonthFlow } from './MonthFlow';
 import { CategorySelect, ErrorNote, Icon, MonthNav } from '../components';
 import { currentMonth, dayLabel, formatBRL } from '../format';
@@ -114,7 +113,6 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
   const totalExpense = s?.wallets.reduce((n, w) => n + w.expenseMonthCents, 0) ?? 0;
   return (
     <>
-      <BalanceCard version={version} />
       <MonthNav month={month} onChange={onMonth} />
       <ErrorNote message={summary.error ?? txs.error ?? error} />
 
