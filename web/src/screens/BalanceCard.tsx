@@ -63,6 +63,7 @@ export function BalanceCard({ version }: { version: number }) {
     setError(undefined);
   };
 
+  const [detail, setDetail] = useState(false);
   const total = acc.data?.totalCents;
   const shownTotal = useCountUp(total);
   return (
@@ -78,9 +79,13 @@ export function BalanceCard({ version }: { version: number }) {
       </div>
       <strong className={`balance-value${total !== undefined && total < 0 ? ' danger' : ''}`}>{shownTotal !== undefined ? formatBRL(shownTotal) : '…'}</strong>
       <ErrorNote message={acc.error} />
-      {!many && !editId && <span className="small muted">Soma o que você lançou ou importou. Se não bater com o banco, toque em “Acertar saldo”.</span>}
       {!many && editId && form(editId)}
-      {many && (
+      {(many || cards.length > 0 || benefits.length > 0) && (
+        <button type="button" className="link hero-more" aria-expanded={detail} onClick={() => setDetail(!detail)}>
+          {detail ? 'Esconder contas' : 'Ver por conta'}
+        </button>
+      )}
+      {many && detail && (
         <ul className="plain stack-tight">
           {items.map((a) => (
             <li key={a.id}>
@@ -98,7 +103,7 @@ export function BalanceCard({ version }: { version: number }) {
           ))}
         </ul>
       )}
-      {benefits.length > 0 && (
+      {detail && benefits.length > 0 && (
         <ul className="plain stack-tight">
           {benefits.map((b) => (
             <li key={b.id} className="between">
@@ -111,7 +116,7 @@ export function BalanceCard({ version }: { version: number }) {
           ))}
         </ul>
       )}
-      {cards.length > 0 && (
+      {detail && cards.length > 0 && (
         <ul className="plain stack-tight">
           {cards.map((c) => (
             <li key={c.id} className="between">
@@ -124,7 +129,7 @@ export function BalanceCard({ version }: { version: number }) {
           ))}
         </ul>
       )}
-      {(many || cards.length > 0 || benefits.length > 0) && <span className="small muted">Criar contas, cartões e transferir: Mais › Contas.</span>}
+      {detail && (many || cards.length > 0 || benefits.length > 0) && <span className="small muted">Criar contas, cartões e transferir: Mais › Contas.</span>}
     </section>
   );
 }

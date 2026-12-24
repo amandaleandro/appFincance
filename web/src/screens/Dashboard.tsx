@@ -39,6 +39,7 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
       return [];
     }
   });
+  const [more, setMore] = useState(false);
   const [createdMsg, setCreatedMsg] = useState<string>();
   const [suggError, setSuggError] = useState<string>();
   const [celebrated, setCelebrated] = useState<string[]>(() => {
@@ -266,6 +267,11 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
         </>
       )}
 
+      <button type="button" className="btn wide more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
+        {more ? 'Ver menos' : 'Ver mais detalhes'}
+      </button>
+      {more && (
+        <>
       {rep.data && rep.data.byMonth.some((m) => m.incomeCents > 0 || m.expenseCents > 0) && (
         <>
           <h3>Últimos meses</h3>
@@ -355,6 +361,8 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
               </li>
             ))}
           </ul>
+        </>
+      )}
         </>
       )}
       <p className="small muted day-quote">{phraseOfTheDay()}</p>

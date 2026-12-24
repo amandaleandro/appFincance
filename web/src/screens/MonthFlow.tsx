@@ -35,10 +35,9 @@ export function MonthFlow({ month, version, byAccountOnly = false }: { month: st
               <strong>{formatBRL(outTotal)}</strong>
             </div>
           </div>
-          <span className="small muted">“Saiu” inclui o cartão. Passar dinheiro entre suas contas não conta.</span>
         </>
       )}
-      {showRows && (
+      {showRows && byAccountOnly && (
         <ul className="plain stack-tight">
           {byAccountOnly && <li className="small muted">Por conta em {monthLabel(month)}</li>}
           {rows

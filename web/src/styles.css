@@ -1431,3 +1431,13 @@ ul.plain > li.between > button.link { white-space: nowrap; flex-shrink: 0; margi
 .month-left strong { font-family: var(--round); font-size: 1.9rem; line-height: 1.1; white-space: nowrap; }
 .month-split { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
 .month-split strong { font-size: 1.1rem; white-space: nowrap; }
+
+/* Painel: poucos blocos, números grandes */
+.hero-more { justify-self: start; padding: 0.2rem 0; }
+.month-left strong { font-size: 2.1rem; }
+.month-split strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.balance-value { font-variant-numeric: tabular-nums; }
+.top-tools .link { background: var(--brand-soft); border-radius: 999px; padding: 0.35rem 0.8rem; font-size: 0.9rem; }
+.more-toggle { margin-top: 0.5rem; }
+.next-step { row-gap: 0; }
+.next-step .link { min-height: 0; padding: 0.2rem 0; margin-top: 0.2rem; }
