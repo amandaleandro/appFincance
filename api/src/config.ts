@@ -38,7 +38,9 @@ const schema = z.object({
 export type Config = z.infer<typeof schema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const config = schema.parse(env);
+  // Variável vazia (docker compose repassa "" quando não definida) conta como não definida.
+  const clean = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ''));
+  const config = schema.parse(clean);
   if (config.NODE_ENV === 'production' && !config.ORIGIN.startsWith('https://')) {
     throw new Error('Em produção, ORIGIN precisa ser https://');
   }

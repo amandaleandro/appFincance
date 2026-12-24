@@ -58,6 +58,10 @@ services:
       ALLOW_REGISTRATION: ${APPFIN_ALLOW_REGISTRATION:-true}
       TRUST_PROXY: "true"
       TIMEZONE: America/Sao_Paulo
+      # Bot do Telegram: vazio = desligado. Os valores ficam só no .env do servidor.
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
     # Endurecimento do contêiner: sem privilégios extras, poucos processos e memória limitada.
     cap_drop:
       - ALL
