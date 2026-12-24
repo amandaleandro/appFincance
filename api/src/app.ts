@@ -26,6 +26,7 @@ import { walletAccountRoutes } from './routes/accounts.js';
 import { v2Routes } from './routes/v2.js';
 import { v2PlanRoutes } from './routes/v2-plan.js';
 import { v2BillRoutes } from './routes/v2-bills.js';
+import { v2ImportRoutes } from './routes/v2-imports.js';
 import { telegramRoutes, type TelegramSender } from './routes/telegram.js';
 import { balanceRoutes } from './routes/balance.js';
 import { duplicateRoutes } from './routes/duplicates.js';
@@ -133,6 +134,7 @@ export async function buildApp({ config, database, webRoot, pushSender, telegram
     await scope.register(v2Routes);
     await scope.register(v2PlanRoutes);
     await scope.register(v2BillRoutes);
+    await scope.register(v2ImportRoutes);
     await scope.register(telegramRoutes, { sender: telegramSender, part: 'app' });
     await scope.register(summaryRoutes);
     await scope.register(contractRoutes);

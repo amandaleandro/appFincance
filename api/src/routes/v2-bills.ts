@@ -29,7 +29,7 @@ export function dueText(dueOn: string, today: string, direction: 'pay' | 'receiv
   return `${verb} em ${d} dias`;
 }
 
-async function closeIfDone(tx: Tx, billId: string) {
+export async function closeIfDone(tx: Tx, billId: string) {
   await tx.execute(sql`
     update bills set status = 'done'
     where id = ${billId} and status = 'active'
