@@ -1351,3 +1351,9 @@ input.search { border-radius: 16px; }
 .yield-chip.up { background: var(--brand-soft); color: var(--ok); }
 .yield-chip.down { background: #fde8eb; color: var(--danger); }
 @media (prefers-color-scheme: dark) { .yield-chip.down { background: #3a1820; } }
+
+/* Entrar / Criar conta */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; width: 100%; }
+.seg button { border: 0; background: transparent; padding: 0.65rem; border-radius: 999px; font: inherit; font-weight: 600; color: var(--muted); min-height: 44px; }
+.seg button.on { background: var(--brand); color: var(--brand-ink); }
+.auth-or { text-align: center; margin: 0.2rem 0; }
