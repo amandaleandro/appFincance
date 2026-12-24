@@ -1,0 +1,53 @@
+groups:
+  - name: appfin
+    rules:
+      - alert: AppForaDoAr
+        expr: up{job="appfin"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "O app não responde há 2 minutos" }
+
+      - alert: BancoInacessivel
+        expr: appfin_db_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "O app não consegue falar com o banco" }
+
+      - alert: ErrosDoServidor
+        expr: |
+          sum(rate(appfin_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(appfin_http_requests_total[5m])), 0.01) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Mais de 5% das requisições estão dando erro 5xx" }
+
+      - alert: RespostaLenta
+        expr: histogram_quantile(0.95, sum by (le) (rate(appfin_http_request_duration_seconds_bucket[5m]))) > 2
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "95% das respostas levam mais de 2 segundos" }
+
+      - alert: PossivelTentativaDeInvasao
+        expr: sum(increase(appfin_http_requests_total{route=~"/api/auth.*", status=~"401|429"}[10m])) > 50
+        labels: { severity: warning }
+        annotations: { summary: "Muitas falhas de login em 10 minutos (mais de 50)" }
+
+      - alert: DiscoCheio
+        expr: |
+          node_filesystem_avail_bytes{mountpoint="/host", fstype!~"tmpfs|overlay"}
+            / node_filesystem_size_bytes{mountpoint="/host", fstype!~"tmpfs|overlay"} < 0.15
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Menos de 15% de disco livre" }
+
+      - alert: MemoriaBaixa
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Menos de 10% de memória disponível" }
+
+      - alert: ConexoesDoBancoAltas
+        expr: sum(pg_stat_activity_count) / max(pg_settings_max_connections) > 0.8
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Mais de 80% das conexões do Postgres em uso" }

@@ -32,6 +32,7 @@ import { settingsRoutes } from './routes/settings.js';
 import { type TelegramSender, telegramRoutes } from './routes/telegram.js';
 import { summaryRoutes } from './routes/summary.js';
 import { transactionRoutes } from './routes/transactions.js';
+import { registerMetrics } from './lib/metrics.js';
 import './types.js';
 
 export interface BuildOptions {
@@ -112,6 +113,8 @@ export async function buildApp({ config, database, webRoot, pushSender, telegram
     req.log.error({ err }, 'erro não tratado');
     return reply.code(500).send({ error: 'internal' });
   });
+
+  registerMetrics(app);
 
   app.get('/api/health', async () => {
     await database.db.execute(sql`select 1`);
