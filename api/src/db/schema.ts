@@ -282,3 +282,28 @@ export const entries = pgTable('entries', {
   keepSeparate: boolean('keep_separate').notNull().default(false),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
+
+export const bills = pgTable('bills', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  name: text('name').notNull(),
+  who: text('who'),
+  direction: text('direction').notNull().$type<'pay' | 'receive'>(),
+  status: text('status').notNull().default('active').$type<'active' | 'done' | 'canceled'>(),
+  notes: text('notes'),
+  categoryId: uuid('category_id'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const billParts = pgTable('bill_parts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  billId: uuid('bill_id').notNull(),
+  number: integer('number').notNull(),
+  dueOn: date('due_on', { mode: 'string' }).notNull(),
+  amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+  status: text('status').notNull().default('pending').$type<'pending' | 'paid' | 'canceled'>(),
+  paidOn: date('paid_on', { mode: 'string' }),
+  entryId: uuid('entry_id'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
