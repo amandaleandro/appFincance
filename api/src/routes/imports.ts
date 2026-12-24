@@ -7,7 +7,7 @@ import { setBalance as setAccountBalance } from '../lib/balance.js';
 import { mergeDuplicates } from '../lib/duplicates.js';
 import { goalContributions, goals, investmentMovements, investments, transactions, users, wallets } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
-import { addDays, daysBetween } from '../lib/dates.js';
+import { addDays, daysBetween, todayIn } from '../lib/dates.js';
 import { HttpError, uuidSchema } from '../lib/http.js';
 import { closeIfDone } from './contracts.js';
 import { suggestCategoriesFor } from '../lib/category-suggest.js';
@@ -54,6 +54,8 @@ const confirmBody = body.extend({
   goals: z.record(z.string().max(100), uuidSchema).default({}),
   // usar o saldo que o extrato informa como saldo da conta
   setBalance: z.boolean().default(false),
+  // saldo digitado pela pessoa (hoje) para ESTA conta; vale em vez do saldo do extrato
+  typedBalanceCents: z.number().int().min(-1_000_000_000_000).max(1_000_000_000_000).optional(),
 });
 
 const externalId = (fitid: string) => `stmt:${fitid}`;
@@ -370,6 +372,10 @@ export async function importRoutes(app: FastifyInstance) {
       }
       const merged = await mergeDuplicates(tx);
       const summary = { imported, reconciled, billsPaid, skipped, transfers, invested, toGoals, duplicates: count(items, 'duplicate'), merged };
+      if (b.typedBalanceCents !== undefined) {
+        const newBalance = await setAccountBalance(tx, b.typedBalanceCents, todayIn(app.config.TIMEZONE), b.walletId);
+        return { ...summary, balanceCents: newBalance };
+      }
       if (b.setBalance && balance) {
         const lastDay = entries.map((e) => e.date).sort().pop() ?? '';
         const newBalance = await setAccountBalance(tx, balance.cents, balance.on ?? lastDay, b.walletId);

@@ -101,12 +101,9 @@ export function Import({ wallets, onChanged }: { wallets: Wallet[]; onChanged: (
         investments: Object.fromEntries(Object.entries(invChoice).filter(([, v]) => v)),
         goals: Object.fromEntries(Object.entries(goalChoice).filter(([, v]) => v)),
         setBalance: sameAsStatement,
+        // saldo digitado à mão: vale para ESTA conta, hoje (antes ia para o total de todas as contas)
+        ...(typedCents !== null && !sameAsStatement ? { typedBalanceCents: typedCents } : {}),
       });
-      if (typedCents !== null && !sameAsStatement) {
-        // saldo digitado à mão: vale para hoje, depois de lançar o extrato
-        const b = await api.post<{ balanceCents: number }>('/api/balance', { balanceCents: typedCents });
-        done.balanceCents = b.balanceCents;
-      }
       setResult(done);
       setPreview(undefined);
       setContent(undefined);
