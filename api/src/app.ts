@@ -26,6 +26,7 @@ import { walletAccountRoutes } from './routes/accounts.js';
 import { v2Routes } from './routes/v2.js';
 import { v2PlanRoutes } from './routes/v2-plan.js';
 import { v2BillRoutes } from './routes/v2-bills.js';
+import { telegramRoutes, type TelegramSender } from './routes/telegram.js';
 import { balanceRoutes } from './routes/balance.js';
 import { duplicateRoutes } from './routes/duplicates.js';
 import { noteRoutes } from './routes/notes.js';
@@ -43,6 +44,8 @@ export interface BuildOptions {
   webRoot?: string;
   /** Só para testes: troca o envio real de notificações. */
   pushSender?: Sender;
+  /** Só para testes: troca o envio real de mensagens do Telegram. */
+  telegramSender?: TelegramSender;
 }
 
 const PG_ERRORS: Record<string, [number, string]> = {
@@ -51,7 +54,7 @@ const PG_ERRORS: Record<string, [number, string]> = {
   '23514': [422, 'constraint_violation'],
 };
 
-export async function buildApp({ config, database, webRoot, pushSender }: BuildOptions) {
+export async function buildApp({ config, database, webRoot, pushSender, telegramSender }: BuildOptions) {
   const isProd = config.NODE_ENV === 'production';
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: 'info', redact: ['req.headers.cookie', 'req.headers.authorization'] },
@@ -86,6 +89,8 @@ export async function buildApp({ config, database, webRoot, pushSender }: BuildO
   // Defesa extra contra CSRF (além de SameSite=Strict): mutações só da nossa origem.
   app.addHook('onRequest', async (req, reply) => {
     if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return;
+    // O webhook do Telegram vem do servidor deles, sem cookie: quem protege é o segredo do cabeçalho.
+    if (req.url === '/api/telegram/webhook') return;
     if (req.headers.origin !== config.ORIGIN) return reply.code(403).send({ error: 'origin_not_allowed' });
   });
 
@@ -119,6 +124,7 @@ export async function buildApp({ config, database, webRoot, pushSender }: BuildO
   await app.register(authRoutes);
   await app.register(passwordRoutes);
   await app.register(calendarPublicRoutes);
+  await app.register(telegramRoutes, { sender: telegramSender, part: 'webhook' });
 
   // Tudo abaixo exige sessão válida.
   await app.register(async (scope) => {
@@ -127,6 +133,7 @@ export async function buildApp({ config, database, webRoot, pushSender }: BuildO
     await scope.register(v2Routes);
     await scope.register(v2PlanRoutes);
     await scope.register(v2BillRoutes);
+    await scope.register(telegramRoutes, { sender: telegramSender, part: 'app' });
     await scope.register(summaryRoutes);
     await scope.register(contractRoutes);
     await scope.register(importRoutes);

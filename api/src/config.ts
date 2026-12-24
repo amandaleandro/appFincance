@@ -30,6 +30,11 @@ const schema = z.object({
   TIMEZONE: z.string().default('America/Sao_Paulo'),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(300),
   RATE_LIMIT_AUTH_MAX: z.coerce.number().int().min(1).default(10),
+
+  // Bot do Telegram (opcional). Sem os dois valores, o bot fica desligado.
+  TELEGRAM_BOT_TOKEN: z.string().min(20).optional(),
+  TELEGRAM_WEBHOOK_SECRET: z.string().regex(/^[A-Za-z0-9_-]{16,256}$/).optional(),
+  TELEGRAM_BOT_USERNAME: z.string().regex(/^[A-Za-z0-9_]{5,32}$/).optional(),
 });
 
 export type Config = z.infer<typeof schema>;

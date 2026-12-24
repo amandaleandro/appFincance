@@ -307,3 +307,15 @@ export const billParts = pgTable('bill_parts', {
   entryId: uuid('entry_id'),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
+
+export const telegramLinks = pgTable('telegram_links', {
+  userId: uuid('user_id').primaryKey(),
+  chatId: bigint('chat_id', { mode: 'number' }).notNull(),
+  linkedAt: ts('linked_at').notNull().defaultNow(),
+});
+
+export const telegramLinkCodes = pgTable('telegram_link_codes', {
+  userId: uuid('user_id').primaryKey(),
+  codeHash: text('code_hash').notNull(),
+  expiresAt: ts('expires_at').notNull(),
+});
