@@ -52,7 +52,11 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
 
   return (
     <div className="center auth">
-      <h1>Finanças</h1>
+      <div className="auth-brand">
+        <span className="auth-logo" aria-hidden="true">R$</span>
+        <h1>Finanças</h1>
+        <p className="muted small">Seu dinheiro, simples e no seu bolso.</p>
+      </div>
 
       {mode !== 'recover' && (
         <div className="seg" role="tablist">

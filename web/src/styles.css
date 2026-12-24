@@ -1375,3 +1375,19 @@ ol.steps li::before { content: counter(step); width: 1.7rem; height: 1.7rem; bor
 .card .code { display: block; margin-top: 0.3rem; padding: 0.55rem 0.7rem; background: var(--brand-soft); border-radius: 12px; font-size: 0.82rem; letter-spacing: 0; overflow-wrap: anywhere; word-break: break-all; }
 .card { overflow-wrap: anywhere; }
 .card h3 { margin-top: 0; }
+
+/* Meus dados */
+.danger-zone { border: 1px solid color-mix(in srgb, var(--danger) 25%, var(--line)); background: color-mix(in srgb, var(--danger) 4%, var(--card, #fff)); }
+.danger-zone h3 { color: var(--danger); }
+p.lead { font-size: 0.95rem; line-height: 1.5; }
+
+/* Boas-vindas */
+.sheet ol.plain { list-style: none; counter-reset: w; padding: 0; margin: 1rem 0; display: grid; gap: 0.85rem; }
+.sheet ol.plain li { counter-increment: w; position: relative; padding-left: 2.4rem; line-height: 1.4; }
+.sheet ol.plain li::before { content: counter(w); position: absolute; left: 0; top: 0; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); font-weight: 700; font-size: 0.85rem; }
+.sheet ol.plain li strong { display: block; }
+
+/* Entrada */
+.auth-brand { display: grid; justify-items: center; gap: 0.35rem; margin-bottom: 0.6rem; }
+.auth-brand h1 { margin: 0; }
+.auth-logo { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; background: linear-gradient(135deg, var(--brand), var(--ok)); color: var(--brand-ink); font-family: var(--round); font-weight: 800; font-size: 1.35rem; box-shadow: 0 10px 24px color-mix(in srgb, var(--brand) 35%, transparent); }
