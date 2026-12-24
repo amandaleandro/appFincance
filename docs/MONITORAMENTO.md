@@ -42,11 +42,9 @@ server {
   server_name grafana.a2ytecnologia.com.br;
   # ssl_certificate ... (igual ao do app)
 
-  # Camada extra antes do login do Grafana: só o seu IP e senha do proxy.
+  # Camada extra antes do login do Grafana: só o seu IP (o login do Grafana continua valendo).
   allow SEU.IP.AQUI;
   deny all;
-  auth_basic "Monitoramento";
-  auth_basic_user_file /etc/nginx/.htpasswd-grafana;   # htpasswd -c /etc/nginx/.htpasswd-grafana seu_usuario
 
   location / {
     proxy_pass http://127.0.0.1:3108;
@@ -86,5 +84,5 @@ docker compose -f compose.prod.yml -f compose.monitoring.yml exec prometheus wge
 ## Segurança
 
 - O `/metrics` só existe se `METRICS_TOKEN` estiver definido, exige `Authorization: Bearer` e devolve 404 para quem erra.
-- Nenhum serviço de monitoramento publica porta na internet; o Grafana aceita só o proxy, com IP restrito, senha do proxy e login próprio.
+- Nenhum serviço de monitoramento publica porta na internet; o Grafana aceita só o proxy, com IP restrito e login próprio.
 - Se o token vazar: apague a linha `METRICS_TOKEN` do `.env`, rode `bash monitoring/setup.sh grafana...` de novo e suba com o comando acima.
