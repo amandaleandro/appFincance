@@ -3,7 +3,8 @@ import { and, eq, gt } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
-import { sessions } from '../db/schema.js';
+import { sessions, users } from '../db/schema.js';
+import { HttpError } from '../lib/http.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TOUCH_AFTER_MS = 60 * 60 * 1000;
@@ -21,6 +22,9 @@ export async function createSession(
   userId: string,
   userAgent?: string,
 ): Promise<{ token: string; expiresAt: Date }> {
+  // Conta bloqueada pelo administrador não abre sessão por nenhum caminho de entrada.
+  const [u] = await db.select({ blockedAt: users.blockedAt }).from(users).where(eq(users.id, userId)).limit(1);
+  if (u?.blockedAt) throw new HttpError(403, 'account_blocked');
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + config.SESSION_DAYS * DAY_MS);
   await db.insert(sessions).values({
@@ -34,12 +38,14 @@ export async function createSession(
 
 /** Devolve o userId da sessão válida, renovando-a (janela deslizante) no máximo 1x por hora. */
 export async function findSession(db: Db, config: Config, token: string): Promise<string | null> {
-  const [row] = await db
-    .select()
+  const [found] = await db
+    .select({ s: sessions, blockedAt: users.blockedAt })
     .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, new Date())))
     .limit(1);
-  if (!row) return null;
+  if (!found || found.blockedAt) return null;
+  const row = found.s;
   if (Date.now() - row.lastSeenAt.getTime() > TOUCH_AFTER_MS) {
     await db
       .update(sessions)

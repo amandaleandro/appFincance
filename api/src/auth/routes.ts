@@ -254,7 +254,7 @@ export async function authRoutes(app: FastifyInstance) {
     const userWallets = await database.withUser(req.userId, (tx) =>
       tx.select({ id: wallets.id, kind: wallets.kind, name: wallets.name }).from(wallets).orderBy(asc(wallets.kind)),
     );
-    return { user: { id: user.id, email: user.email, displayName: user.displayName }, hasPassword: !!user.passwordHash, wallets: userWallets };
+    return { user: { id: user.id, email: user.email, displayName: user.displayName }, hasPassword: !!user.passwordHash, isAdmin: user.isAdmin, wallets: userWallets };
   });
 
   // Como a pessoa quer ser chamada. O e-mail não muda aqui (é o identificador de entrada).

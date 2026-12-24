@@ -21,6 +21,7 @@ import { investmentRoutes } from './routes/investments.js';
 import type { Sender } from './lib/push.js';
 import { passwordRoutes } from './auth/password-routes.js';
 import { pushRoutes } from './routes/push.js';
+import { adminRoutes } from './routes/admin.js';
 import { calendarPublicRoutes, calendarRoutes } from './routes/calendar.js';
 import { walletAccountRoutes } from './routes/accounts.js';
 import { balanceRoutes } from './routes/balance.js';
@@ -147,6 +148,7 @@ export async function buildApp({ config, database, webRoot, pushSender, telegram
     await scope.register(calendarRoutes);
     await scope.register(pushRoutes, { sender: pushSender });
     await scope.register(categoryRuleRoutes);
+    await scope.register(adminRoutes);
     await scope.register(telegramRoutes, { sender: telegramSender, part: 'app' });
   });
 

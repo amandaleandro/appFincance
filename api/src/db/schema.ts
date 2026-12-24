@@ -31,6 +31,8 @@ export const users = pgTable('users', {
   planningScope: text('planning_scope').notNull().default('all').$type<'all' | 'personal'>(),
   calendarTokenHash: text('calendar_token_hash'),
   passwordHash: text('password_hash'),
+  isAdmin: boolean('is_admin').notNull().default(false),
+  blockedAt: ts('blocked_at'),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 
