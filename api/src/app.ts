@@ -23,6 +23,7 @@ import { passwordRoutes } from './auth/password-routes.js';
 import { pushRoutes } from './routes/push.js';
 import { calendarPublicRoutes, calendarRoutes } from './routes/calendar.js';
 import { walletAccountRoutes } from './routes/accounts.js';
+import { v2Routes } from './routes/v2.js';
 import { balanceRoutes } from './routes/balance.js';
 import { duplicateRoutes } from './routes/duplicates.js';
 import { noteRoutes } from './routes/notes.js';
@@ -121,6 +122,7 @@ export async function buildApp({ config, database, webRoot, pushSender }: BuildO
   await app.register(async (scope) => {
     scope.addHook('preHandler', makeAuthHook(app));
     await scope.register(transactionRoutes);
+    await scope.register(v2Routes);
     await scope.register(summaryRoutes);
     await scope.register(contractRoutes);
     await scope.register(importRoutes);
