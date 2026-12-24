@@ -238,3 +238,7 @@ Ao apagar um lançamento, ele some da lista e aparece "Desfazer" por 6 segundos.
 
 - As tentativas erradas de senha ficam na tabela `login_attempts` (chave = hash do e-mail), então reiniciar o servidor não zera o bloqueio. Migração `0022`.
 - `.github/workflows/ci.yml` roda tipos, testes e build da API e do web a cada push.
+
+## Indicações e apoio (monetização sem cobrar o usuário)
+
+`web/src/partners.ts` guarda os parceiros e a chave Pix de apoio. Enquanto estiver vazio, a tela não aparece no menu. A tela mostra aviso de publicidade, abre os links fora do app e não envia nenhum dado do usuário aos parceiros.

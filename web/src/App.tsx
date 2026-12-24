@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
 import { api, type AccountsData, type Category, type Session, type Wallet } from './api';
 import { Icon, firstName, greeting } from './components';
 import { currentMonth, parseBRL, subscribeHidden, valuesHidden } from './format';
@@ -131,16 +131,15 @@ function Shell({ session, onSession, onLogout }: { session: Session; onSession: 
         {tab === 'more' && <More wallets={accountList} version={version} onChanged={changed} session={session} onSession={onSession} />}
       </main>
 
-      {(tab === 'home' || tab === 'dash') && (
-        <button type="button" className="fab" aria-label="Novo lançamento" onClick={() => setAdding(true)}>
-          <Icon name="plus" size={26} />
-        </button>
-      )}
-
       <nav className="tabbar" aria-label="Seções">
-        {TABS.map((t) => (
+        {TABS.map((t, i) => (
+          <Fragment key={t.id}>
+            {i === 2 && (
+              <button type="button" className="tab-add" aria-label="Novo lançamento" onClick={() => setAdding(true)}>
+                <Icon name="plus" size={26} />
+              </button>
+            )}
           <button
-            key={t.id}
             type="button"
             className={t.id === tab ? 'active' : ''}
             aria-current={t.id === tab ? 'page' : undefined}
@@ -149,6 +148,7 @@ function Shell({ session, onSession, onLogout }: { session: Session; onSession: 
             <Icon name={t.icon} size={22} />
             <span>{t.label}</span>
           </button>
+          </Fragment>
         ))}
       </nav>
 

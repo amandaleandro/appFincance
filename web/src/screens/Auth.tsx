@@ -1,10 +1,10 @@
-import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
+import { startAuthentication } from '@simplewebauthn/browser';
 import { useState } from 'react';
 import { api, errorMessage, type Session } from '../api';
 import { ErrorNote } from '../components';
 
 export function Auth({ onDone }: { onDone: (s: Session) => void }) {
-  const [mode, setMode] = useState<'login' | 'register' | 'recover' | 'password'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'recover'>('login');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [email, setEmail] = useState('');
@@ -48,61 +48,56 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
       await api.post('/api/auth/password/register', { email: email.trim(), displayName: name.trim(), password });
     });
 
-  const register = () =>
-    run(async () => {
-      const { challengeId, options } = await api.post<{ challengeId: string; options: never }>(
-        '/api/auth/register/options',
-        { email: email.trim(), displayName: name.trim() },
-      );
-      const response = await startRegistration({ optionsJSON: options });
-      await api.post('/api/auth/register/verify', { challengeId, response });
-    });
+  const tab = mode === 'register' ? 'register' : 'login';
 
   return (
     <div className="center auth">
       <h1>Finanças</h1>
-      <p className="muted">Entre com o Face ID ou a digital do seu celular. É rápido e seguro. Se preferir, dá para usar e-mail e senha.</p>
 
-      {!supported && <ErrorNote message="Este navegador não consegue usar Face ID ou digital. No iPhone, abra pelo Safari; no Android, pelo Chrome. Ou entre com e-mail e senha." />}
+      {mode !== 'recover' && (
+        <div className="seg" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === 'login'} className={tab === 'login' ? 'on' : ''} onClick={() => setMode('login')}>
+            Entrar
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'register'} className={tab === 'register' ? 'on' : ''} onClick={() => setMode('register')}>
+            Criar conta
+          </button>
+        </div>
+      )}
 
       {mode === 'login' ? (
         <>
-          <button type="button" className="btn primary wide" disabled={busy || !supported} onClick={login}>
-            {busy ? 'Aguarde…' : 'Entrar com Face ID / digital'}
-          </button>
-          <button type="button" className="link" onClick={() => setMode('password')}>
-            Entrar com e-mail e senha
-          </button>
-          <button type="button" className="link" onClick={() => setMode('register')}>
-            Primeiro acesso? Criar conta
-          </button>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void passwordLogin();
+            }}
+          >
+            <label className="field">
+              E-mail
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" inputMode="email" required maxLength={254} />
+            </label>
+            <label className="field">
+              Senha
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required maxLength={178} />
+            </label>
+            <button type="submit" className="btn primary wide" disabled={busy}>
+              {busy ? 'Aguarde…' : 'Entrar'}
+            </button>
+          </form>
+          {supported && (
+            <>
+              <p className="auth-or small muted">ou</p>
+              <button type="button" className="btn wide" disabled={busy} onClick={login}>
+                Entrar com Face ID / digital
+              </button>
+            </>
+          )}
           <button type="button" className="link" onClick={() => setMode('recover')}>
-            Perdi o celular ou não consigo entrar
+            Não consigo entrar
           </button>
         </>
-      ) : mode === 'password' ? (
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void passwordLogin();
-          }}
-        >
-          <label className="field">
-            E-mail
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" inputMode="email" required maxLength={254} />
-          </label>
-          <label className="field">
-            Senha
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required maxLength={178} />
-          </label>
-          <button type="submit" className="btn primary wide" disabled={busy}>
-            {busy ? 'Aguarde…' : 'Entrar'}
-          </button>
-          <button type="button" className="link" onClick={() => setMode('login')}>
-            Voltar
-          </button>
-        </form>
       ) : mode === 'recover' ? (
         <form
           className="stack"
@@ -111,6 +106,7 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
             void recover();
           }}
         >
+          <h2>Não consigo entrar</h2>
           <p className="muted">Digite seu e-mail e um dos códigos de emergência que você guardou quando criou a conta. Depois de entrar, cadastre o celular novo em Mais › Perfil e segurança.</p>
           <label className="field">
             E-mail
@@ -132,7 +128,7 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
           className="stack"
           onSubmit={(e) => {
             e.preventDefault();
-            void register();
+            void registerWithPassword();
           }}
         >
           <label className="field">
@@ -141,35 +137,16 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
           </label>
           <label className="field">
             E-mail
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
-              inputMode="email"
-              required
-              maxLength={254}
-            />
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" required maxLength={254} />
           </label>
-          <button type="submit" className="btn primary wide" disabled={busy || !supported}>
-            {busy ? 'Aguarde…' : 'Criar minha conta com Face ID (recomendado)'}
-          </button>
-          <p className="small muted">Prefere usar senha? Preencha abaixo (mínimo 10 letras ou números).</p>
           <label className="field">
-            Senha (opcional)
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={10} maxLength={128} />
+            Senha (mínimo 10 letras ou números)
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required minLength={10} maxLength={128} />
           </label>
-          <button
-            type="button"
-            className="btn wide"
-            disabled={busy || !name.trim() || !email.trim() || password.length < 10}
-            onClick={() => void registerWithPassword()}
-          >
-            Criar conta com senha
+          <button type="submit" className="btn primary wide" disabled={busy}>
+            {busy ? 'Aguarde…' : 'Criar conta'}
           </button>
-          <button type="button" className="link" onClick={() => setMode('login')}>
-            Já tenho conta
-          </button>
+          {supported && <p className="small muted">Depois de entrar, você pode ativar o Face ID em Mais › Perfil e segurança.</p>}
         </form>
       )}
 

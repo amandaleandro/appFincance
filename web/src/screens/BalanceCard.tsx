@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api, errorMessage, type AccountsData } from '../api';
 import { ErrorNote, MoneyInput } from '../components';
 import { formatBRL, parseBRL } from '../format';
-import { useLoad } from '../hooks';
+import { useCountUp, useLoad } from '../hooks';
 
 /** Saldo total e de cada conta, com "Acertar saldo" para igualar ao que o banco mostra. */
 export function BalanceCard({ version }: { version: number }) {
@@ -64,6 +64,7 @@ export function BalanceCard({ version }: { version: number }) {
   };
 
   const total = acc.data?.totalCents;
+  const shownTotal = useCountUp(total);
   return (
     <section className="balance-hero stack-tight">
       <div className="between">
@@ -75,7 +76,7 @@ export function BalanceCard({ version }: { version: number }) {
         )}
 
       </div>
-      <strong className={`balance-value${total !== undefined && total < 0 ? ' danger' : ''}`}>{total !== undefined ? formatBRL(total) : '…'}</strong>
+      <strong className={`balance-value${total !== undefined && total < 0 ? ' danger' : ''}`}>{shownTotal !== undefined ? formatBRL(shownTotal) : '…'}</strong>
       <ErrorNote message={acc.error} />
       {!many && !editId && <span className="small muted">Soma o que você lançou ou importou. Se não bater com o banco, toque em “Acertar saldo”.</span>}
       {!many && editId && form(editId)}

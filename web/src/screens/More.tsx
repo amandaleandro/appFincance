@@ -12,10 +12,12 @@ import { Notes } from './Notes';
 import { Reminders } from './Reminders';
 import { Reports } from './Reports';
 import { Privacy } from './Privacy';
+import { Referrals } from './Referrals';
+import { hasReferrals } from '../partners';
 import { Savings } from './Savings';
 import { Security } from './Security';
 
-type View = 'menu' | 'categories' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'security' | 'privacy' | 'reports' | 'notes' | 'duplicates' | 'accounts' | 'reminders';
+type View = 'menu' | 'categories' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'security' | 'privacy' | 'reports' | 'notes' | 'duplicates' | 'accounts' | 'reminders' | 'referrals';
 
 export function More({ wallets, version, onChanged, session, onSession }: { wallets: Wallet[]; version: number; onChanged: () => void; session: Session; onSession: (s: Session) => void }) {
   const [view, setView] = useState<View>('menu');
@@ -192,6 +194,25 @@ export function More({ wallets, version, onChanged, session, onSession }: { wall
             </button>
           </li>
         </ul>
+        {hasReferrals && (
+          <>
+            <h3 className="menu-group">Apoie e indique</h3>
+            <ul className="list">
+              <li>
+                <button type="button" className="row" onClick={() => setView('referrals')}>
+                  <span className="menu-icon">
+                    <Icon name="heart" size={20} />
+                  </span>
+                  <span className="grow">
+                    <span>Indicações e apoio</span>
+                    <span className="small muted">Serviços para autônomos e como apoiar o app</span>
+                  </span>
+                  <Icon name="chevron" size={18} />
+                </button>
+              </li>
+            </ul>
+          </>
+        )}
       </>
     );
   }
@@ -212,6 +233,7 @@ export function More({ wallets, version, onChanged, session, onSession }: { wall
       {view === 'duplicates' && <Duplicates onChanged={onChanged} />}
       {view === 'notes' && <Notes wallets={wallets} onChanged={onChanged} />}
       {view === 'reminders' && <Reminders />}
+      {view === 'referrals' && <Referrals />}
       {view === 'accounts' && <Accounts version={version} onChanged={onChanged} />}
     </>
   );

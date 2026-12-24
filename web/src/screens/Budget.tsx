@@ -58,7 +58,7 @@ export function BudgetScreen() {
         return;
       }
       for (const item of todo) await api.put(`/api/budget/${item.categoryId}`, { limitCents: item.avgCents });
-      setInfo(`${todo.length} limite(s) definido(s) pela média dos últimos ${s.basisMonths} mês(es). Ajuste como quiser.`);
+      setInfo(`$X. Ajuste como quiser.`);
     });
 
   const d = data.data;
@@ -117,9 +117,14 @@ export function BudgetScreen() {
                   <span className={over ? 'small danger' : 'small muted'}>
                     {c.limitCents === null
                       ? `Sem limite · gasto ${formatBRL(c.spentCents)}`
-                      : `${formatBRL(c.spentCents)} de ${formatBRL(c.limitCents)}${over ? ' (passou)' : ''}`}
+                      : over
+                        ? `Passou ${formatBRL(c.spentCents - c.limitCents)} do limite de ${formatBRL(c.limitCents)}`
+                        : `${formatBRL(c.spentCents)} de ${formatBRL(c.limitCents)}`}
                   </span>
                 </span>
+                {c.limitCents !== null && c.limitCents > 0 && (
+                  <span className={`goal-pct${over ? ' over' : ''}`}>{Math.round((c.spentCents / c.limitCents) * 100)}%</span>
+                )}
               </button>
               {c.limitCents !== null && (
                 <div className="pad">
