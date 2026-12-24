@@ -251,3 +251,15 @@ export const pushSent = pgTable('push_sent', {
   userId: uuid('user_id').notNull(),
   sentOn: date('sent_on', { mode: 'string' }).notNull(),
 });
+
+export const telegramLinks = pgTable('telegram_links', {
+  userId: uuid('user_id').primaryKey(),
+  chatId: bigint('chat_id', { mode: 'number' }).notNull(),
+  linkedAt: ts('linked_at').notNull().defaultNow(),
+});
+
+export const telegramLinkCodes = pgTable('telegram_link_codes', {
+  userId: uuid('user_id').primaryKey(),
+  codeHash: text('code_hash').notNull(),
+  expiresAt: ts('expires_at').notNull(),
+});

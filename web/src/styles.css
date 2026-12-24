@@ -17,7 +17,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #0b1210;
     --card: #131c19;
     --ink: #eaf5f0;
@@ -31,8 +31,26 @@
     --danger-soft: #3a1b22;
     --ok-soft: #12302a;
     --shadow: none;
+    color-scheme: dark;
   }
 }
+:root[data-theme='dark'] {
+  --bg: #0b1210;
+  --card: #131c19;
+  --ink: #eaf5f0;
+  --muted: #93aaa1;
+  --line: #22302b;
+  --brand: #34d399;
+  --brand-ink: #04231a;
+  --ok: #34d399;
+  --danger: #fb7185;
+  --brand-soft: #123a2e;
+  --danger-soft: #3a1b22;
+  --ok-soft: #12302a;
+  --shadow: none;
+  color-scheme: dark;
+}
+:root[data-theme='light'] { color-scheme: light; }
 
 * {
   box-sizing: border-box;
@@ -1344,13 +1362,15 @@ input.search { border-radius: 16px; }
 
 /* Orçamento */
 .goal-pct.over { background: #fde8eb; color: var(--danger); }
-@media (prefers-color-scheme: dark) { .goal-pct.over { background: #3a1820; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .goal-pct.over { background: #3a1820; } }
+:root[data-theme='dark'] .goal-pct.over { background: #3a1820; }
 
 /* Investimentos */
 .yield-chip { align-self: flex-start; margin-top: 0.25rem; font-size: 0.82rem; font-weight: 600; border-radius: 999px; padding: 0.15rem 0.6rem; font-variant-numeric: tabular-nums; }
 .yield-chip.up { background: var(--brand-soft); color: var(--ok); }
 .yield-chip.down { background: #fde8eb; color: var(--danger); }
-@media (prefers-color-scheme: dark) { .yield-chip.down { background: #3a1820; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .yield-chip.down { background: #3a1820; } }
+:root[data-theme='dark'] .yield-chip.down { background: #3a1820; }
 
 /* Entrar / Criar conta */
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; width: 100%; }
@@ -1391,3 +1411,10 @@ p.lead { font-size: 0.95rem; line-height: 1.5; }
 .auth-brand { display: grid; justify-items: center; gap: 0.35rem; margin-bottom: 0.6rem; }
 .auth-brand h1 { margin: 0; }
 .auth-logo { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; background: linear-gradient(135deg, var(--brand), var(--ok)); color: var(--brand-ink); font-family: var(--round); font-weight: 800; font-size: 1.35rem; box-shadow: 0 10px 24px color-mix(in srgb, var(--brand) 35%, transparent); }
+
+/* Aparência */
+.theme-card { display: grid; gap: 0.5rem; }
+
+/* Primeiros passos: o botão de ação não pode quebrar letra por letra */
+ul.plain > li.between > button.link { white-space: nowrap; flex-shrink: 0; margin-left: 0.75rem; }
+.card .code.code-big { display: inline-block; font-size: 1.25rem; font-weight: 700; letter-spacing: 0.14em; margin-top: 0.3rem; word-break: normal; overflow-wrap: normal; }
