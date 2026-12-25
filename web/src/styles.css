@@ -1479,3 +1479,21 @@ textarea:focus-visible, summary:focus-visible, .sheet .amount-input:focus-visibl
   .transactions-v2 .row { min-height: 64px; }
   .transaction-toolbar { padding: var(--space-6); }
 }
+
+/* Accounts and investments */
+.finance-v2 { display: grid; gap: var(--space-4); min-width: 0; }
+.finance-summary, .finance-grid.list { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--space-4); }
+.finance-summary .dashboard-panel { display: grid; gap: 8px; }
+.finance-summary strong { font-size: clamp(1.3rem,2vw,1.8rem); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.finance-grid.list { background: transparent; border: 0; box-shadow: none; overflow: visible; }
+.finance-grid.list > .finance-tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; min-width: 0; box-shadow: var(--shadow); }
+.finance-grid .credit-tile { border-top: 4px solid var(--brand); }
+.finance-tile .acct, .finance-tile .row { flex-wrap: wrap; }
+.finance-tile .grow { min-width: 0; overflow-wrap: anywhere; }
+.finance-tile .actions, .finance-tile .acct-actions { flex-wrap: wrap; gap: 8px; }
+.finance-tile .acct-balance { margin-left: auto; }
+.finance-tile .invoice { gap: 8px; }
+.finance-tile .invoice strong { overflow-wrap: anywhere; }
+@media screen and (min-width: 960px) {
+  .finance-summary, .finance-grid.list { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
+}
