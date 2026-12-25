@@ -18,7 +18,7 @@ import {
   wallets,
 } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
-import { dateSchema } from '../lib/http.js';
+import { HttpError, dateSchema } from '../lib/http.js';
 
 const csvCell = (v: unknown) => {
   let s = v == null ? '' : String(v);
@@ -34,8 +34,10 @@ export async function accountRoutes(app: FastifyInstance) {
     const { format, from, to } = z
       .object({ format: z.enum(['json', 'csv']).default('json'), from: dateSchema.optional(), to: dateSchema.optional() })
       .parse(req.query);
+    // o arquivo completo traz o cadastro do dono: a equipe baixa só a planilha
+    if (format === 'json' && req.role !== 'owner') throw new HttpError(403, 'owner_only');
     const stamp = new Date().toISOString().slice(0, 10);
-    await audit(app.database, { userId: req.userId, action: 'account.export', ip: req.ip, meta: { format } }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'account.export', ip: req.ip, meta: { format } }, req.log);
     reply.header('cache-control', 'no-store');
 
     if (format === 'csv') {
@@ -85,7 +87,11 @@ export async function accountRoutes(app: FastifyInstance) {
     return { exportedAt: new Date().toISOString(), account: me, ...data };
   });
 
-  // Apaga a conta e tudo que é dela (passkeys, sessões, lançamentos, metas...). Não tem volta.
+}
+
+/** Rotas da própria pessoa: não podem ficar dentro de `useOwnerData`, senão a equipe apagaria o dono. */
+export async function ownLoginRoutes(app: FastifyInstance) {
+  // Apaga o login e tudo que é dele (passkeys, sessões, lançamentos, metas... e os logins da equipe). Não tem volta.
   app.delete('/api/me', async (req, reply) => {
     z.object({ confirm: z.literal('APAGAR') }).parse(req.body);
     await app.database.db.delete(users).where(eq(users.id, req.userId));

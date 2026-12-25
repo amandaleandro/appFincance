@@ -17,7 +17,7 @@ export async function settingsRoutes(app: FastifyInstance) {
   app.patch('/api/settings', async (req) => {
     const body = z.object({ planningScope: z.enum(['all', 'personal']) }).parse(req.body);
     await withUser(req.userId, (tx) => tx.update(users).set(body).where(eq(users.id, req.userId)));
-    await audit(app.database, { userId: req.userId, action: 'settings.update', ip: req.ip, meta: body }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'settings.update', ip: req.ip, meta: body }, req.log);
     return body;
   });
 }

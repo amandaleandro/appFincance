@@ -156,6 +156,25 @@ O app tem três abas: **Início** (quanto entrou, saiu e sobrou), **A pagar** (c
 
 **Subcategorias e importação mais esperta:** categorias têm um nível de subcategorias (Alimentação › Mercado, Transporte › Combustível…); o orçamento e a tela Economizar somam as subcategorias na categoria de cima. Ao importar, a categoria é sugerida só por palavras claras da descrição (supermercado, drogaria, posto…) e Pix para pessoas fica sem categoria. Pix com o nome da própria pessoa (nome cadastrado ou titular do PDF) é tratado como transferência entre contas e fica de fora, a menos que ela marque "Contar mesmo assim". Quem já tinha conta cria as subcategorias em *Mais > Categorias > Adicionar as categorias sugeridas*.
 
+## Equipe
+
+Em Mais › Equipe, o dono da conta cria um convite (link de uso único, vale 7 dias) para outra pessoa entrar com o próprio login e ver os mesmos dados. Funciona também com o cadastro fechado.
+
+| | Dono | Vê e lança | Só vê |
+| --- | --- | --- | --- |
+| Ver tudo, relatórios e planilha CSV | sim | sim | sim |
+| Lançar, corrigir, apagar, importar | sim | sim | não |
+| Equipe, avisos, calendário, Telegram, arquivo completo (JSON) | sim | não | não |
+
+- Os dados continuam no nome do dono, então a RLS não mudou. O login do convidado aponta para o dono (`team_members`), e as rotas de dados trocam `req.userId` pelo dono em um lugar só (`useOwnerData`). Rota nova de dados entra nesse grupo em `api/src/app.ts`.
+- Tirar alguém da equipe apaga o login e derruba as sessões. O que a pessoa lançou fica. Se alguém esquecer a senha e não tiver código de emergência, tire e convide de novo.
+- `audit_log` guarda quem fez (`user_id`) e de quem são os dados (`owner_id`).
+- Limites: cada login participa de uma conta só, até 20 pessoas, e o app ainda não mostra na tela quem fez cada lançamento. Quem já tem conta própria precisa usar outro e-mail.
+
+## Marca do cliente e uso na empresa
+
+Nome, cor, logo, ícones e categorias iniciais de empresa são configuração, sem mexer no código: [docs/MARCA.md](docs/MARCA.md).
+
 ## Backup, privacidade e edição
 
 - **Backup**: `bash backup.sh` faz um `pg_dump` compactado em `backups/` e guarda os últimos 14. Agende na VPS com `crontab -e`:

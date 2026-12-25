@@ -27,7 +27,7 @@ export async function pushRoutes(app: FastifyInstance, opts: { sender?: Sender }
       await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, b.endpoint));
       await tx.insert(pushSubscriptions).values({ userId: req.userId, endpoint: b.endpoint, p256dh: b.keys.p256dh, auth: b.keys.auth });
     });
-    await audit(app.database, { userId: req.userId, action: 'push.subscribe', ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'push.subscribe', ip: req.ip }, req.log);
     return { ok: true };
   });
 

@@ -36,6 +36,25 @@ export const users = pgTable('users', {
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 
+export type TeamRole = 'editor' | 'viewer';
+
+export const teamMembers = pgTable('team_members', {
+  memberId: uuid('member_id').primaryKey(),
+  ownerId: uuid('owner_id').notNull(),
+  role: text('role').notNull().$type<TeamRole>(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const teamInvites = pgTable('team_invites', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerId: uuid('owner_id').notNull(),
+  tokenHash: text('token_hash').notNull(),
+  label: text('label').notNull(),
+  role: text('role').notNull().$type<TeamRole>(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  expiresAt: ts('expires_at').notNull(),
+});
+
 export const passkeyCredentials = pgTable('passkey_credentials', {
   id: text('id').primaryKey(),
   userId: uuid('user_id').notNull(),
@@ -213,6 +232,7 @@ export const recoveryCodes = pgTable('recovery_codes', {
 export const auditLog = pgTable('audit_log', {
   id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
   userId: uuid('user_id'),
+  ownerId: uuid('owner_id'),
   action: text('action').notNull(),
   entity: text('entity'),
   entityId: text('entity_id'),

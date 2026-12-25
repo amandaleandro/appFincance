@@ -6,6 +6,10 @@ const flag = (fallback: string) =>
     .default(fallback)
     .transform((v) => v === 'true');
 
+/** 'business' troca as categorias iniciais e os textos do app para uso numa empresa. */
+const profileSchema = z.enum(['personal', 'business']);
+export type Profile = z.infer<typeof profileSchema>;
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().default('0.0.0.0'),
@@ -16,11 +20,19 @@ const schema = z.object({
 
   // WebAuthn. RP_ID é o domínio (sem https://); ORIGIN é a origem completa, sem barra final.
   RP_ID: z.string().min(1).default('localhost'),
-  RP_NAME: z.string().min(1).default('Finanças'),
+  /** Nome mostrado no Face ID/digital. Sem ele, usa BRAND_NAME. */
+  RP_NAME: z.string().min(1).optional(),
   ORIGIN: z
     .string()
     .regex(/^https?:\/\/[^/]+$/, 'ORIGIN deve ser uma origem sem barra final')
     .default('http://localhost:3000'),
+
+  // Marca do cliente (docs/MARCA.md). Vazio = visual padrão do app.
+  APP_PROFILE: profileSchema.default('personal'),
+  BRAND_NAME: z.string().trim().min(1).max(40).optional(),
+  BRAND_COLOR: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'BRAND_COLOR deve ser como #0b6b4f').optional(),
+  /** Pasta com logo.svg (ou logo.png) e os ícones do cliente. */
+  BRAND_DIR: z.string().min(1).optional(),
 
   // O primeiro usuário sempre pode se cadastrar. Depois disso, só com ALLOW_REGISTRATION=true.
   ALLOW_REGISTRATION: flag('false'),
@@ -37,12 +49,13 @@ const schema = z.object({
   RATE_LIMIT_AUTH_MAX: z.coerce.number().int().min(1).default(10),
 });
 
-export type Config = z.infer<typeof schema>;
+export type Config = Omit<z.infer<typeof schema>, 'RP_NAME'> & { RP_NAME: string };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // Variável vazia (docker compose repassa "" quando não definida) conta como não definida.
   const clean = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ''));
-  const config = schema.parse(clean);
+  const parsed = schema.parse(clean);
+  const config: Config = { ...parsed, RP_NAME: parsed.RP_NAME ?? parsed.BRAND_NAME ?? 'Finanças' };
   if (config.NODE_ENV === 'production' && !config.ORIGIN.startsWith('https://')) {
     throw new Error('Em produção, ORIGIN precisa ser https://');
   }

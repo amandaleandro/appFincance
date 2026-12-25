@@ -36,10 +36,29 @@ export interface Wallet {
   kind: 'business' | 'personal';
   name: string;
 }
+export interface Brand {
+  name: string | null;
+  profile: 'personal' | 'business';
+  logo: boolean;
+}
+export type TeamRole = 'editor' | 'viewer';
+export interface TeamMember {
+  id: string;
+  displayName: string;
+  email: string;
+  role: TeamRole;
+  lastSeenAt: string | null;
+}
+export interface Team {
+  members: TeamMember[];
+  invites: { id: string; label: string; role: TeamRole; expiresAt: string }[];
+}
 export interface Session {
   user: { id: string; email: string; displayName: string };
   hasPassword?: boolean;
   isAdmin?: boolean;
+  /** 'owner' é o dono da conta; os outros são da equipe e veem os dados dele. */
+  role: 'owner' | TeamRole;
   wallets: Wallet[];
 }
 export interface Category {
@@ -273,6 +292,10 @@ const MESSAGES: Record<string, string> = {
   cannot_target_self: 'Você não pode fazer isso na sua própria conta.',
   cannot_target_admin: 'Contas de administrador não são alteradas por aqui.',
   confirm_mismatch: 'O e-mail digitado não confere.',
+  read_only: 'Seu acesso é só para ver. Peça a quem cuida da conta para mudar sua permissão.',
+  owner_only: 'Só o dono da conta pode fazer isso.',
+  invite_invalid: 'Este convite já foi usado, foi cancelado ou venceu. Peça um novo.',
+  team_full: 'A equipe chegou ao limite de 20 pessoas, contando os convites abertos.',
   user_blocked: 'Libere a conta antes de gerar códigos.',
   reauth_required: 'Por segurança, saia e entre de novo com o Face ID/digital, e então crie a senha.',
   no_password: 'Você ainda não tem senha.',

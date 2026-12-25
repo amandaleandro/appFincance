@@ -200,7 +200,7 @@ export async function contractRoutes(app: FastifyInstance) {
     });
     await audit(
       app.database,
-      { userId: req.userId, action: 'contract.create', entity: 'contract', entityId: contractId, ip: req.ip },
+      { userId: req.actorId, ownerId: req.userId, action: 'contract.create', entity: 'contract', entityId: contractId, ip: req.ip },
       req.log,
     );
     return reply.code(201).send({ id: contractId });
@@ -255,7 +255,7 @@ export async function contractRoutes(app: FastifyInstance) {
     });
     await audit(
       app.database,
-      { userId: req.userId, action: 'contract.update', entity: 'contract', entityId: id, ip: req.ip },
+      { userId: req.actorId, ownerId: req.userId, action: 'contract.update', entity: 'contract', entityId: id, ip: req.ip },
       req.log,
     );
     return omitUser(row);
@@ -290,7 +290,7 @@ export async function contractRoutes(app: FastifyInstance) {
       }
       return following;
     });
-    await audit(app.database, { userId: req.userId, action: 'installment.update', entity: 'installment', entityId: id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'installment.update', entity: 'installment', entityId: id, ip: req.ip }, req.log);
     return { id, updatedFollowing: changed };
   });
 
@@ -342,7 +342,7 @@ export async function contractRoutes(app: FastifyInstance) {
     if (!result.alreadyPaid) {
       await audit(
         app.database,
-        { userId: req.userId, action: 'installment.pay', entity: 'installment', entityId: id, ip: req.ip },
+        { userId: req.actorId, ownerId: req.userId, action: 'installment.pay', entity: 'installment', entityId: id, ip: req.ip },
         req.log,
       );
     }
@@ -361,7 +361,7 @@ export async function contractRoutes(app: FastifyInstance) {
     });
     await audit(
       app.database,
-      { userId: req.userId, action: 'installment.cancel', entity: 'installment', entityId: id, ip: req.ip },
+      { userId: req.actorId, ownerId: req.userId, action: 'installment.cancel', entity: 'installment', entityId: id, ip: req.ip },
       req.log,
     );
     return { id: row.id, status: row.status };

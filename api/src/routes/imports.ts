@@ -2,6 +2,7 @@ import { and, asc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
+import type { Profile } from '../config.js';
 import type { Tx } from '../db/client.js';
 import { setBalance as setAccountBalance } from '../lib/balance.js';
 import { mergeDuplicates } from '../lib/duplicates.js';
@@ -73,6 +74,7 @@ async function buildPlan(
   walletId: string,
   entries: StatementEntry[],
   holder: string | null,
+  profile: Profile,
 ): Promise<PlanItem[]> {
   const [wallet] = await tx.select({ id: wallets.id }).from(wallets).where(eq(wallets.id, walletId)).limit(1);
   if (!wallet) throw new HttpError(404, 'not_found');
@@ -137,7 +139,7 @@ async function buildPlan(
   for (const item of items) if (item.status === 'new' && mentionsHolder(item.entry.memo, holders)) item.own = true;
 
   await matchBills(tx, items);
-  await suggestCategories(tx, items);
+  await suggestCategories(tx, items, profile);
   await suggestInvestments(tx, items);
   return items;
 }
@@ -198,9 +200,9 @@ async function matchBills(tx: Tx, items: PlanItem[]) {
 }
 
 /** Sugere a categoria pela descrição (só palavras claras) e só se a pessoa tiver essa categoria. */
-async function suggestCategories(tx: Tx, items: PlanItem[]) {
+async function suggestCategories(tx: Tx, items: PlanItem[], profile: Profile) {
   const todo = items.filter((i) => i.status === 'new' && !i.own);
-  const found = await suggestCategoriesFor(tx, todo.map((i) => ({ memo: i.entry.memo, kind: i.kind })));
+  const found = await suggestCategoriesFor(tx, todo.map((i) => ({ memo: i.entry.memo, kind: i.kind })), profile);
   todo.forEach((item, n) => {
     const hit = found[n];
     if (hit) item.category = hit;
@@ -234,7 +236,7 @@ export async function importRoutes(app: FastifyInstance) {
   app.post('/api/imports/preview', route, async (req) => {
     const b = body.parse(req.body);
     const { format, entries, holder, balance } = await parseStatementAny(b.content);
-    const items = await withUser(req.userId, (tx) => buildPlan(tx, req.userId, b.walletId, entries, holder));
+    const items = await withUser(req.userId, (tx) => buildPlan(tx, req.userId, b.walletId, entries, holder, app.config.APP_PROFILE));
     return {
       format,
       statementBalance: balance,
@@ -270,7 +272,7 @@ export async function importRoutes(app: FastifyInstance) {
     const { entries, holder, balance } = await parseStatementAny(b.content);
 
     const result = await withUser(req.userId, async (tx) => {
-      const items = await buildPlan(tx, req.userId, b.walletId, entries, holder);
+      const items = await buildPlan(tx, req.userId, b.walletId, entries, holder, app.config.APP_PROFILE);
       let imported = 0;
       let reconciled = 0;
       let billsPaid = 0;
@@ -384,7 +386,7 @@ export async function importRoutes(app: FastifyInstance) {
       return summary;
     });
 
-    await audit(app.database, { userId: req.userId, action: 'import.confirm', ip: req.ip, meta: result }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'import.confirm', ip: req.ip, meta: result }, req.log);
     return result;
   });
 }

@@ -4,10 +4,11 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { count } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { passkeyCredentials, sessions, users } from '../db/schema.js';
+import { passkeyCredentials, sessions, teamMembers, users } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { HttpError } from '../lib/http.js';
 import { dummyHash, hashPassword, MAX_LENGTH, passwordProblem, verifyPassword } from '../lib/password.js';
+import { inviteTokenSchema, takeInvite } from './invites.js';
 import { makeAuthHook } from './routes.js';
 import { seedNewUser } from './seed.js';
 import { cookieName, createSession, setSessionCookie } from './session.js';
@@ -76,24 +77,30 @@ export async function passwordRoutes(app: FastifyInstance) {
 
   // ---------------------------------------------------------------- cadastro com senha
   app.post('/api/auth/password/register', limited, async (req, reply) => {
-    const body = z.object({ email: emailSchema, displayName: z.string().trim().min(1).max(80), password: passwordSchema }).parse(req.body);
+    const body = z.object({ email: emailSchema, displayName: z.string().trim().min(1).max(80), password: passwordSchema, invite: inviteTokenSchema.optional() }).parse(req.body);
     checkPolicy(body.password, body.email);
     const hash = await hashPassword(body.password);
     const userId = randomUUID();
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${REGISTRATION_LOCK})`);
-      if (!config.ALLOW_REGISTRATION) {
+      const invite = body.invite ? await takeInvite(tx, body.invite) : null;
+      if (!invite && !config.ALLOW_REGISTRATION) {
         const [row] = await tx.select({ n: count() }).from(users);
         if ((row?.n ?? 0) > 0) throw new HttpError(403, 'registration_closed');
       }
       const [taken] = await tx.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${body.email}`).limit(1);
       if (taken) throw new HttpError(409, 'email_in_use');
       await tx.insert(users).values({ id: userId, email: body.email, displayName: body.displayName, passwordHash: hash });
+      if (invite) {
+        // da equipe: usa os dados de quem convidou, sem carteiras nem categorias próprias
+        await tx.insert(teamMembers).values({ memberId: userId, ownerId: invite.ownerId, role: invite.role });
+        return;
+      }
       await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
-      await seedNewUser(tx, userId);
+      await seedNewUser(tx, userId, config.APP_PROFILE);
     });
     await startSession(req, reply, userId);
-    await audit(database, { userId, action: 'auth.register_password', ip: req.ip }, req.log);
+    await audit(database, { userId, action: body.invite ? 'team.joined' : 'auth.register_password', ip: req.ip }, req.log);
     return reply.code(201).send({ user: { id: userId, email: body.email, displayName: body.displayName } });
   });
 

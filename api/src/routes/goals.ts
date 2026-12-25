@@ -80,7 +80,7 @@ export async function goalRoutes(app: FastifyInstance) {
       tx.insert(goals).values({ userId: req.userId, ...body }).returning({ id: goals.id }),
     );
     if (!row) throw new HttpError(500, 'internal');
-    await audit(app.database, { userId: req.userId, action: 'goal.create', entity: 'goal', entityId: row.id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'goal.create', entity: 'goal', entityId: row.id, ip: req.ip }, req.log);
     return reply.code(201).send({ id: row.id });
   });
 
@@ -92,7 +92,7 @@ export async function goalRoutes(app: FastifyInstance) {
       if (!updated) throw new HttpError(404, 'not_found');
       return updated;
     });
-    await audit(app.database, { userId: req.userId, action: 'goal.update', entity: 'goal', entityId: id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'goal.update', entity: 'goal', entityId: id, ip: req.ip }, req.log);
     return omitUser(row);
   });
 
@@ -114,7 +114,7 @@ export async function goalRoutes(app: FastifyInstance) {
         .returning({ id: goalContributions.id });
       return row;
     });
-    await audit(app.database, { userId: req.userId, action: 'goal.contribute', entity: 'goal', entityId: id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'goal.contribute', entity: 'goal', entityId: id, ip: req.ip }, req.log);
     return reply.code(201).send({ id: created?.id });
   });
 
@@ -132,7 +132,7 @@ export async function goalRoutes(app: FastifyInstance) {
         .returning({ id: goalContributions.id }),
     );
     if (rows.length === 0) throw new HttpError(404, 'not_found');
-    await audit(app.database, { userId: req.userId, action: 'goal.contribution_updated', entity: 'goal', entityId: id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'goal.contribution_updated', entity: 'goal', entityId: id, ip: req.ip }, req.log);
     return { id: contributionId };
   });
 
@@ -145,7 +145,7 @@ export async function goalRoutes(app: FastifyInstance) {
       await tx.delete(goalContributions).where(eq(goalContributions.goalId, id));
       await tx.delete(goals).where(eq(goals.id, id));
     });
-    await audit(app.database, { userId: req.userId, action: 'goal.delete', entity: 'goal', entityId: id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'goal.delete', entity: 'goal', entityId: id, ip: req.ip }, req.log);
     return reply.code(204).send();
   });
 
@@ -158,7 +158,7 @@ export async function goalRoutes(app: FastifyInstance) {
         .returning({ id: goalContributions.id }),
     );
     if (removed.length === 0) throw new HttpError(404, 'not_found');
-    await audit(app.database, { userId: req.userId, action: 'goal.contribution_removed', entity: 'goal', entityId: id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'goal.contribution_removed', entity: 'goal', entityId: id, ip: req.ip }, req.log);
     return reply.code(204).send();
   });
 }

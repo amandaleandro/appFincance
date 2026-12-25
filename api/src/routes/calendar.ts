@@ -111,13 +111,13 @@ export async function calendarRoutes(app: FastifyInstance) {
   app.post('/api/calendar-link', async (req) => {
     const token = randomBytes(32).toString('base64url');
     await db.update(users).set({ calendarTokenHash: sha(token) }).where(eq(users.id, req.userId));
-    await audit(app.database, { userId: req.userId, action: 'calendar.link.create', ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'calendar.link.create', ip: req.ip }, req.log);
     return { path: `/api/calendar/${token}.ics` };
   });
 
   app.delete('/api/calendar-link', async (req) => {
     await db.update(users).set({ calendarTokenHash: null }).where(eq(users.id, req.userId));
-    await audit(app.database, { userId: req.userId, action: 'calendar.link.revoke', ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'calendar.link.revoke', ip: req.ip }, req.log);
     return { ok: true };
   });
 }

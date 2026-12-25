@@ -37,7 +37,7 @@ export async function setup(overrides: Record<string, string> = {}, pushSender?:
   async function newUser(email: string) {
     const [user] = await database.db.insert(users).values({ email, displayName: email }).returning();
     if (!user) throw new Error('usuário não criado');
-    await database.withUser(user.id, (tx) => seedNewUser(tx, user.id));
+    await database.withUser(user.id, (tx) => seedNewUser(tx, user.id, config.APP_PROFILE));
     const { token } = await createSession(database.db, config, user.id);
     return { id: user.id, cookie: `${cookieName(config)}=${token}` };
   }

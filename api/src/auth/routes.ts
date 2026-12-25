@@ -54,13 +54,30 @@ export function makeAuthHook(app: FastifyInstance) {
   return async function requireAuth(req: FastifyRequest, reply: FastifyReply) {
     const token = req.cookies[cookieName(app.config)];
     if (!token) return reply.code(401).send({ error: 'unauthorized' });
-    const userId = await findSession(app.database.db, app.config, token);
-    if (!userId) {
+    const found = await findSession(app.database.db, app.config, token);
+    if (!found) {
       clearSessionCookie(reply, app.config);
       return reply.code(401).send({ error: 'unauthorized' });
     }
-    req.userId = userId;
+    req.userId = found.userId;
+    req.actorId = found.userId;
+    req.ownerId = found.ownerId;
+    req.role = found.role;
   };
+}
+
+/**
+ * Rotas de dados: daqui em diante `req.userId` é o dono dos dados, e não quem entrou.
+ * Usar sempre depois do hook de autenticação. Quem só pode ver não passa de GET.
+ */
+export async function useOwnerData(req: FastifyRequest, reply: FastifyReply) {
+  if (req.role === 'viewer' && req.method !== 'GET' && req.method !== 'HEAD') return reply.code(403).send({ error: 'read_only' });
+  req.userId = req.ownerId;
+}
+
+/** Só o dono da conta: gerir a equipe e ligar aparelhos e serviços que recebem os dados por fora do login. */
+export async function requireOwner(req: FastifyRequest, reply: FastifyReply) {
+  if (req.role !== 'owner') return reply.code(403).send({ error: 'owner_only' });
 }
 
 export async function authRoutes(app: FastifyInstance) {
@@ -180,7 +197,7 @@ export async function authRoutes(app: FastifyInstance) {
         label: 'Passkey principal',
       });
       await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
-      await seedNewUser(tx, userId);
+      await seedNewUser(tx, userId, config.APP_PROFILE);
     });
 
     await startSession(req, reply, userId);
@@ -251,10 +268,10 @@ export async function authRoutes(app: FastifyInstance) {
   app.get('/api/me', { preHandler: auth }, async (req) => {
     const [user] = await db.select().from(users).where(eq(users.id, req.userId)).limit(1);
     if (!user) throw new HttpError(401, 'unauthorized');
-    const userWallets = await database.withUser(req.userId, (tx) =>
+    const userWallets = await database.withUser(req.ownerId, (tx) =>
       tx.select({ id: wallets.id, kind: wallets.kind, name: wallets.name }).from(wallets).orderBy(asc(wallets.kind)),
     );
-    return { user: { id: user.id, email: user.email, displayName: user.displayName }, hasPassword: !!user.passwordHash, isAdmin: user.isAdmin, wallets: userWallets };
+    return { user: { id: user.id, email: user.email, displayName: user.displayName }, hasPassword: !!user.passwordHash, isAdmin: user.isAdmin, role: req.role, wallets: userWallets };
   });
 
   // Como a pessoa quer ser chamada. O e-mail não muda aqui (é o identificador de entrada).

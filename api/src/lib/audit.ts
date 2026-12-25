@@ -3,7 +3,10 @@ import type { Database } from '../db/client.js';
 import { auditLog } from '../db/schema.js';
 
 export interface AuditEntry {
+  /** Quem fez. */
   userId?: string | null;
+  /** De quem são os dados, quando quem fez é da equipe. */
+  ownerId?: string | null;
   action: string;
   entity?: string;
   entityId?: string;
@@ -16,6 +19,7 @@ export async function audit(database: Database, entry: AuditEntry, log?: Fastify
   try {
     await database.db.insert(auditLog).values({
       userId: entry.userId ?? null,
+      ownerId: entry.ownerId ?? null,
       action: entry.action,
       entity: entry.entity ?? null,
       entityId: entry.entityId ?? null,

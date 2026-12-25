@@ -23,14 +23,14 @@ export async function duplicateRoutes(app: FastifyInstance) {
   app.post('/api/duplicates/merge', async (req) => {
     const { ids } = z.object({ ids: z.array(uuidSchema).min(1).max(300) }).parse(req.body);
     const removed = await withUser(req.userId, (tx) => mergeDuplicates(tx, ids));
-    await audit(app.database, { userId: req.userId, action: 'transactions.duplicates_merged', ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'transactions.duplicates_merged', ip: req.ip }, req.log);
     return { removed };
   });
 
   // Arruma tudo sozinho. O app chama isto ao abrir, então ninguém precisa ajustar nada à mão.
   app.post('/api/duplicates/auto', async (req) => {
     const removed = await withUser(req.userId, (tx) => mergeDuplicates(tx));
-    if (removed > 0) await audit(app.database, { userId: req.userId, action: 'transactions.duplicates_auto_merged', ip: req.ip }, req.log);
+    if (removed > 0) await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'transactions.duplicates_auto_merged', ip: req.ip }, req.log);
     return { removed };
   });
 }

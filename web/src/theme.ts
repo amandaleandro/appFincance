@@ -16,7 +16,7 @@ export function applyTheme(pref: ThemePref = getTheme()): void {
   if (pref === 'auto') root.removeAttribute('data-theme');
   else root.setAttribute('data-theme', pref);
   const dark = pref === 'dark' || (pref === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b1210' : '#0b6b4f');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b1210' : getComputedStyle(root).getPropertyValue('--brand').trim() || '#0b6b4f');
 }
 
 export function setTheme(pref: ThemePref): void {

@@ -1,10 +1,13 @@
 import { startAuthentication } from '@simplewebauthn/browser';
-import { useState } from 'react';
-import { api, errorMessage, type Session } from '../api';
+import { useEffect, useState } from 'react';
+import { api, ApiError, errorMessage, type Session, type TeamRole } from '../api';
+import { appName, getBrand, introTexts, readInvite } from '../brand';
 import { ErrorNote } from '../components';
 
 export function Auth({ onDone }: { onDone: (s: Session) => void }) {
-  const [mode, setMode] = useState<'login' | 'register' | 'recover'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'recover'>(() => (readInvite(window.location.hash) ? 'register' : 'login'));
+  const [invite, setInvite] = useState(() => readInvite(window.location.hash));
+  const [inviteInfo, setInviteInfo] = useState<{ role: TeamRole; invitedBy: string }>();
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -13,6 +16,22 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const supported = typeof window !== 'undefined' && 'PublicKeyCredential' in window;
+
+  // Com um convite no link, mostra quem convidou. Convite que não vale mais volta para a tela normal.
+  useEffect(() => {
+    if (!invite) return;
+    api
+      .post<{ role: TeamRole; invitedBy: string }>('/api/auth/invite', { token: invite })
+      .then(setInviteInfo)
+      .catch((err) => {
+        setError(errorMessage(err));
+        if (err instanceof ApiError && err.status === 404) {
+          setInvite(undefined);
+          setMode('login');
+          window.history.replaceState(null, '', window.location.pathname);
+        }
+      });
+  }, [invite]);
 
   async function run(action: () => Promise<void>) {
     if (busy) return;
@@ -47,14 +66,16 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
 
   const registerWithPassword = () =>
     run(async () => {
-      await api.post('/api/auth/password/register', { email: email.trim(), displayName: name.trim(), password });
+      await api.post('/api/auth/password/register', { email: email.trim(), displayName: name.trim(), password, invite });
+      window.history.replaceState(null, '', window.location.pathname);
     });
 
+  const intro = introTexts(getBrand());
   const tab = mode === 'register' ? 'register' : 'login';
 
   return (
     <div className="center auth auth-v2">
-      <div className="auth-intro"><span className="auth-brand">AppFinance</span><h1>Seu dinheiro, com clareza.</h1><p>Organize suas contas, acompanhe seus gastos e planeje suas metas.</p></div>
+      <div className="auth-intro">{getBrand().logo ? <img className="auth-logo" src="/api/brand/logo" alt={appName()} /> : <span className="auth-brand">{appName()}</span>}<h1>{intro.title}</h1><p>{intro.body}</p></div>
       <div className="auth-panel">
       <h2>{mode === "register" ? "Crie sua conta" : mode === "recover" ? "Recupere seu acesso" : "Bem-vindo de volta"}</h2>
 
@@ -67,6 +88,12 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
             Criar conta
           </button>
         </div>
+      )}
+
+      {mode === 'register' && inviteInfo && (
+        <p className="note" role="status">
+          {inviteInfo.invitedBy} convidou você. Crie seu login para {inviteInfo.role === 'viewer' ? 'ver as contas' : 'ver e lançar nas mesmas contas'}.
+        </p>
       )}
 
       {mode === 'login' ? (

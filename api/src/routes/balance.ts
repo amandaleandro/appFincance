@@ -19,7 +19,7 @@ export async function balanceRoutes(app: FastifyInstance) {
     const { balanceCents } = z.object({ balanceCents: z.number().int().min(-LIMIT).max(LIMIT) }).parse(req.body);
     const today = todayIn(app.config.TIMEZONE);
     const result = await withUser(req.userId, (tx) => setBalance(tx, balanceCents, today));
-    await audit(app.database, { userId: req.userId, action: 'balance.set', ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'balance.set', ip: req.ip }, req.log);
     return { balanceCents: result, asOf: today };
   });
 }

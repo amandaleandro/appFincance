@@ -2,6 +2,7 @@
 # on the server in an untracked .env file (chmod 600).
 # Required: APPFIN_DOMAIN, APPFIN_DB_OWNER_PASSWORD, APPFIN_DB_RUNTIME_PASSWORD
 # Optional: APPFIN_HOST_PORT (default 3107), APPFIN_ALLOW_REGISTRATION (default true; false = só o primeiro usuário)
+# Marca do cliente: APPFIN_PROFILE, APPFIN_BRAND_NAME, APPFIN_BRAND_COLOR e a pasta marca/ (docs/MARCA.md)
 # Run: docker compose -f compose.prod.yml up -d --build
 # A separate HTTPS reverse proxy must forward to 127.0.0.1:APPFIN_HOST_PORT.
 # Restrict access during initial account enrollment: the first registration is open.
@@ -58,6 +59,11 @@ services:
       ALLOW_REGISTRATION: ${APPFIN_ALLOW_REGISTRATION:-true}
       TRUST_PROXY: "true"
       TIMEZONE: America/Sao_Paulo
+      # Marca do cliente (docs/MARCA.md). Vazio = visual padrão.
+      APP_PROFILE: ${APPFIN_PROFILE:-personal}
+      BRAND_NAME: ${APPFIN_BRAND_NAME:-}
+      BRAND_COLOR: ${APPFIN_BRAND_COLOR:-}
+      BRAND_DIR: /app/marca
       # Bot do Telegram: vazio = desligado. Os valores ficam só no .env do servidor.
       METRICS_TOKEN: ${METRICS_TOKEN:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
@@ -67,6 +73,8 @@ services:
     cap_drop:
       - ALL
     pids_limit: 256
+    volumes:
+      - ./marca:/app/marca:ro
     mem_limit: 768m
     ports:
       - "127.0.0.1:${APPFIN_HOST_PORT:-3107}:3000"

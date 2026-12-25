@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
 import { api, type AccountsData, type Category, type Session, type Wallet } from './api';
+import { appName, isBusiness } from './brand';
 import { Icon, firstName, greeting } from './components';
 import { currentMonth, parseBRL, subscribeHidden, valuesHidden } from './format';
 import { useLoad } from './hooks';
@@ -58,10 +59,11 @@ function readQuickAdd(): { kind: 'income' | 'expense'; amount: string; descripti
 
 function Shell({ session, onSession, onLogout }: { session: Session; onSession: (s: Session) => void; onLogout: () => void }) {
   useSyncExternalStore(subscribeHidden, valuesHidden); // refaz a tela ao esconder/mostrar valores
+  const readOnly = session.role === 'viewer';
   const [tab, setTab] = useState<Tab>('dash');
   const [month, setMonth] = useState(currentMonth());
   const [quick, setQuick] = useState(readQuickAdd);
-  const [adding, setAdding] = useState(Boolean(quick));
+  const [adding, setAdding] = useState(Boolean(quick) && !readOnly);
   const [welcome, setWelcome] = useState(shouldWelcome);
   const [version, setVersion] = useState(0);
   const accounts = useLoad(() => api.get<AccountsData>('/api/accounts'), [version]);
@@ -72,6 +74,7 @@ function Shell({ session, onSession, onLogout }: { session: Session; onSession: 
 
   // Ao abrir, o app junta sozinho o que foi lançado à mão e também veio no extrato.
   useEffect(() => {
+    if (readOnly) return;
     let alive = true;
     api
       .post<{ removed: number }>('/api/duplicates/auto', {})
@@ -85,7 +88,7 @@ function Shell({ session, onSession, onLogout }: { session: Session; onSession: 
     return () => {
       alive = false;
     };
-  }, []);
+  }, [readOnly]);
 
   async function logout() {
     await api.post('/api/auth/logout').catch(() => undefined);
@@ -107,6 +110,7 @@ function Shell({ session, onSession, onLogout }: { session: Session; onSession: 
       </header>
 
       <main className="screen">
+        {readOnly && <p className="note">Seu acesso é só para ver. Nada que você tocar aqui altera as contas.</p>}
         {cleaned > 0 && (
           <p className="note" role="status">
             Arrumei {cleaned} lançamento(s) repetido(s): ficou o do extrato do banco.{' '}
@@ -131,11 +135,11 @@ function Shell({ session, onSession, onLogout }: { session: Session; onSession: 
         {tab === 'more' && <More wallets={accountList} version={version} onChanged={changed} session={session} onSession={onSession} />}
       </main>
 
-      <nav className="tabbar" aria-label="Seções">
-        <span className="app-brand">AppFinance</span>
+      <nav className={readOnly ? 'tabbar no-add' : 'tabbar'} aria-label="Seções">
+        <span className="app-brand">{appName()}</span>
         {TABS.map((t, i) => (
           <Fragment key={t.id}>
-            {i === 2 && (
+            {i === 2 && !readOnly && (
               <button type="button" className="tab-add" aria-label="Novo lançamento" onClick={() => setAdding(true)}>
                 <Icon name="plus" size={26} />
               </button>
@@ -153,7 +157,7 @@ function Shell({ session, onSession, onLogout }: { session: Session; onSession: 
         ))}
       </nav>
 
-      {welcome && <Welcome name={name} onClose={() => setWelcome(false)} />}
+      {welcome && <Welcome name={name} business={isBusiness()} readOnly={readOnly} onClose={() => setWelcome(false)} />}
 
       {adding && (
         <AddSheet
