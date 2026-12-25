@@ -3,7 +3,7 @@ import { and, desc, eq, like, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Tx } from '../db/client.js';
-import { categories, transactions, telegramLinkCodes, telegramLinks, wallets } from '../db/schema.js';
+import { categories, transactions, telegramLinkCodes, telegramLinks, users, wallets } from '../db/schema.js';
 import { balanceAsOf, defaultWalletId } from '../lib/balance.js';
 import { normalizeText } from '../lib/categorize.js';
 import { todayIn } from '../lib/dates.js';
@@ -172,6 +172,8 @@ export async function telegramRoutes(app: FastifyInstance, opts: { sender?: Tele
       }
 
       const text = await withUser(userId, async (tx): Promise<string> => {
+        const [account] = await tx.select({ blockedAt: users.blockedAt }).from(users).where(eq(users.id, userId)).for('update');
+        if (!account || account.blockedAt) return 'Conta indisponível.';
         const [link] = await tx.select({ chatId: telegramLinks.chatId }).from(telegramLinks).where(eq(telegramLinks.userId, userId)).for('update');
         if (!link || String(link.chatId) !== String(chatId)) return 'Telegram desconectado.';
         if (cmd.type === 'balance') {
@@ -198,6 +200,8 @@ export async function telegramRoutes(app: FastifyInstance, opts: { sender?: Tele
         if (cmd.type !== 'entry') return 'Não entendi. Tente assim: "gastei 35 mercado" ou "recebi 250 aula". Digite "ajuda" para ver mais.';
         if (cmd.cents > 100_000_000) return 'Esse valor está muito alto. Confira e mande de novo.';
 
+        const [previous] = await tx.select({ id: transactions.id }).from(transactions).where(eq(transactions.externalId, `tg:${updateId}`)).limit(1);
+        if (previous) return 'Essa mensagem eu já anotei.';
         const walletId = await defaultWalletId(tx);
         if (!walletId) return 'Você ainda não tem uma conta cadastrada. Crie uma no app e tente de novo.';
         const [acc] = await tx.select({ id: wallets.id, name: wallets.name }).from(wallets).where(eq(wallets.id, walletId));
