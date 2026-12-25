@@ -5,6 +5,7 @@ import { ErrorNote } from '../components';
 
 export function Auth({ onDone }: { onDone: (s: Session) => void }) {
   const [mode, setMode] = useState<'login' | 'register' | 'recover'>('login');
+  const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [email, setEmail] = useState('');
@@ -14,6 +15,7 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
   const supported = typeof window !== 'undefined' && 'PublicKeyCredential' in window;
 
   async function run(action: () => Promise<void>) {
+    if (busy) return;
     setBusy(true);
     setError(undefined);
     try {
@@ -51,8 +53,10 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
   const tab = mode === 'register' ? 'register' : 'login';
 
   return (
-    <div className="center auth">
-      <h1>Finanças</h1>
+    <div className="center auth auth-v2">
+      <div className="auth-intro"><span className="auth-brand">AppFinance</span><h1>Seu dinheiro, com clareza.</h1><p>Organize suas contas, acompanhe seus gastos e planeje suas metas.</p></div>
+      <div className="auth-panel">
+      <h2>{mode === "register" ? "Crie sua conta" : mode === "recover" ? "Recupere seu acesso" : "Bem-vindo de volta"}</h2>
 
       {mode !== 'recover' && (
         <div className="seg" role="tablist">
@@ -80,7 +84,7 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
             </label>
             <label className="field">
               Senha
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required maxLength={178} />
+              <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required maxLength={178} />
             </label>
             <button type="submit" className="btn primary wide" disabled={busy}>
               {busy ? 'Aguarde…' : 'Entrar'}
@@ -141,7 +145,7 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
           </label>
           <label className="field">
             Senha (mínimo 10 letras ou números)
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required minLength={10} maxLength={128} />
+            <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required minLength={10} maxLength={128} />
           </label>
           <button type="submit" className="btn primary wide" disabled={busy}>
             {busy ? 'Aguarde…' : 'Criar conta'}
@@ -150,7 +154,9 @@ export function Auth({ onDone }: { onDone: (s: Session) => void }) {
         </form>
       )}
 
+      {mode !== "recover" && <button type="button" className="link" aria-pressed={showPassword} onClick={() => setShowPassword(v => !v)}>{showPassword ? "Ocultar senha" : "Mostrar senha"}</button>}
       <ErrorNote message={error} />
+      </div>
     </div>
   );
 }
