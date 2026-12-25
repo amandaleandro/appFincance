@@ -24,9 +24,10 @@ export function More({ wallets, version, onChanged, session, onSession }: { wall
 
   if (view === 'menu') {
     return (
-      <>
-        <h2>Mais</h2>
-        <h3 className="menu-group">Colocar dinheiro no app</h3>
+      <div className="more-v2">
+        <div className="dashboard-heading"><div><h1>Mais opções</h1><p className="muted">Organize suas finanças e personalize sua conta.</p></div></div>
+        <div className="more-groups">
+        <h3 className="menu-group">Contas e lançamentos</h3>
         <ul className="list">
           <li>
             <button type="button" className="row" onClick={() => setView('import')}>
@@ -155,7 +156,7 @@ export function More({ wallets, version, onChanged, session, onSession }: { wall
             </button>
           </li>
         </ul>
-        <h3 className="menu-group">Ajustes e segurança</h3>
+        <h3 className="menu-group">Configurações e segurança</h3>
         <ul className="list">
           <li>
             <button type="button" className="row" onClick={() => setView('reminders')}>
@@ -213,7 +214,8 @@ export function More({ wallets, version, onChanged, session, onSession }: { wall
             </ul>
           </>
         )}
-      </>
+        </div>
+      </div>
     );
   }
   return (

@@ -15,7 +15,7 @@ export function Investments({ wallets }: { wallets: Wallet[] }) {
   const archived = items.filter((i) => i.status === 'archived');
 
   return (
-    <>
+    <div className="finance-v2">
       <div className="between">
         <h2>Investimentos</h2>
         <button type="button" className="btn" onClick={() => setAdding((v) => !v)}>
@@ -38,14 +38,15 @@ export function Investments({ wallets }: { wallets: Wallet[] }) {
 
       {data.data && active.length > 0 && (
         <section className="balance-hero stack-tight">
-          <span className="small muted">Total investido</span>
+          <span className="small muted">Valor atual dos investimentos</span>
           <strong className="balance-value">{formatBRL(data.data.total.valueCents)}</strong>
           <span className="small muted">Aplicado (líquido): {formatBRL(data.data.total.investedCents)}</span>
+          <span className="small">Resultado acumulado: {formatBRL(data.data.total.valueCents - data.data.total.investedCents)}</span>
         </section>
       )}
       {data.data && items.length === 0 && !adding && <p className="muted">Nenhum investimento ainda.</p>}
 
-      <ul className="list">
+      <ul className="list finance-grid">
         {active.map((i) => (
           <InvestmentRow key={i.id} inv={i} wallets={wallets} onChanged={reload} />
         ))}
@@ -71,7 +72,7 @@ export function Investments({ wallets }: { wallets: Wallet[] }) {
           </ul>
         </>
       )}
-    </>
+    </div>
   );
 }
 
@@ -107,7 +108,7 @@ function InvestmentRow({ inv, wallets, onChanged }: { inv: Investment; wallets: 
 
   const label = { deposit: 'Quanto aplicou (R$)', withdrawal: 'Quanto resgatou (R$)', value: 'Quanto vale hoje (R$)' };
   return (
-    <li>
+    <li className="finance-tile">
       <div className="row static">
         <span className="grow">
           <span>{inv.name}</span>

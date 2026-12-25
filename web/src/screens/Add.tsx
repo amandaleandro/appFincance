@@ -39,7 +39,9 @@ export function AddSheet({ wallets, categories, onClose, onSaved, initial }: Pro
 
   async function save() {
     const amountCents = parseBRL(amount);
-    if (!amountCents) return setError('Informe um valor maior que zero.');
+    if (busy) return;
+    if (!amountCents || amountCents <= 0) return setError('Informe um valor maior que zero.');
+    if (!walletId) return setError('Selecione uma conta.');
     setBusy(true);
     setError(undefined);
     try {
@@ -51,10 +53,6 @@ export function AddSheet({ wallets, categories, onClose, onSaved, initial }: Pro
         occurredOn: date,
         description: description.trim(),
       });
-      try {
-      } catch {
-        /* armazenamento indisponível: sem problema */
-      }
       onSaved();
     } catch (err) {
       setError(errorMessage(err));
@@ -63,9 +61,9 @@ export function AddSheet({ wallets, categories, onClose, onSaved, initial }: Pro
   }
 
   return (
-    <div className="backdrop" onClick={onClose}>
+    <div className="backdrop" onClick={busy ? undefined : onClose}>
       <form
-        className="sheet"
+        className="sheet transaction-sheet"
         role="dialog"
         aria-label="Novo lançamento"
         onClick={(e) => e.stopPropagation()}
@@ -75,12 +73,14 @@ export function AddSheet({ wallets, categories, onClose, onSaved, initial }: Pro
         }}
       >
         <div className="sheet-grip" aria-hidden="true" />
+        <div className="between"><h2>Novo lançamento</h2><button type="button" className="link" onClick={onClose} disabled={busy}>Fechar</button></div>
+        <p className="small muted">Registre uma receita ou despesa.</p>
         <div className="seg kind" role="group" aria-label="Tipo">
-          <button type="button" className={kind === 'income' ? 'active income' : ''} onClick={() => { setKind('income'); setCategoryId(''); }}>
-            Entrou
+          <button type="button" aria-pressed={kind === 'income'} className={kind === 'income' ? 'active income' : ''} onClick={() => { setKind('income'); setCategoryId(''); }}>
+            Receita
           </button>
-          <button type="button" className={kind === 'expense' ? 'active expense' : ''} onClick={() => { setKind('expense'); setCategoryId(''); }}>
-            Saiu
+          <button type="button" aria-pressed={kind === 'expense'} className={kind === 'expense' ? 'active expense' : ''} onClick={() => { setKind('expense'); setCategoryId(''); }}>
+            Despesa
           </button>
         </div>
 

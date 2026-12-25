@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 const KEY = 'welcomeSeen';
 
 export function shouldWelcome(): boolean {
@@ -12,6 +14,8 @@ const standalone = () =>
   window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 export function Welcome({ name, onClose }: { name: string; onClose: () => void }) {
+  const [step, setStep] = useState(0);
+  const steps = [ { title: 'Registre seu dia a dia', body: 'Use o botão + para registrar receitas e despesas.' }, { title: 'Organize seus compromissos', body: 'Em Vencimentos, acompanhe contas a pagar e a receber.' }, { title: 'Importe e proteja seus dados', body: 'Em Mais, importe extratos e guarde seus códigos de recuperação em Segurança.' }, ...(!standalone() ? [{ title: 'Use como aplicativo', body: 'No Safari do iPhone, toque em Compartilhar e Adicionar à Tela de Início.' }] : []) ];
   function close() {
     try {
       localStorage.setItem(KEY, '1');
@@ -22,36 +26,12 @@ export function Welcome({ name, onClose }: { name: string; onClose: () => void }
   }
   return (
     <div className="backdrop">
-      <div className="sheet" role="dialog" aria-modal="true" aria-label="Boas-vindas">
+      <div className="sheet welcome-v2" role="dialog" aria-modal="true" aria-label="Boas-vindas">
         <h2>Oi, {name}! 👋</h2>
         <p className="muted">Aqui você vê o que entrou, o que saiu e o que ainda vai pagar ou receber, sem planilha.</p>
-        <ol className="plain stack-tight">
-          <li>
-            <strong>Lance o dia a dia</strong>
-            <span className="small muted"> com o botão + na tela inicial. Leva uns 5 segundos.</span>
-          </li>
-          <li>
-            <strong>Vencimentos</strong>
-            <span className="small muted"> guarda o que vai entrar ou sair: uma vez, parcelado ou todo mês.</span>
-          </li>
-          <li>
-            <strong>Importe o extrato</strong>
-            <span className="small muted"> em Mais. Nubank ou Mercado Pago, PDF, OFX ou CSV. O app não duplica o que já está lá.</span>
-          </li>
-          <li>
-            <strong>Guarde seus códigos de recuperação</strong>
-            <span className="small muted"> em Mais › Segurança. Se perder o celular, são eles que devolvem o acesso.</span>
-          </li>
-          {!standalone() && (
-            <li>
-              <strong>Instale no iPhone</strong>
-              <span className="small muted"> no Safari: toque em Compartilhar (o quadrado com a seta) e depois em “Adicionar à Tela de Início”. Assim abre como um app.</span>
-            </li>
-          )}
-        </ol>
-        <button type="button" className="btn primary wide" onClick={close}>
-          Começar
-        </button>
+        <div className="welcome-step" aria-live="polite"><p className="small muted">Passo {step + 1} de {steps.length}</p><progress max={steps.length} value={step + 1} aria-label="Progresso do tutorial" /><h3>{steps[step]?.title}</h3><p>{steps[step]?.body}</p></div>
+        <button type="button" className="btn primary wide" onClick={() => step === steps.length - 1 ? close() : setStep(v => v + 1)}>{step === steps.length - 1 ? 'Começar' : 'Continuar'}</button>
+        <div className="between">{step > 0 && <button type="button" className="link" onClick={() => setStep(v => v - 1)}>Voltar</button>}<button type="button" className="link" onClick={close}>Pular tutorial</button></div>
       </div>
     </div>
   );
