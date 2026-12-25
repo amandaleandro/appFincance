@@ -33,7 +33,7 @@ export function Goals() {
   const archived = items.filter((g) => g.status === 'archived');
 
   return (
-    <>
+    <div className="finance-v2 planning-v2">
       <div className="between">
         <h2>Metas</h2>
         <button type="button" className="btn" onClick={() => setAdding((v) => !v)}>
@@ -71,7 +71,8 @@ export function Goals() {
         <p className="muted">Nenhuma meta ainda. Uma meta é algo que você quer juntar (viagem, reserva…). Diga quanto e até quando, e o app mostra quanto guardar por mês.</p>
       )}
 
-      <ul className="list">
+      {data.data && <div className="finance-summary"><div className="dashboard-panel"><span className="small muted">Metas alcançadas</span><strong>{active.filter(g => g.reached).length} de {active.length}</strong></div><div className="dashboard-panel"><span className="small muted">Falta guardar nas metas ativas</span><strong>{formatBRL(active.reduce((n,g) => n + Math.max(0,g.targetCents-g.savedCents),0))}</strong></div></div>}
+      <ul className="list finance-grid">
         {active.map((g) => (
           <GoalRow key={g.id} goal={g} onChanged={reload} onArchive={() => patch(g.id, { status: 'archived' })} />
         ))}
@@ -99,7 +100,7 @@ export function Goals() {
           </ul>
         </>
       )}
-    </>
+    </div>
   );
 }
 
@@ -112,7 +113,7 @@ function GoalRow({ goal: g, onChanged, onArchive }: { goal: Goal; onChanged: () 
 
   async function contribute() {
     const amountCents = parseBRL(amount);
-    if (!amountCents) return setError('Informe o valor.');
+    if (!amountCents || amountCents <= 0) return setError('Informe o valor.');
     setBusy(true);
     setError(undefined);
     try {
@@ -130,7 +131,7 @@ function GoalRow({ goal: g, onChanged, onArchive }: { goal: Goal; onChanged: () 
   const pct = g.targetCents > 0 ? Math.min(100, Math.floor((g.savedCents / g.targetCents) * 100)) : 0;
 
   return (
-    <li className="goal">
+    <li className="goal finance-tile">
       <div className="goal-top">
         <span className="goal-icon" aria-hidden="true">
           <Icon name="target" size={22} />
@@ -146,8 +147,8 @@ function GoalRow({ goal: g, onChanged, onArchive }: { goal: Goal; onChanged: () 
         <span className="muted"> de {formatBRL(g.targetCents)}</span>
       </div>
       <div className="pad">
-        <div className={`progress ${barClass(g.savedCents, g.targetCents)}`} role="presentation">
-          <span />
+        <div className={`progress ${barClass(g.savedCents, g.targetCents)}`} role="progressbar" aria-label={`Progresso de ${g.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+          <span style={{ width: `${pct}%` }} />
         </div>
       </div>
       <p className="goal-hint small muted">
@@ -208,7 +209,7 @@ function NewGoal({ onSaved }: { onSaved: () => void }) {
 
   async function save() {
     const targetCents = parseBRL(target);
-    if (!targetCents) return setError('Informe o valor da meta.');
+    if (!targetCents || targetCents <= 0) return setError('Informe o valor da meta.');
     setBusy(true);
     setError(undefined);
     try {
