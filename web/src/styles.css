@@ -1433,3 +1433,28 @@ textarea:focus-visible, summary:focus-visible, .sheet .amount-input:focus-visibl
   .btn.primary:hover:not(:disabled) { background: var(--brand); color: var(--brand-ink); filter: brightness(.93); }
 }
 @media print { .app { padding-left: 0; } }
+
+/* Dashboard v2 — responsive financial overview */
+.dashboard-v2 { display: grid; gap: var(--space-4); min-width: 0; }
+.dashboard-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.dashboard-heading h1 { font-size: clamp(1.65rem, 3vw, 2.25rem); line-height: 1.15; }
+.dashboard-heading p { margin: 4px 0; }
+.dashboard-eyebrow { color: var(--brand); font-size: .8rem; font-weight: 650; }
+.dashboard-overview, .dashboard-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.dashboard-pair:empty { display: none; }
+.dashboard-overview > *, .dashboard-panel { min-width: 0; }
+.dashboard-overview > * { margin-block: 0; }
+.dashboard-panel { padding: var(--space-4); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.dashboard-panel h3 { margin: 0 0 12px; font-size: 1.05rem; }
+.dashboard-panel > .between { flex-wrap: wrap; margin: 0 0 12px; }
+.dashboard-panel > .between h3 { margin: 0; }
+.dashboard-panel .list { box-shadow: none; border-radius: 12px; }
+.dashboard-panel .list li.pad { padding: 12px; }
+.dashboard-panel .chart-row { flex-wrap: wrap; }
+.dashboard-panel .legend { min-width: 120px; }
+.dashboard-v2 > .hero.calm { margin: 0; }
+@media screen and (min-width: 960px) {
+  .dashboard-overview, .dashboard-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .dashboard-panel { padding: var(--space-6); height: 100%; }
+  .dashboard-pair > :only-child { grid-column: 1 / -1; }
+}
