@@ -1497,3 +1497,20 @@ textarea:focus-visible, summary:focus-visible, .sheet .amount-input:focus-visibl
 @media screen and (min-width: 960px) {
   .finance-summary, .finance-grid.list { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
 }
+
+/* Planning and reporting */
+.planning-v2 .goal-top { gap: 12px; flex-wrap: wrap; }
+.planning-v2 .goal-name, .planning-v2 .goal-money { overflow-wrap: anywhere; }
+.planning-v2 .goal-money strong { font-size: 1.45rem; font-variant-numeric: tabular-nums; }
+.planning-v2 .progress { height: 10px; }
+.planning-v2 .goal-hint { line-height: 1.5; }
+.planning-v2 .finance-tile .row { min-height: 56px; }
+.reports-v2 .chart-row { flex-wrap: wrap; }
+.reports-v2 .legend { min-width: 120px; }
+.reports-v2 .list .grow { overflow-wrap: anywhere; min-width: 0; }
+.reports-v2 .hero-split strong { overflow-wrap: anywhere; }
+@media screen and (min-width: 960px) {
+  .reports-v2 .bars { max-height: 340px; }
+  .reports-v2 .chart-row { gap: 32px; }
+  .reports-v2 .donut { width: 190px; height: 190px; }
+}
