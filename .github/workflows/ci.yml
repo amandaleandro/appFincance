@@ -31,6 +31,8 @@ jobs:
           cache-dependency-path: |
             api/package-lock.json
             web/package-lock.json
+      - name: Backup regression
+        run: bash tests/backup-regression.sh
       - name: API
         working-directory: api
         run: |
