@@ -1538,3 +1538,21 @@ textarea:focus-visible, summary:focus-visible, .sheet .amount-input:focus-visibl
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Responsive review: prevent inherited fixed widths from overflowing. */
+.auth-v2.center { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+.auth-v2 .auth-intro, .auth-v2 .auth-panel { min-width: 0; }
+.auth-v2 input, .finance-v2 input, .transaction-sheet input { max-width: 100%; min-width: 0; }
+.dashboard-panel, .finance-tile, .transaction-toolbar { min-width: 0; }
+.finance-v2 .actions, .transaction-sheet .actions { flex-wrap: wrap; }
+.welcome-v2 { overscroll-behavior: contain; }
+@media screen and (max-width: 380px) {
+  .auth-v2.center { padding: 12px; gap: 12px; }
+  .auth-intro { padding: 20px; }
+  .auth-panel { padding: 16px; }
+  .finance-v2 .grid2, .transaction-sheet .grid2 { grid-template-columns: minmax(0, 1fr); }
+}
+@media screen and (min-width: 960px) {
+  .auth-v2.center { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tabbar { margin: 0; overflow-y: auto; }
+}
