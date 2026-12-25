@@ -1,40 +1,46 @@
-# Monitoramento (Prometheus, Alertmanager e Grafana)
+# Monitoramento do servidor (Prometheus, Alertmanager e Grafana)
 
-O app expõe métricas **operacionais** em `/metrics` (requisições, erros, tempo de resposta, estado do banco).
-Não há valores, e-mails, nomes ou categorias nelas. O rótulo de rota usa o padrão (`/api/transactions/:id`), nunca o endereço real.
+Uma stack só para a VPS inteira, em `/opt/monitoring`, separada de qualquer app. Reiniciar ou fazer deploy de um app não derruba o Grafana.
 
-## O que sobe
+## O que ele vigia
 
-| Serviço | Para quê | Exposição |
+| Coletor | O que mostra | Precisa mexer no app? |
 |---|---|---|
-| prometheus | coleta e guarda 30 dias | só na rede do Docker |
-| alertmanager | manda os alertas (Telegram, opcional) | só na rede do Docker |
-| grafana | painéis e consulta | `127.0.0.1:3108`, o proxy reverso publica o subdomínio |
-| node_exporter | CPU, memória, disco do servidor | só na rede do Docker |
-| postgres_exporter | conexões e saúde do Postgres | só na rede do Docker, usuário `appfin_monitor` (somente leitura, `pg_monitor`) |
+| blackbox | site no ar, tempo de resposta e validade do certificado de cada domínio | não |
+| node_exporter | CPU, memória, disco e rede do servidor | não |
+| cAdvisor | CPU e memória de cada container | não |
+| métricas do app financeiro | requisições, erros 5xx, tempo de resposta, banco (`/metrics` com token) | já feito |
+| postgres_exporter | conexões e saúde do Postgres do financeiro | já feito |
 
-## Instalar (na VPS, na raiz do repositório)
+Dashboards: pasta **Servidor** (sites e containers) e pasta **Finanças** (saúde do app). Nada é publicado na internet além do Grafana, pelo seu NGINX.
+As métricas do app não têm valores, e-mails, nomes nem categorias; o rótulo de rota usa o padrão (`/api/transactions/:id`).
+
+## Instalar ou atualizar (na VPS, como root, na raiz do repositório do financeiro)
 
 ```
 git pull
-bash monitoring/setup.sh grafana.a2ytecnologia.com.br
+bash server-monitoring/install.sh grafana.a2ytecnologia.com.br
 ```
 
-O script gera as senhas sozinho (só vão para `.env` e `monitoring/secrets/`, fora do Git), cria o usuário do banco para as métricas e sobe os contêineres.
-Ele pergunta o ID do seu chat no Telegram para os alertas (Enter pula). Para descobrir o ID, mande uma mensagem ao bot **@userinfobot**.
-A partir daí, atualize o app sempre com o monitoramento junto:
+O script cria a rede `monitoring`, coloca o app financeiro nela (o app reinicia por alguns segundos), remove o Grafana/Prometheus antigos que viviam junto do app, copia a stack para `/opt/monitoring` e sobe tudo. Mantém a senha do Grafana que você já usa. Pode rodar de novo para atualizar.
 
-```
-docker compose -f compose.prod.yml -f compose.monitoring.yml up -d --build
-```
+Senha do Grafana: `grep ^GRAFANA_ADMIN_PASSWORD /opt/monitoring/.env` (usuário `admin`).
+Depois do `install.sh`, os deploys do app continuam normais (`bash deploy.sh ...`): o script mantém o app na rede do monitoramento.
 
-(O `deploy.sh` sobe só o app; os serviços de monitoramento continuam rodando.)
+## Vigiar outro site
 
-A senha do Grafana: `grep ^GRAFANA_ADMIN_PASSWORD .env` (usuário `admin`). Troque depois do primeiro login.
+Edite `/opt/monitoring/prometheus/targets/sites.yml` e acrescente a URL. Vale em cerca de 1 minuto, sem reiniciar nada. O `install.sh` não sobrescreve esse arquivo.
+
+## Colocar um app em Docker nas métricas dele
+
+1. Coloque o container do app na rede externa `monitoring` (e dê um alias, ex.: `meuapp`).
+2. Faça o app expor `/metrics` (com token, como o financeiro).
+3. Acrescente um `job_name` em `/opt/monitoring/prometheus/prometheus.yml` e rode `cd /opt/monitoring && docker compose up -d --force-recreate prometheus`.
+Sem isso o app já aparece nos sites (blackbox) e nos containers (cAdvisor).
 
 ## Subdomínio (NGINX)
 
-Crie o registro DNS `grafana.a2ytecnologia.com.br` e emita o certificado como você já faz para o app. Exemplo de bloco:
+Modelo pronto em `server-monitoring/nginx-grafana.conf` (copie para `/etc/nginx/sites-available/grafana`, rode `certbot --nginx -d grafana.a2ytecnologia.com.br --redirect` e depois acrescente `allow SEU.IP; deny all;`). O bloco final fica assim:
 
 ```nginx
 server {
@@ -69,20 +75,22 @@ location = /metrics { return 404; }
 
 ## Alertas já configurados
 
-App fora do ar (2 min), banco inacessível (1 min), mais de 5% de erros 5xx (5 min), p95 acima de 2 s (10 min),
+Site fora do ar (3 min), certificado vencendo (menos de 14 dias), container com mais de 90% do limite de memória,
+app fora do ar (2 min), banco inacessível (1 min), mais de 5% de erros 5xx (5 min), p95 acima de 2 s (10 min),
 mais de 50 falhas de login em 10 min, disco abaixo de 15%, memória abaixo de 10%, conexões do Postgres acima de 80%.
 Sem chat do Telegram configurado, eles aparecem só no Grafana (Alerting).
 
 ## Conferir
 
 ```
-docker compose -f compose.prod.yml -f compose.monitoring.yml ps
-# alvos do Prometheus (todos devem estar "up"), de dentro do servidor:
-docker compose -f compose.prod.yml -f compose.monitoring.yml exec prometheus wget -qO- http://localhost:9090/api/v1/targets | head -c 600
+cd /opt/monitoring && docker compose ps
+# alvos do Prometheus (todos devem estar "up"):
+docker compose exec prometheus wget -qO- http://localhost:9090/api/v1/targets | head -c 800
 ```
 
 ## Segurança
 
-- O `/metrics` só existe se `METRICS_TOKEN` estiver definido, exige `Authorization: Bearer` e devolve 404 para quem erra.
-- Nenhum serviço de monitoramento publica porta na internet; o Grafana aceita só o proxy, com IP restrito e login próprio.
-- Se o token vazar: apague a linha `METRICS_TOKEN` do `.env`, rode `bash monitoring/setup.sh grafana...` de novo e suba com o comando acima.
+- O `/metrics` do financeiro só existe se `METRICS_TOKEN` estiver definido, exige `Authorization: Bearer` e devolve 404 para quem erra.
+- Nenhum serviço de monitoramento publica porta na internet; o Grafana aceita só o NGINX, com IP restrito e login próprio.
+- O cAdvisor lê o Docker do servidor: fica só na rede interna `monitoring`. Nunca publique a porta dele.
+- Se o token do financeiro vazar: apague a linha `METRICS_TOKEN` do `.env` do app, rode o `install.sh` de novo.

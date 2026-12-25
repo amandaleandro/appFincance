@@ -23,6 +23,10 @@ else
 fi
 chmod 600 .env
 compose=(docker compose -f compose.prod.yml)
+# Se o monitoramento do servidor está instalado, o app continua na rede dele depois de cada deploy.
+if [[ -f compose.monitoring.yml ]] && docker network inspect monitoring >/dev/null 2>&1; then
+  compose+=(-f compose.monitoring.yml)
+fi
 "${compose[@]}" config --quiet
 "${compose[@]}" up -d --build
 port="$(sed -n 's/^APPFIN_HOST_PORT=//p' .env)"

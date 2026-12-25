@@ -1,102 +1,37 @@
-# Monitoramento. Use junto com o compose de produção (mesma rede, mesmo projeto):
+# Parte do app financeiro no monitoramento do servidor (que roda em /opt/monitoring).
+# Entra o app na rede "monitoring" e sobe o exportador do Postgres. Use junto com o prod:
 #   docker compose -f compose.prod.yml -f compose.monitoring.yml up -d
-# Nada aqui publica porta na internet: o Grafana fica em 127.0.0.1 e o proxy reverso do servidor expõe só ele.
-# Segredos ficam no .env e em monitoring/secrets (nenhum dos dois vai para o Git).
+# A rede é criada pelo server-monitoring/install.sh. Nada aqui publica porta.
 
-x-hardened: &hardened
-  restart: unless-stopped
-  security_opt:
-    - no-new-privileges:true
-  cap_drop:
-    - ALL
+networks:
+  monitoring:
+    name: monitoring
+    external: true
 
 services:
-  prometheus:
-    <<: *hardened
-    image: prom/prometheus:v2.55.1
-    command:
-      - --config.file=/etc/prometheus/prometheus.yml
-      - --storage.tsdb.retention.time=30d
-      - --web.enable-lifecycle=false
-    volumes:
-      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./monitoring/prometheus/rules.yml:/etc/prometheus/rules.yml:ro
-      - ./monitoring/secrets/metrics_token:/etc/prometheus/secrets/metrics_token:ro
-      - prometheus_data:/prometheus
-    depends_on:
-      - app
-    mem_limit: 512m
-    pids_limit: 128
-
-  alertmanager:
-    <<: *hardened
-    image: prom/alertmanager:v0.27.0
-    command:
-      - --config.file=/etc/alertmanager/alertmanager.yml
-      - --storage.path=/alertmanager
-    volumes:
-      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-      - ./monitoring/secrets/telegram_token:/etc/alertmanager/secrets/telegram_token:ro
-      - alertmanager_data:/alertmanager
-    mem_limit: 128m
-    pids_limit: 64
-
-  grafana:
-    <<: *hardened
-    image: grafana/grafana:11.4.0
-    environment:
-      GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Defina GRAFANA_ADMIN_PASSWORD (rode monitoring/setup.sh)}
-      GF_SERVER_ROOT_URL: https://${GRAFANA_DOMAIN:?Defina GRAFANA_DOMAIN}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_AUTH_ANONYMOUS_ENABLED: "false"
-      GF_SECURITY_COOKIE_SECURE: "true"
-      GF_SECURITY_COOKIE_SAMESITE: strict
-      GF_SECURITY_DISABLE_GRAVATAR: "true"
-      GF_ANALYTICS_REPORTING_ENABLED: "false"
-      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
-    volumes:
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - grafana_data:/var/lib/grafana
-    ports:
-      - "127.0.0.1:${GRAFANA_HOST_PORT:-3108}:3000"
-    depends_on:
-      - prometheus
-    mem_limit: 384m
-    pids_limit: 128
-
-  node_exporter:
-    <<: *hardened
-    image: prom/node-exporter:v1.8.2
-    command:
-      - --path.rootfs=/host
-      - --collector.disable-defaults
-      - --collector.cpu
-      - --collector.meminfo
-      - --collector.filesystem
-      - --collector.loadavg
-      - --collector.netdev
-      - --collector.diskstats
-    volumes:
-      - /:/host:ro,rslave
-    mem_limit: 64m
-    pids_limit: 32
+  app:
+    networks:
+      default: {}
+      monitoring:
+        aliases: [appfin-app]
 
   postgres_exporter:
-    <<: *hardened
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     image: prometheuscommunity/postgres-exporter:v0.16.0
     environment:
       DATA_SOURCE_URI: db:5432/appfin?sslmode=disable
       DATA_SOURCE_USER: appfin_monitor
-      DATA_SOURCE_PASS: ${MONITOR_DB_PASSWORD:?Defina MONITOR_DB_PASSWORD (rode monitoring/setup.sh)}
+      DATA_SOURCE_PASS: ${MONITOR_DB_PASSWORD:?Defina MONITOR_DB_PASSWORD (rode server-monitoring/install.sh)}
+    networks:
+      default: {}
+      monitoring:
+        aliases: [appfin-postgres-exporter]
     depends_on:
       db:
         condition: service_healthy
     mem_limit: 64m
     pids_limit: 32
-
-volumes:
-  prometheus_data:
-  alertmanager_data:
-  grafana_data:

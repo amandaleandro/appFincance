@@ -1,0 +1,47 @@
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/prometheus/rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # Servidor e containers
+  - job_name: node
+    static_configs:
+      - targets: ["node_exporter:9100"]
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  # Sites: no ar, tempo de resposta e certificado (não precisa mexer nos apps)
+  - job_name: sites
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/*.yml"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+
+  # App financeiro (métricas próprias, com token) e o banco dele
+  - job_name: appfin
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/appfin_metrics_token
+    static_configs:
+      - targets: ["appfin-app:3000"]
+  - job_name: postgres
+    static_configs:
+      - targets: ["appfin-postgres-exporter:9187"]

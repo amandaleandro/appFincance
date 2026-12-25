@@ -51,3 +51,25 @@ groups:
         for: 5m
         labels: { severity: warning }
         annotations: { summary: "Mais de 80% das conexões do Postgres em uso" }
+
+  - name: servidor
+    rules:
+      - alert: SiteForaDoAr
+        expr: probe_success == 0
+        for: 3m
+        labels: { severity: critical }
+        annotations: { summary: "Site fora do ar: {{ $labels.instance }}" }
+
+      - alert: CertificadoVencendo
+        expr: (probe_ssl_earliest_cert_expiry - time()) / 86400 < 14
+        for: 1h
+        labels: { severity: warning }
+        annotations: { summary: "Certificado de {{ $labels.instance }} vence em menos de 14 dias" }
+
+      - alert: ContainerComMemoriaNoLimite
+        expr: |
+          container_memory_working_set_bytes{name!=""}
+            / on(name) (container_spec_memory_limit_bytes{name!=""} > 0) > 0.9
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Container {{ $labels.name }} usando mais de 90% do limite de memória" }
