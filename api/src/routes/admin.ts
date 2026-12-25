@@ -59,7 +59,7 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   app.get('/api/admin/users', opts, async (req) => {
-    const q = z.object({ q: z.string().trim().max(80).optional() }).parse(req.query);
+    const q = z.object({ q: z.string().trim().max(80).optional(), page: z.coerce.number().int().min(1).max(100000).default(1) }).parse(req.query);
     const needle = q.q ? `%${q.q.replace(/[%_\\]/g, (c) => `\\${c}`)}%` : undefined;
     const rows = await db
       .select({
@@ -78,8 +78,8 @@ export async function adminRoutes(app: FastifyInstance) {
       .where(needle ? or(ilike(users.email, needle), ilike(users.displayName, needle)) : undefined)
       .groupBy(users.id)
       .orderBy(desc(users.createdAt), asc(users.id))
-      .limit(100);
-    return { items: rows.map((r) => ({ ...r, passkeys: Number(r.passkeys) })) };
+      .limit(101).offset((q.page - 1) * 100);
+    return { page: q.page, hasMore: rows.length > 100, items: rows.slice(0, 100).map((r) => ({ ...r, passkeys: Number(r.passkeys) })) };
   });
 
   /** Carrega o alvo e recusa ações sobre si mesmo ou sobre outros admins. */
@@ -94,8 +94,10 @@ export async function adminRoutes(app: FastifyInstance) {
 
   app.post('/api/admin/users/:id/block', opts, async (req) => {
     const u = await target(req);
-    await db.update(users).set({ blockedAt: new Date() }).where(eq(users.id, u.id));
-    await db.delete(sessions).where(eq(sessions.userId, u.id)); // derruba quem está dentro agora
+    await db.transaction(async (tx) => {
+      await tx.update(users).set({ blockedAt: new Date() }).where(eq(users.id, u.id));
+      await tx.delete(sessions).where(eq(sessions.userId, u.id));
+    }); // derruba quem está dentro agora
     await audit(database, { userId: req.userId, action: 'admin.user_blocked', entity: 'user', entityId: u.id, ip: req.ip }, req.log);
     return { ok: true, message: 'Conta bloqueada. Ela foi desconectada e não consegue entrar.' };
   });
@@ -116,6 +118,7 @@ export async function adminRoutes(app: FastifyInstance) {
     if (u.blockedAt) throw new HttpError(409, 'user_blocked');
     const codes = Array.from({ length: CODE_COUNT }, () => generateCode());
     await database.withUser(u.id, async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${u.id}, 0))`);
       await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, u.id));
       await tx.insert(recoveryCodes).values(codes.map((c) => ({ userId: u.id, codeHash: hashCode(c) })));
     });
