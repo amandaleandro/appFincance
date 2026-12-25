@@ -31,7 +31,7 @@ export function BudgetScreen() {
 
   const save = (categoryId: string) => {
     const limitCents = parseBRL(value);
-    if (!limitCents) return setError('Informe o valor do limite.');
+    if (!limitCents || limitCents <= 0) return setError('Informe o valor do limite.');
     return run(async () => {
       await api.put(`/api/budget/${categoryId}`, { limitCents });
       setEditing(null);
@@ -58,7 +58,7 @@ export function BudgetScreen() {
         return;
       }
       for (const item of todo) await api.put(`/api/budget/${item.categoryId}`, { limitCents: item.avgCents });
-      setInfo(`$X. Ajuste como quiser.`);
+      setInfo(`${todo.length} limite(s) criado(s) com base na média. Ajuste como quiser.`);
     });
 
   const d = data.data;
@@ -66,7 +66,7 @@ export function BudgetScreen() {
   const hasLimits = (d?.totalLimitCents ?? 0) > 0;
 
   return (
-    <>
+    <div className="finance-v2 planning-v2">
       <h2>Orçamento</h2>
       <p className="small muted">Limite mensal por categoria. O que entra na conta é definido em Mais, Como contar meu dinheiro.</p>
       <MonthNav month={month} onChange={setMonth} />
@@ -88,9 +88,7 @@ export function BudgetScreen() {
       )}
 
       {d && hasLimits && (
-        <p className="muted">
-          Gasto no mês {formatBRL(d.spentCents)} de {formatBRL(d.totalLimitCents)}
-        </p>
+        <div className="finance-summary"><div className="dashboard-panel"><span className="small muted">Gasto no mês</span><strong>{formatBRL(d.spentCents)}</strong></div><div className="dashboard-panel"><span className="small muted">Limite total</span><strong>{formatBRL(d.totalLimitCents)}</strong></div></div>
       )}
       {d && !hasLimits && (
         <p className="muted">Defina limites nas categorias para ver quanto pode gastar por dia.</p>
@@ -99,14 +97,14 @@ export function BudgetScreen() {
         Sugerir pela média dos últimos meses
       </button>
 
-      <ul className="list">
+      <ul className="list finance-grid">
         {d?.categories.map((c) => {
           const over = c.limitCents !== null && c.spentCents > c.limitCents;
           return (
-            <li key={c.categoryId}>
+            <li key={c.categoryId} className="finance-tile">
               <button
                 type="button"
-                className="row"
+                className="row" aria-expanded={editing === c.categoryId}
                 onClick={() => {
                   setEditing(editing === c.categoryId ? null : c.categoryId);
                   setValue(c.limitCents ? String(c.limitCents / 100).replace('.', ',') : '');
@@ -167,6 +165,6 @@ export function BudgetScreen() {
           categoria; eles já contam no total.
         </p>
       )}
-    </>
+    </div>
   );
 }
