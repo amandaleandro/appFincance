@@ -17,7 +17,12 @@ umask 077
 
 envget() { sed -n "s/^$1=//p" "$2" | head -n1; }
 envset() { # envset ARQUIVO CHAVE VALOR (só cria se não existir)
-  grep -q "^$2=" "$1" 2>/dev/null || printf '%s=%s\n' "$2" "$3" >> "$1"
+  if [[ -z "$(envget "$2" "$1")" ]]; then
+    if grep -q "^$2=" "$1" 2>/dev/null; then
+      sed -i "/^$2=/d" "$1"
+    fi
+    printf '%s=%s\n' "$2" "$3" >> "$1"
+  fi
 }
 
 echo "1/5 Rede e credenciais do app financeiro"
@@ -41,14 +46,16 @@ echo "3/5 Arquivos em $dest"
 mkdir -p "$dest/secrets"
 chmod 700 "$dest" "$dest/secrets"
 cp "$src/compose.yml" "$dest/compose.yml"
+keepdir="$(mktemp -d "$dest/.sites.XXXXXXXX")"
+trap 'rm -rf -- "$keepdir"' EXIT
 for d in prometheus blackbox grafana; do
   mkdir -p "$dest/$d"
   # Os sites vigiados são seus: não sobrescreve se já existir.
   if [[ "$d" == prometheus && -f "$dest/prometheus/targets/sites.yml" ]]; then
-    cp "$dest/prometheus/targets/sites.yml" /tmp/sites.yml.keep
+    cp "$dest/prometheus/targets/sites.yml" "$keepdir/sites.yml.keep"
   fi
   cp -r "$src/$d/." "$dest/$d/"
-  [[ -f /tmp/sites.yml.keep ]] && { cp /tmp/sites.yml.keep "$dest/prometheus/targets/sites.yml"; rm -f /tmp/sites.yml.keep; }
+  [[ -f "$keepdir/sites.yml.keep" ]] && { cp "$keepdir/sites.yml.keep" "$dest/prometheus/targets/sites.yml"; rm -f "$keepdir/sites.yml.keep"; }
 done
 mkdir -p "$dest/alertmanager"
 cp "$src"/alertmanager/*.tmpl "$dest/alertmanager/"
