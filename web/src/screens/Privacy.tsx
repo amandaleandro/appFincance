@@ -22,7 +22,7 @@ export function Privacy() {
   return (
     <>
       <h2>Meus dados</h2>
-      <p className="muted">
+      <p className="muted lead">
         Os seus lançamentos são seus. O acesso à conta é só com o seu Face ID/digital ou a sua senha, e cada pessoa enxerga apenas os próprios dados.
         Não vendemos nem compartilhamos nada. O app não pede senha do banco: o extrato é você quem envia.
       </p>
@@ -47,6 +47,7 @@ export function Privacy() {
         </li>
       </ul>
 
+      <section className="card stack danger-zone">
       <h3>Apagar minha conta</h3>
       <p className="muted">
         Apaga a conta e todos os dados, e não tem como desfazer. Baixe o que quiser antes. Para confirmar, digite APAGAR.
@@ -59,6 +60,7 @@ export function Privacy() {
       <button type="button" className="btn danger-btn wide" disabled={busy || confirm !== 'APAGAR'} onClick={() => void erase()}>
         Apagar tudo para sempre
       </button>
+      </section>
     </>
   );
 }

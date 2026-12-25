@@ -27,6 +27,11 @@ const schema = z.object({
   TRUST_PROXY: flag('false'),
 
   SESSION_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  /** Liga o /metrics. Mínimo de 24 caracteres; sem isso a rota nem existe. */
+  METRICS_TOKEN: z.string().regex(/^[A-Za-z0-9_-]{24,256}$/).optional(),
+  TELEGRAM_BOT_TOKEN: z.string().min(20).optional(),
+  TELEGRAM_WEBHOOK_SECRET: z.string().regex(/^[A-Za-z0-9_-]{16,256}$/).optional(),
+  TELEGRAM_BOT_USERNAME: z.string().regex(/^[A-Za-z0-9_]{5,32}$/).optional(),
   TIMEZONE: z.string().default('America/Sao_Paulo'),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(300),
   RATE_LIMIT_AUTH_MAX: z.coerce.number().int().min(1).default(10),
@@ -35,7 +40,9 @@ const schema = z.object({
 export type Config = z.infer<typeof schema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const config = schema.parse(env);
+  // Variável vazia (docker compose repassa "" quando não definida) conta como não definida.
+  const clean = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ''));
+  const config = schema.parse(clean);
   if (config.NODE_ENV === 'production' && !config.ORIGIN.startsWith('https://')) {
     throw new Error('Em produção, ORIGIN precisa ser https://');
   }

@@ -141,9 +141,9 @@ export function Savings() {
                     {c.remaining === 1 ? 'falta 1 vez' : `faltam ${c.remaining} vezes`} · próxima {dayMonth(c.nextDueOn)}
                   </span>
                 </span>
-                <span className="amount">
+                <span className="amount amount-stack">
                   {formatBRL(c.nextCents)}
-                  <span className="small muted"> · total {formatBRL(c.totalCents)}</span>
+                  <span className="small muted">total {formatBRL(c.totalCents)}</span>
                 </span>
               </li>
             ))}

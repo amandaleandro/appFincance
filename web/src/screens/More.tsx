@@ -15,9 +15,12 @@ import { Privacy } from './Privacy';
 import { Referrals } from './Referrals';
 import { hasReferrals } from '../partners';
 import { Savings } from './Savings';
+import { Telegram } from './Telegram';
+import { Admin } from './Admin';
+import { getTheme, setTheme, type ThemePref } from '../theme';
 import { Security } from './Security';
 
-type View = 'menu' | 'categories' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'security' | 'privacy' | 'reports' | 'notes' | 'duplicates' | 'accounts' | 'reminders' | 'referrals';
+type View = 'menu' | 'categories' | 'savings' | 'budget' | 'goals' | 'investments' | 'import' | 'security' | 'privacy' | 'reports' | 'notes' | 'duplicates' | 'accounts' | 'reminders' | 'telegram' | 'referrals' | 'admin';
 
 export function More({ wallets, version, onChanged, session, onSession }: { wallets: Wallet[]; version: number; onChanged: () => void; session: Session; onSession: (s: Session) => void }) {
   const [view, setView] = useState<View>('menu');
@@ -157,6 +160,8 @@ export function More({ wallets, version, onChanged, session, onSession }: { wall
           </li>
         </ul>
         <h3 className="menu-group">Configurações e segurança</h3>
+        <div className="more-settings">
+        <Appearance />
         <ul className="list">
           <li>
             <button type="button" className="row" onClick={() => setView('reminders')}>
@@ -166,6 +171,18 @@ export function More({ wallets, version, onChanged, session, onSession }: { wall
               <span className="grow">
                 <span>Lembretes e calendário</span>
                 <span className="small muted">Avisos de vencimento e o calendário do iPhone</span>
+              </span>
+              <Icon name="chevron" size={18} />
+            </button>
+          </li>
+          <li>
+            <button type="button" className="row" onClick={() => setView('telegram')}>
+              <span className="menu-icon">
+                <Icon name="upload" size={20} />
+              </span>
+              <span className="grow">
+                <span>Telegram</span>
+                <span className="small muted">Anote gastos e ganhos por mensagem</span>
               </span>
               <Icon name="chevron" size={18} />
             </button>
@@ -195,6 +212,26 @@ export function More({ wallets, version, onChanged, session, onSession }: { wall
             </button>
           </li>
         </ul>
+        </div>
+        {session.isAdmin && (
+          <>
+            <h3 className="menu-group">Administração</h3>
+            <ul className="list">
+              <li>
+                <button type="button" className="row" onClick={() => setView('admin')}>
+                  <span className="menu-icon">
+                    <Icon name="shield" size={20} />
+                  </span>
+                  <span className="grow">
+                    <span>Painel do administrador</span>
+                    <span className="small muted">Contas, bloqueio e recuperação. Sem ver valores de ninguém.</span>
+                  </span>
+                  <Icon name="chevron" size={18} />
+                </button>
+              </li>
+            </ul>
+          </>
+        )}
         {hasReferrals && (
           <>
             <h3 className="menu-group">Apoie e indique</h3>
@@ -235,8 +272,42 @@ export function More({ wallets, version, onChanged, session, onSession }: { wall
       {view === 'duplicates' && <Duplicates onChanged={onChanged} />}
       {view === 'notes' && <Notes wallets={wallets} onChanged={onChanged} />}
       {view === 'reminders' && <Reminders />}
+      {view === 'telegram' && <Telegram />}
+      {view === 'admin' && session.isAdmin && <Admin />}
       {view === 'referrals' && <Referrals />}
       {view === 'accounts' && <Accounts version={version} onChanged={onChanged} />}
     </>
+  );
+}
+
+function Appearance() {
+  const [pref, setPref] = useState<ThemePref>(getTheme());
+  const options: [ThemePref, string][] = [
+    ['auto', 'Automático'],
+    ['light', 'Claro'],
+    ['dark', 'Noturno'],
+  ];
+  return (
+    <section className="card theme-card">
+      <strong>Aparência</strong>
+      <div className="seg" role="radiogroup" aria-label="Aparência">
+        {options.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={pref === value}
+            className={pref === value ? 'on' : ''}
+            onClick={() => {
+              setTheme(value);
+              setPref(value);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="small muted">Automático segue o modo do seu iPhone.</p>
+    </section>
   );
 }

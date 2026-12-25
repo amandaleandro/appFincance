@@ -1,0 +1,37 @@
+# Parte do app financeiro no monitoramento do servidor (que roda em /opt/monitoring).
+# Entra o app na rede "monitoring" e sobe o exportador do Postgres. Use junto com o prod:
+#   docker compose -f compose.prod.yml -f compose.monitoring.yml up -d
+# A rede é criada pelo server-monitoring/install.sh. Nada aqui publica porta.
+
+networks:
+  monitoring:
+    name: monitoring
+    external: true
+
+services:
+  app:
+    networks:
+      default: {}
+      monitoring:
+        aliases: [appfin-app]
+
+  postgres_exporter:
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    environment:
+      DATA_SOURCE_URI: db:5432/appfin?sslmode=disable
+      DATA_SOURCE_USER: appfin_monitor
+      DATA_SOURCE_PASS: ${MONITOR_DB_PASSWORD:?Defina MONITOR_DB_PASSWORD (rode server-monitoring/install.sh)}
+    networks:
+      default: {}
+      monitoring:
+        aliases: [appfin-postgres-exporter]
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 64m
+    pids_limit: 32

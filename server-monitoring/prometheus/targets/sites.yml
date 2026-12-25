@@ -1,0 +1,7 @@
+# Sites vigiados (no ar, tempo de resposta e validade do certificado).
+# Para incluir outro, é só acrescentar uma linha; o Prometheus relê este arquivo sozinho em ~1 minuto.
+- targets:
+    - https://a2ytecnologia.com.br
+    - https://finance.a2ytecnologia.com.br/api/health
+    - https://carreirasmatch.com.br
+    - http://grafana:3000/api/health

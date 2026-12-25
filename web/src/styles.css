@@ -17,7 +17,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #0b1210;
     --card: #131c19;
     --ink: #eaf5f0;
@@ -31,8 +31,26 @@
     --danger-soft: #3a1b22;
     --ok-soft: #12302a;
     --shadow: none;
+    color-scheme: dark;
   }
 }
+:root[data-theme='dark'] {
+  --bg: #0b1210;
+  --card: #131c19;
+  --ink: #eaf5f0;
+  --muted: #93aaa1;
+  --line: #22302b;
+  --brand: #34d399;
+  --brand-ink: #04231a;
+  --ok: #34d399;
+  --danger: #fb7185;
+  --brand-soft: #123a2e;
+  --danger-soft: #3a1b22;
+  --ok-soft: #12302a;
+  --shadow: none;
+  color-scheme: dark;
+}
+:root[data-theme='light'] { color-scheme: light; }
 
 * {
   box-sizing: border-box;
@@ -1344,19 +1362,80 @@ input.search { border-radius: 16px; }
 
 /* Orçamento */
 .goal-pct.over { background: #fde8eb; color: var(--danger); }
-@media (prefers-color-scheme: dark) { .goal-pct.over { background: #3a1820; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .goal-pct.over { background: #3a1820; } }
+:root[data-theme='dark'] .goal-pct.over { background: #3a1820; }
 
 /* Investimentos */
 .yield-chip { align-self: flex-start; margin-top: 0.25rem; font-size: 0.82rem; font-weight: 600; border-radius: 999px; padding: 0.15rem 0.6rem; font-variant-numeric: tabular-nums; }
 .yield-chip.up { background: var(--brand-soft); color: var(--ok); }
 .yield-chip.down { background: #fde8eb; color: var(--danger); }
-@media (prefers-color-scheme: dark) { .yield-chip.down { background: #3a1820; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .yield-chip.down { background: #3a1820; } }
+:root[data-theme='dark'] .yield-chip.down { background: #3a1820; }
 
 /* Entrar / Criar conta */
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; width: 100%; }
 .seg button { border: 0; background: transparent; padding: 0.65rem; border-radius: 999px; font: inherit; font-weight: 600; color: var(--muted); min-height: 44px; }
 .seg button.on { background: var(--brand); color: var(--brand-ink); }
 .auth-or { text-align: center; margin: 0.2rem 0; }
+
+/* Importar: área de envio e passos */
+.dropzone { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; text-align: center; padding: 1.6rem 1rem; border: 2px dashed color-mix(in srgb, var(--brand) 45%, var(--line)); border-radius: var(--radius); background: var(--brand-soft); color: var(--ink); cursor: pointer; position: relative; transition: background 0.2s, transform 0.15s; }
+.dropzone:active { transform: scale(0.985); }
+.dropzone:focus-within { outline: 3px solid color-mix(in srgb, var(--brand) 40%, transparent); outline-offset: 2px; }
+.dropzone.busy { opacity: 0.7; pointer-events: none; }
+.dropzone-icon { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: var(--brand-ink); margin-bottom: 0.2rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 0.5rem 0 1rem; display: grid; gap: 0.6rem; }
+ol.steps li { counter-increment: step; display: grid; grid-template-columns: 1.7rem 1fr; gap: 0.7rem; align-items: start; }
+ol.steps li::before { content: counter(step); width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); font-weight: 700; font-size: 0.85rem; }
+.amount-stack { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
+.amount-stack .small { font-weight: 400; }
+
+/* Endereços longos (Atalhos) e textos corridos dentro de cartões */
+.card .code { display: block; margin-top: 0.3rem; padding: 0.55rem 0.7rem; background: var(--brand-soft); border-radius: 12px; font-size: 0.82rem; letter-spacing: 0; overflow-wrap: anywhere; word-break: break-all; }
+.card { overflow-wrap: anywhere; }
+.card h3 { margin-top: 0; }
+
+/* Meus dados */
+.danger-zone { border: 1px solid color-mix(in srgb, var(--danger) 25%, var(--line)); background: color-mix(in srgb, var(--danger) 4%, var(--card, #fff)); }
+.danger-zone h3 { color: var(--danger); }
+p.lead { font-size: 0.95rem; line-height: 1.5; }
+
+/* Boas-vindas */
+.sheet ol.plain { list-style: none; counter-reset: w; padding: 0; margin: 1rem 0; display: grid; gap: 0.85rem; }
+.sheet ol.plain li { counter-increment: w; position: relative; padding-left: 2.4rem; line-height: 1.4; }
+.sheet ol.plain li::before { content: counter(w); position: absolute; left: 0; top: 0; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); font-weight: 700; font-size: 0.85rem; }
+.sheet ol.plain li strong { display: block; }
+
+/* Aparência */
+.theme-card { display: grid; gap: 0.5rem; }
+
+/* Primeiros passos: o botão de ação não pode quebrar letra por letra */
+ul.plain > li.between > button.link { white-space: nowrap; flex-shrink: 0; margin-left: 0.75rem; }
+.card .code.code-big { display: inline-block; font-size: 1.25rem; font-weight: 700; letter-spacing: 0.14em; margin-top: 0.3rem; word-break: normal; overflow-wrap: normal; }
+
+/* Painel enxuto */
+.top-tools { min-height: 1.6rem; }
+.next-step { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem 0.75rem; align-items: center; }
+.next-step .grow { display: grid; gap: 0.15rem; }
+.next-step .link { grid-column: 1 / -1; justify-self: start; padding: 0; }
+.day-quote { text-align: center; margin: 1.5rem 0 0.5rem; font-style: italic; }
+
+/* Mês: resultado em destaque, entrou/saiu lado a lado (valores nunca quebram) */
+.month-left { display: grid; gap: 0.1rem; }
+.month-left strong { font-family: var(--round); font-size: 1.9rem; line-height: 1.1; white-space: nowrap; }
+.month-split { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+.month-split strong { font-size: 1.1rem; white-space: nowrap; }
+
+/* Painel: poucos blocos, números grandes */
+.hero-more { justify-self: start; padding: 0.2rem 0; }
+.month-left strong { font-size: 2.1rem; }
+.month-split strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.balance-value { font-variant-numeric: tabular-nums; }
+.top-tools .link { background: var(--brand-soft); border-radius: 999px; padding: 0.35rem 0.8rem; font-size: 0.9rem; }
+.more-toggle { margin-top: 0.5rem; }
+.next-step { row-gap: 0; }
+.next-step .link { min-height: 0; padding: 0.2rem 0; margin-top: 0.2rem; }
 
 /* Design system v2 — shared foundations and adaptive application shell */
 :root {
@@ -1370,10 +1449,13 @@ input.search { border-radius: 16px; }
   --round: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #101916; --card: #192520; --ink: #edf6f1; --muted: #a7bcb1;
+  :root:not([data-theme='light']) { --bg: #101916; --card: #192520; --ink: #edf6f1; --muted: #a7bcb1;
     --line: #34463e; --brand: #62d6ad; --brand-soft: #203e32;
     --ok: #62d6ad; --danger: #ff8b9c; --shadow: none; }
 }
+:root[data-theme='dark'] { --bg: #101916; --card: #192520; --ink: #edf6f1; --muted: #a7bcb1;
+    --line: #34463e; --brand: #62d6ad; --brand-soft: #203e32;
+    --ok: #62d6ad; --danger: #ff8b9c; --shadow: none; }
 body { line-height: 1.5; }
 .card, .list { border-color: var(--line); }
 .btn, .field input, .field select, input.search { border-radius: var(--control-radius); }
@@ -1528,6 +1610,7 @@ textarea:focus-visible, summary:focus-visible, .sheet .amount-input:focus-visibl
 .welcome-step h3 { margin: 16px 0 8px; }
 .more-v2, .more-groups { display: grid; gap: 16px; min-width: 0; }
 .more-groups .menu-group { margin: 12px 0 0; }
+.more-settings { display: grid; gap: 12px; min-width: 0; }
 .more-groups .row { min-height: 56px; }
 .more-groups .grow { min-width: 0; overflow-wrap: anywhere; }
 @media screen and (min-width: 960px) {
@@ -1556,3 +1639,4 @@ textarea:focus-visible, summary:focus-visible, .sheet .amount-input:focus-visibl
   .auth-v2.center { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tabbar { margin: 0; overflow-y: auto; }
 }
+.theme-card .seg button { padding-inline: 0.25rem; min-width: 0; font-size: 0.9rem; }

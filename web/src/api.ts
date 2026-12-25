@@ -39,6 +39,7 @@ export interface Wallet {
 export interface Session {
   user: { id: string; email: string; displayName: string };
   hasPassword?: boolean;
+  isAdmin?: boolean;
   wallets: Wallet[];
 }
 export interface Category {
@@ -268,6 +269,11 @@ const MESSAGES: Record<string, string> = {
   password_too_long: 'A senha é longa demais (máximo 128).',
   password_weak: 'Essa senha é fácil de adivinhar. Misture palavras, números e não use seu e-mail.',
   too_many_attempts: 'Muitas tentativas erradas. Espere alguns minutos e tente de novo.',
+  account_blocked: 'Esta conta foi bloqueada. Fale com quem administra o app.',
+  cannot_target_self: 'Você não pode fazer isso na sua própria conta.',
+  cannot_target_admin: 'Contas de administrador não são alteradas por aqui.',
+  confirm_mismatch: 'O e-mail digitado não confere.',
+  user_blocked: 'Libere a conta antes de gerar códigos.',
   reauth_required: 'Por segurança, saia e entre de novo com o Face ID/digital, e então crie a senha.',
   no_password: 'Você ainda não tem senha.',
   no_passkey: 'Cadastre o Face ID/digital deste aparelho antes de remover a senha, senão você ficaria sem acesso.',

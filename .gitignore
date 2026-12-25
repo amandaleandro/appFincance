@@ -12,3 +12,9 @@ coverage/
 *.key
 
 backups/
+
+# Monitoramento: segredos e arquivos gerados no servidor
+server-monitoring/secrets/
+monitoring/secrets/
+server-monitoring/alertmanager/alertmanager.yml
+monitoring/alertmanager/alertmanager.yml

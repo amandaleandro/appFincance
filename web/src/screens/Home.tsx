@@ -2,7 +2,6 @@ import { EditTx } from './EditTx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage, type Budget, type Category, type OpenInstallments, type Summary, type Tx, type Wallet } from '../api';
 import { categoryColor } from '../charts';
-import { BalanceCard } from './BalanceCard';
 import { MonthFlow } from './MonthFlow';
 import { ErrorNote, Icon, MonthNav } from '../components';
 import { currentMonth, dayLabel, formatBRL } from '../format';
@@ -116,7 +115,6 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
   return (
     <div className="transactions-v2">
       <div className="dashboard-heading"><div><h1>Movimentações</h1><p className="muted">Veja o que entrou e saiu do seu dinheiro.</p></div></div>
-      <BalanceCard version={version} />
       <MonthNav month={month} onChange={onMonth} />
       <ErrorNote message={summary.error ?? txs.error ?? error} />
 

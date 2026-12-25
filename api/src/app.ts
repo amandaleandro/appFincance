@@ -21,6 +21,7 @@ import { investmentRoutes } from './routes/investments.js';
 import type { Sender } from './lib/push.js';
 import { passwordRoutes } from './auth/password-routes.js';
 import { pushRoutes } from './routes/push.js';
+import { adminRoutes } from './routes/admin.js';
 import { calendarPublicRoutes, calendarRoutes } from './routes/calendar.js';
 import { walletAccountRoutes } from './routes/accounts.js';
 import { v2Routes } from './routes/v2.js';
@@ -30,8 +31,10 @@ import { noteRoutes } from './routes/notes.js';
 import { recurringRoutes } from './routes/recurring.js';
 import { reportRoutes } from './routes/reports.js';
 import { settingsRoutes } from './routes/settings.js';
+import { type TelegramSender, telegramRoutes } from './routes/telegram.js';
 import { summaryRoutes } from './routes/summary.js';
 import { transactionRoutes } from './routes/transactions.js';
+import { registerMetrics } from './lib/metrics.js';
 import './types.js';
 
 export interface BuildOptions {
@@ -41,6 +44,8 @@ export interface BuildOptions {
   webRoot?: string;
   /** Só para testes: troca o envio real de notificações. */
   pushSender?: Sender;
+  /** Só para testes: troca o envio real de mensagens do Telegram. */
+  telegramSender?: TelegramSender;
 }
 
 const PG_ERRORS: Record<string, [number, string]> = {
@@ -49,7 +54,7 @@ const PG_ERRORS: Record<string, [number, string]> = {
   '23514': [422, 'constraint_violation'],
 };
 
-export async function buildApp({ config, database, webRoot, pushSender }: BuildOptions) {
+export async function buildApp({ config, database, webRoot, pushSender, telegramSender }: BuildOptions) {
   const isProd = config.NODE_ENV === 'production';
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: 'info', redact: ['req.headers.cookie', 'req.headers.authorization'] },
@@ -84,6 +89,8 @@ export async function buildApp({ config, database, webRoot, pushSender }: BuildO
   // Defesa extra contra CSRF (além de SameSite=Strict): mutações só da nossa origem.
   app.addHook('onRequest', async (req, reply) => {
     if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return;
+    // O webhook do Telegram vem do servidor deles, sem Origin; é protegido pelo segredo no cabeçalho.
+    if (req.url === '/api/telegram/webhook') return;
     if (req.headers.origin !== config.ORIGIN) return reply.code(403).send({ error: 'origin_not_allowed' });
   });
 
@@ -109,6 +116,8 @@ export async function buildApp({ config, database, webRoot, pushSender }: BuildO
     return reply.code(500).send({ error: 'internal' });
   });
 
+  registerMetrics(app);
+
   app.get('/api/health', async () => {
     await database.db.execute(sql`select 1`);
     return { ok: true };
@@ -117,6 +126,7 @@ export async function buildApp({ config, database, webRoot, pushSender }: BuildO
   await app.register(authRoutes);
   await app.register(passwordRoutes);
   await app.register(calendarPublicRoutes);
+  await app.register(telegramRoutes, { sender: telegramSender, part: 'webhook' });
 
   // Tudo abaixo exige sessão válida.
   await app.register(async (scope) => {
@@ -140,6 +150,8 @@ export async function buildApp({ config, database, webRoot, pushSender }: BuildO
     await scope.register(calendarRoutes);
     await scope.register(pushRoutes, { sender: pushSender });
     await scope.register(categoryRuleRoutes);
+    await scope.register(adminRoutes);
+    await scope.register(telegramRoutes, { sender: telegramSender, part: 'app' });
   });
 
   if (webRoot && fs.existsSync(path.join(webRoot, 'index.html'))) {

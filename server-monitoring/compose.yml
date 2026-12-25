@@ -1,0 +1,125 @@
+# Monitoramento do SERVIDOR inteiro (todos os apps). Roda de /opt/monitoring, separado de qualquer app.
+# Nada aqui publica porta na internet: o Grafana fica em 127.0.0.1 e o NGINX expõe só ele.
+# Os apps entram na rede "monitoring" para serem coletados (veja docs/MONITORAMENTO.md).
+name: monitoring
+
+x-hardened: &hardened
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+networks:
+  monitoring:
+    name: monitoring
+
+services:
+  prometheus:
+    <<: *hardened
+    image: prom/prometheus:v2.55.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-lifecycle=false
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules.yml:/etc/prometheus/rules.yml:ro
+      - ./prometheus/targets:/etc/prometheus/targets:ro
+      - ./secrets/appfin_metrics_token:/etc/prometheus/secrets/appfin_metrics_token:ro
+      - prometheus_data:/prometheus
+    networks: [monitoring]
+    mem_limit: 512m
+    pids_limit: 128
+
+  alertmanager:
+    <<: *hardened
+    image: prom/alertmanager:v0.27.0
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./secrets/telegram_token:/etc/alertmanager/secrets/telegram_token:ro
+      - alertmanager_data:/alertmanager
+    networks: [monitoring]
+    mem_limit: 128m
+    pids_limit: 64
+
+  grafana:
+    <<: *hardened
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Defina GRAFANA_ADMIN_PASSWORD (rode install.sh)}
+      GF_SERVER_ROOT_URL: https://${GRAFANA_DOMAIN:?Defina GRAFANA_DOMAIN}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_SECURITY_COOKIE_SAMESITE: strict
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_HOST_PORT:-3108}:3000"
+    networks: [monitoring]
+    depends_on:
+      - prometheus
+    mem_limit: 384m
+    pids_limit: 128
+
+  node_exporter:
+    <<: *hardened
+    image: prom/node-exporter:v1.8.2
+    command:
+      - --path.rootfs=/host
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.meminfo
+      - --collector.filesystem
+      - --collector.loadavg
+      - --collector.netdev
+      - --collector.diskstats
+    volumes:
+      - /:/host:ro,rslave
+    networks: [monitoring]
+    mem_limit: 64m
+    pids_limit: 32
+
+  # Consumo de CPU e memória de cada container (de todos os apps). Lê o Docker do servidor: só na rede interna.
+  cadvisor:
+    restart: unless-stopped
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=30s
+      - --store_container_labels=false
+      - --disable_metrics=disk,diskIO,network,tcp,udp,percpu,sched,process,hugetlb,referenced_memory,resctrl,advtcp,cpu_topology
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    networks: [monitoring]
+    mem_limit: 256m
+    pids_limit: 128
+
+  blackbox:
+    <<: *hardened
+    image: prom/blackbox-exporter:v0.25.0
+    command:
+      - --config.file=/etc/blackbox/blackbox.yml
+    volumes:
+      - ./blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    networks: [monitoring]
+    mem_limit: 64m
+    pids_limit: 32
+
+volumes:
+  prometheus_data:
+  alertmanager_data:
+  grafana_data:

@@ -15,7 +15,7 @@ const RUNTIME_URL =
 
 export const ORIGIN = 'http://localhost:3000';
 
-export async function setup(overrides: Record<string, string> = {}, pushSender?: Parameters<typeof buildApp>[0]['pushSender']) {
+export async function setup(overrides: Record<string, string> = {}, pushSender?: Parameters<typeof buildApp>[0]['pushSender'], telegramSender?: Parameters<typeof buildApp>[0]['telegramSender']) {
   await runMigrations(OWNER_URL, RUNTIME_PASSWORD);
   const owner = new pg.Pool({ connectionString: OWNER_URL });
   await owner.query('truncate users cascade');
@@ -30,7 +30,7 @@ export async function setup(overrides: Record<string, string> = {}, pushSender?:
     ...overrides,
   });
   const database = createDb(RUNTIME_URL);
-  const app = await buildApp({ config, database, pushSender });
+  const app = await buildApp({ config, database, pushSender, telegramSender });
   await app.ready();
 
   /** Cria um usuário com carteiras e sessão, sem passar pelo WebAuthn (que exige um autenticador). */

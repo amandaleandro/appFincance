@@ -39,6 +39,7 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
       return [];
     }
   });
+  const [more, setMore] = useState(false);
   const [createdMsg, setCreatedMsg] = useState<string>();
   const [suggError, setSuggError] = useState<string>();
   const [celebrated, setCelebrated] = useState<string[]>(() => {
@@ -105,6 +106,7 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
     { label: 'Criar uma meta (algo que você quer juntar)', done: (goals.data?.items.length ?? 0) > 0, cta: 'Criar', go: 'more' },
   ];
   const loadedAll = Boolean(rep.data && open.data && goals.data);
+  const nextStep = steps.find((st) => !st.done);
   const showSteps = loadedAll && !stepsHidden && steps.some((st) => !st.done);
 
   const today = todayISO();
@@ -144,49 +146,32 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
   return (
     <div className="dashboard-v2">
       <div className="dashboard-heading">
-        <div><p className="dashboard-eyebrow">Seu dinheiro, sob controle</p><h1>Visão geral</h1><p className="muted">Acompanhe suas finanças em um só lugar.</p></div>
-        <button type="button" className="btn" onClick={() => setValuesHidden(!valuesHidden())}>{valuesHidden() ? 'Mostrar valores' : 'Ocultar valores'}</button>
+        <div>
+          <h1>Visão geral</h1>
+          {best && <p className="small muted">Guardado para “{best.name}”: {formatBRL(best.savedCents)}</p>}
+        </div>
+        <button type="button" className="btn" onClick={() => setValuesHidden(!valuesHidden())}>
+          {valuesHidden() ? 'Mostrar valores' : 'Ocultar valores'}
+        </button>
       </div>
+      <ErrorNote message={goals.error ?? invs.error ?? open.error} />
+
       <div className="dashboard-overview">
         <BalanceCard version={version} />
         <MonthFlow month={month} version={version} />
       </div>
-      <section className="hero calm">
-        <div className="between">
-          <div className="hero-label">Para hoje</div>
-        </div>
-        <p className="quote">{phraseOfTheDay()}</p>
-        {best && (
-          <div className="hero-sub">
-            Você já guardou {formatBRL(best.savedCents)} para “{best.name}”.
+      {showSteps && nextStep && (
+        <section className="card next-step">
+          <div className="grow">
+            <span className="small muted">Próximo passo</span>
+            <strong>{nextStep.label}</strong>
           </div>
-        )}
-      </section>
-      <ErrorNote message={goals.error ?? invs.error ?? open.error} />
-
-      {showSteps && (
-        <section className="card stack-tight">
-          <div className="between">
-            <h3>Primeiros passos</h3>
-            <button type="button" className="link" onClick={dismissSteps}>
-              Esconder
-            </button>
-          </div>
-          <ul className="plain stack-tight">
-            {steps.map((st) => (
-              <li key={st.label} className="between">
-                <span className={st.done ? 'muted' : ''}>
-                  {st.done ? '✓ ' : '○ '}
-                  {st.label}
-                </span>
-                {!st.done && (
-                  <button type="button" className="link" onClick={() => onGo(st.go)}>
-                    {st.cta}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <button type="button" className="btn primary" onClick={() => onGo(nextStep.go)}>
+            {nextStep.cta}
+          </button>
+          <button type="button" className="link small" onClick={dismissSteps}>
+            Esconder
+          </button>
         </section>
       )}
       {budgetAlerts.length > 0 && (
@@ -258,25 +243,35 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
           </section>
         ))}
 
-      <div className="dashboard-pair">
-      <section className="dashboard-panel">
-      <div className="between">
-        <h3 className="dash-h">A pagar (próx. {WINDOW_DAYS} dias)</h3>
-        <strong>{formatBRL(sum(toPay))}</strong>
-      </div>
-      {open.data ? list(toPay, false) : <p className="muted small" role="status">{open.error ? "Não foi possível carregar." : "Carregando vencimentos…"}</p>}
-      </section>
-      <section className="dashboard-panel">
+      {(toPay.length > 0 || toReceive.length > 0) && (
+        <div className="dashboard-pair">
+          {toPay.length > 0 && (
+            <section className="dashboard-panel">
+              <div className="between">
+                <h3>A pagar (próx. {WINDOW_DAYS} dias)</h3>
+                <strong>{formatBRL(sum(toPay))}</strong>
+              </div>
+              {list(toPay, false)}
+            </section>
+          )}
+          {toReceive.length > 0 && (
+            <section className="dashboard-panel">
+              <div className="between">
+                <h3>A receber (próx. {WINDOW_DAYS} dias)</h3>
+                <strong className="ok">{formatBRL(sum(toReceive))}</strong>
+              </div>
+              {list(toReceive, true)}
+            </section>
+          )}
+        </div>
+      )}
 
-      <div className="between">
-        <h3 className="dash-h">A receber (próx. {WINDOW_DAYS} dias)</h3>
-        <strong className="ok">{formatBRL(sum(toReceive))}</strong>
-      </div>
-      {open.data ? list(toReceive, true) : <p className="muted small" role="status">{open.error ? "Não foi possível carregar." : "Carregando recebimentos…"}</p>}
-      </section>
-      </div>
-      <div className="dashboard-pair">
-
+      <button type="button" className="btn wide more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
+        {more ? 'Ver menos' : 'Ver mais detalhes'}
+      </button>
+      {more && (
+        <>
+          <div className="dashboard-pair">
       {rep.data && rep.data.byMonth.some((m) => m.incomeCents > 0 || m.expenseCents > 0) && (
         <section className="dashboard-panel">
           <h3>Receitas e despesas</h3>
@@ -304,16 +299,16 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
         </section>
       )}
 
-      </div>
-      <div className="dashboard-pair">
-      <section className="dashboard-panel">
-      <div className="between">
-        <h3>Metas</h3>
-        <button type="button" className="link" onClick={() => onGo('more')}>
-          Ver todas
-        </button>
-      </div>
-      {goals.data && activeGoals.length === 0 && <p className="small muted pad">Crie uma meta em Mais › Metas.</p>}
+          </div>
+          <div className="dashboard-pair">
+          {activeGoals.length > 0 && (
+            <section className="dashboard-panel">
+              <div className="between">
+                <h3>Metas</h3>
+                <button type="button" className="link" onClick={() => onGo('more')}>
+                  Ver todas
+                </button>
+              </div>
       <ul className="list">
         {activeGoals.slice(0, 4).map((g) => (
           <li key={g.id} className="pad stack-tight">
@@ -334,15 +329,16 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
         ))}
       </ul>
 
-      </section>
-      <section className="dashboard-panel">
-      <div className="between">
-        <h3>Investimentos</h3>
-        <button type="button" className="link" onClick={() => onGo('more')}>
-          Ver todos
-        </button>
-      </div>
-      {invs.data && activeInvs.length === 0 && <p className="small muted pad">Cadastre em Mais › Investimentos.</p>}
+            </section>
+          )}
+          {activeInvs.length > 0 && (
+            <section className="dashboard-panel">
+              <div className="between">
+                <h3>Investimentos</h3>
+                <button type="button" className="link" onClick={() => onGo('more')}>
+                  Ver todos
+                </button>
+              </div>
       {activeInvs.length > 0 && invs.data && (
         <>
           <div className="flow two">
@@ -371,8 +367,12 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
           </ul>
         </>
       )}
-      </section>
-      </div>
+            </section>
+          )}
+          </div>
+        </>
+      )}
+      <p className="small muted day-quote">{phraseOfTheDay()}</p>
     </div>
   );
 }
