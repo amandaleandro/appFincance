@@ -43,14 +43,15 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
   }
 
   return (
-    <>
-      <h2>Contas</h2>
+    <div className="finance-v2">
+      <h2>Contas e cartões</h2>
       <p className="muted">Aqui ficam seus bancos, carteira e cartões, cada um com o seu saldo. Ao lançar ou importar um extrato você escolhe a conta.</p>
       <ErrorNote message={error ?? acc.error ?? trs.error} />
 
-      <ul className="list">
+      {acc.data && <div className="finance-summary"><div className="dashboard-panel"><span className="muted small">Saldo em contas (sem vales)</span><strong>{formatBRL(items.filter(a => !a.card && !a.benefit).reduce((n,a) => n + a.balanceCents, 0))}</strong></div><div className="dashboard-panel"><span className="muted small">Total a pagar nos cartões</span><strong>{formatBRL(items.reduce((n,a) => n + (a.card?.owedCents ?? 0), 0))}</strong></div></div>}
+      <ul className="list finance-grid">
         {items.map((a) => (
-          <li key={a.id}>
+          <li key={a.id} className={a.card ? "finance-tile credit-tile" : "finance-tile"}>
             {rename?.id === a.id ? (
               <form
                 className="row"
@@ -174,6 +175,7 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
         ))}
       </ul>
 
+      <section className="dashboard-panel">
       <h3>Nova conta</h3>
       <form
         className="stack-tight"
@@ -225,8 +227,9 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
         </button>
       </form>
 
+      </section>
       {items.length > 1 && (
-        <>
+        <section className="dashboard-panel">
           <h3>Transferir entre contas</h3>
           <p className="small muted">Use quando você passa dinheiro de uma conta sua para outra (por exemplo, para pagar a fatura). Não conta como gasto nem como ganho.</p>
           <form
@@ -234,7 +237,8 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
             onSubmit={(e) => {
               e.preventDefault();
               const cents = parseBRL(amount);
-              if (!cents) return setError('Informe um valor maior que zero.');
+              if (!cents || cents <= 0) return setError('Informe um valor maior que zero.');
+              if ((from || items[0]!.id) === (to || items[1]!.id)) return setError('Escolha contas diferentes.');
               void run(
                 () => api.post('/api/transfers', { fromId: from || items[0]!.id, toId: to || items[1]!.id, amountCents: cents, occurredOn: todayISO(), note: note || undefined }),
                 () => {
@@ -276,7 +280,7 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
               Transferir
             </button>
           </form>
-        </>
+        </section>
       )}
 
       {(trs.data?.items.length ?? 0) > 0 && (
@@ -303,6 +307,6 @@ export function Accounts({ version, onChanged }: { version: number; onChanged: (
           </ul>
         </>
       )}
-    </>
+    </div>
   );
 }
