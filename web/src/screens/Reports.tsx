@@ -27,7 +27,7 @@ export function Reports() {
       : mode === 'year'
         ? { from: `${year}-01-01`, to: `${year}-12-31` }
         : { from, to };
-  const valid = range.from <= range.to;
+  const valid = Boolean(range.from && range.to && range.from <= range.to);
   const data = useLoad(
     () => (valid ? api.get<Report>(`/api/reports?from=${range.from}&to=${range.to}`) : Promise.resolve(undefined)),
     [range.from, range.to],
@@ -59,7 +59,7 @@ export function Reports() {
 
   const net = r?.totals.netCents ?? 0;
   return (
-    <>
+    <div className="finance-v2 planning-v2 reports-v2">
       <h2>{title}</h2>
       <div className="seg no-print" role="group" aria-label="Período">
         <button type="button" className={mode === 'month' ? 'active' : ''} onClick={() => setMode('month')}>
@@ -103,7 +103,7 @@ export function Reports() {
         {dayMonth(range.from)}/{range.from.slice(0, 4)} a {dayMonth(range.to)}/{range.to.slice(0, 4)}
       </p>
 
-      {r && (
+      {valid && r && (
         <>
           <section className="hero calm">
             <div className="hero-label">{net >= 0 ? 'Sobrou' : 'Faltou'}</div>
@@ -133,6 +133,7 @@ export function Reports() {
             </section>
           )}
 
+          <section className="dashboard-panel">
           <h3>Para onde foi o dinheiro</h3>
           {r.expenseByCategory.length === 0 ? (
             <p className="muted">Sem saídas neste período.</p>
@@ -153,6 +154,7 @@ export function Reports() {
             </>
           )}
 
+          </section>
           {r.incomeByCategory.length > 0 && (
             <>
               <h3>De onde veio</h3>
@@ -214,6 +216,6 @@ export function Reports() {
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }

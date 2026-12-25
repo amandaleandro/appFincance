@@ -265,3 +265,34 @@ export const telegramLinkCodes = pgTable('telegram_link_codes', {
   codeHash: text('code_hash').notNull(),
   expiresAt: ts('expires_at').notNull(),
 });
+
+// ---------------------------------------------------------------- v2: livro-razão
+
+export const accounts = pgTable('accounts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  name: text('name').notNull(),
+  kind: text('kind').notNull().$type<'checking' | 'cash' | 'card' | 'benefit' | 'investment' | 'goal'>(),
+  openingCents: bigint('opening_cents', { mode: 'number' }).notNull().default(0),
+  cardClosingDay: smallint('card_closing_day'),
+  cardDueDay: smallint('card_due_day'),
+  targetCents: bigint('target_cents', { mode: 'number' }),
+  targetOn: date('target_on'),
+  archivedAt: ts('archived_at'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const entries = pgTable('entries', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  accountId: uuid('account_id').notNull(),
+  occurredOn: date('occurred_on').notNull(),
+  amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+  kind: text('kind').notNull().$type<'normal' | 'transfer' | 'yield'>().default('normal'),
+  categoryId: uuid('category_id'),
+  description: text('description').notNull().default(''),
+  transferId: uuid('transfer_id'),
+  externalId: text('external_id'),
+  keepSeparate: boolean('keep_separate').notNull().default(false),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});

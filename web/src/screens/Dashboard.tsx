@@ -144,22 +144,22 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
     );
 
   return (
-    <>
-      <div className="between top-tools">
-        <span className="small muted">{best ? `Guardado para “${best.name}”: ${formatBRL(best.savedCents)}` : ''}</span>
-        <button
-          type="button"
-          className="link"
-          aria-label={valuesHidden() ? 'Mostrar valores' : 'Esconder valores'}
-          onClick={() => setValuesHidden(!valuesHidden())}
-        >
-          {valuesHidden() ? 'Mostrar valores' : 'Esconder valores'}
+    <div className="dashboard-v2">
+      <div className="dashboard-heading">
+        <div>
+          <h1>Visão geral</h1>
+          {best && <p className="small muted">Guardado para “{best.name}”: {formatBRL(best.savedCents)}</p>}
+        </div>
+        <button type="button" className="btn" onClick={() => setValuesHidden(!valuesHidden())}>
+          {valuesHidden() ? 'Mostrar valores' : 'Ocultar valores'}
         </button>
       </div>
       <ErrorNote message={goals.error ?? invs.error ?? open.error} />
 
-      <BalanceCard version={version} />
-      <MonthFlow month={month} version={version} />
+      <div className="dashboard-overview">
+        <BalanceCard version={version} />
+        <MonthFlow month={month} version={version} />
+      </div>
       {showSteps && nextStep && (
         <section className="card next-step">
           <div className="grow">
@@ -244,27 +244,26 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
         ))}
 
       {(toPay.length > 0 || toReceive.length > 0) && (
-        <>
-          <h3>Próximos {WINDOW_DAYS} dias</h3>
+        <div className="dashboard-pair">
           {toPay.length > 0 && (
-            <>
+            <section className="dashboard-panel">
               <div className="between">
-                <span className="small muted">A pagar</span>
+                <h3>A pagar (próx. {WINDOW_DAYS} dias)</h3>
                 <strong>{formatBRL(sum(toPay))}</strong>
               </div>
               {list(toPay, false)}
-            </>
+            </section>
           )}
           {toReceive.length > 0 && (
-            <>
+            <section className="dashboard-panel">
               <div className="between">
-                <span className="small muted">A receber</span>
+                <h3>A receber (próx. {WINDOW_DAYS} dias)</h3>
                 <strong className="ok">{formatBRL(sum(toReceive))}</strong>
               </div>
               {list(toReceive, true)}
-            </>
+            </section>
           )}
-        </>
+        </div>
       )}
 
       <button type="button" className="btn wide more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
@@ -272,16 +271,17 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
       </button>
       {more && (
         <>
+          <div className="dashboard-pair">
       {rep.data && rep.data.byMonth.some((m) => m.incomeCents > 0 || m.expenseCents > 0) && (
-        <>
-          <h3>Últimos meses</h3>
+        <section className="dashboard-panel">
+          <h3>Receitas e despesas</h3>
           <Bars data={rep.data.byMonth.map((m) => ({ label: shortMonth(m.month), a: m.incomeCents, b: m.expenseCents }))} />
           <p className="small muted">Verde: entrou · Vermelho: saiu</p>
-        </>
+        </section>
       )}
       {rep.data && rep.data.expenseByCategory.length > 0 && (
-        <>
-          <h3>Onde foi o dinheiro</h3>
+        <section className="dashboard-panel">
+          <h3>Gastos por categoria</h3>
           <div className="chart-row">
             <Donut
               slices={rep.data.expenseByCategory.slice(0, 6).map((c) => ({ label: c.name, value: c.cents }))}
@@ -296,17 +296,19 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
             </ul>
           </div>
           <p className="small muted">Gastos dos últimos 6 meses.</p>
-        </>
+        </section>
       )}
 
-      {activeGoals.length > 0 && (
-        <div className="between">
-          <h3>Metas</h3>
-          <button type="button" className="link" onClick={() => onGo('more')}>
-            Ver todas
-          </button>
-        </div>
-      )}
+          </div>
+          <div className="dashboard-pair">
+          {activeGoals.length > 0 && (
+            <section className="dashboard-panel">
+              <div className="between">
+                <h3>Metas</h3>
+                <button type="button" className="link" onClick={() => onGo('more')}>
+                  Ver todas
+                </button>
+              </div>
       <ul className="list">
         {activeGoals.slice(0, 4).map((g) => (
           <li key={g.id} className="pad stack-tight">
@@ -327,14 +329,16 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
         ))}
       </ul>
 
-      {activeInvs.length > 0 && (
-        <div className="between">
-          <h3>Investimentos</h3>
-          <button type="button" className="link" onClick={() => onGo('more')}>
-            Ver todos
-          </button>
-        </div>
-      )}
+            </section>
+          )}
+          {activeInvs.length > 0 && (
+            <section className="dashboard-panel">
+              <div className="between">
+                <h3>Investimentos</h3>
+                <button type="button" className="link" onClick={() => onGo('more')}>
+                  Ver todos
+                </button>
+              </div>
       {activeInvs.length > 0 && invs.data && (
         <>
           <div className="flow two">
@@ -363,9 +367,12 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
           </ul>
         </>
       )}
+            </section>
+          )}
+          </div>
         </>
       )}
       <p className="small muted day-quote">{phraseOfTheDay()}</p>
-    </>
+    </div>
   );
 }

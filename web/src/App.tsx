@@ -132,6 +132,7 @@ function Shell({ session, onSession, onLogout }: { session: Session; onSession: 
       </main>
 
       <nav className="tabbar" aria-label="Seções">
+        <span className="app-brand">AppFinance</span>
         {TABS.map((t, i) => (
           <Fragment key={t.id}>
             {i === 2 && (
