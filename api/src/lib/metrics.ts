@@ -23,20 +23,25 @@ export function registerMetrics(app: FastifyInstance) {
     buckets: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5],
     registers: [registry],
   });
+  let pendingProbe: Promise<unknown> | undefined;
   new Gauge({
     name: 'appfin_db_up',
     help: '1 se o app consegue falar com o banco',
     registers: [registry],
     async collect() {
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        await Promise.race([app.database.db.execute(sql`select 1`), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 2000))]);
+        pendingProbe ??= Promise.resolve(app.database.db.execute(sql`select 1`)).finally(() => { pendingProbe = undefined; });
+        await Promise.race([pendingProbe, new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('timeout')), 2000); })]);
         this.set(1);
       } catch {
         this.set(0);
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     },
   });
-  new Gauge({ name: 'appfin_telegram_enabled', help: '1 se o bot do Telegram está ligado', registers: [registry], collect() { this.set(app.config.TELEGRAM_BOT_TOKEN ? 1 : 0); } });
+  new Gauge({ name: 'appfin_telegram_enabled', help: '1 se o bot do Telegram está ligado', registers: [registry], collect() { this.set(app.config.TELEGRAM_BOT_TOKEN && app.config.TELEGRAM_WEBHOOK_SECRET ? 1 : 0); } });
 
   app.addHook('onResponse', async (req, reply) => {
     const route = req.routeOptions?.url ?? 'nao_encontrada';
