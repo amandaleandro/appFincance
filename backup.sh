@@ -26,7 +26,7 @@ if [[ ! -f "$keyfile" ]]; then
 fi
 
 decrypt() { # arquivo -> sql na saída padrão (aceita .enc e o formato antigo .gz)
-  if [[ "$1" == *.enc ]]; then
+  if [[ "$1" == *.enc || "$1" == *.enc.partial ]]; then
     openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "file:$keyfile" -in "$1" | gunzip -c
   else
     gunzip -c "$1"
@@ -36,7 +36,7 @@ decrypt() { # arquivo -> sql na saída padrão (aceita .enc e o formato antigo .
 if [[ "${1:-}" == "--check" ]]; then
   file="${2:?Uso: bash backup.sh --check backups/arquivo}"
   [[ -f "$file" ]] || { echo "Arquivo não encontrado: $file"; exit 1; }
-  lines="$(decrypt "$file" | grep -c '^CREATE TABLE' || true)"
+  lines="$(decrypt "$file" | awk '/^CREATE TABLE/{n++} END{print n+0}')" || { echo "Falha ao decifrar ou descompactar backup"; exit 1; }
   [[ "$lines" -ge 5 ]] || { echo "Backup parece incompleto ($lines tabelas)"; exit 1; }
   echo "OK: $file abre e tem $lines tabelas."
   exit 0
@@ -63,7 +63,7 @@ tmp="$out.partial"
   | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass "file:$keyfile" -out "$tmp"
 [[ -s "$tmp" ]] || { rm -f "$tmp"; echo "Backup vazio, abortado"; exit 1; }
 # confere que dá para abrir antes de aceitar o backup
-tables="$(decrypt "$tmp" | grep -c '^CREATE TABLE' || true)"
+tables="$(decrypt "$tmp" | awk '/^CREATE TABLE/{n++} END{print n+0}')" || { rm -f "$tmp"; echo "Falha ao decifrar ou descompactar backup"; exit 1; }
 [[ "$tables" -ge 5 ]] || { rm -f "$tmp"; echo "Backup não abriu direito ($tables tabelas), abortado"; exit 1; }
 mv "$tmp" "$out"
 # mantém só os últimos N
