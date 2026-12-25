@@ -4,7 +4,7 @@ import { api, errorMessage, type Budget, type Category, type OpenInstallments, t
 import { categoryColor } from '../charts';
 import { BalanceCard } from './BalanceCard';
 import { MonthFlow } from './MonthFlow';
-import { CategorySelect, ErrorNote, Icon, MonthNav } from '../components';
+import { ErrorNote, Icon, MonthNav } from '../components';
 import { currentMonth, dayLabel, formatBRL } from '../format';
 import { useLoad } from '../hooks';
 
@@ -22,6 +22,7 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
   const summary = useLoad(() => api.get<Summary>(`/api/summary?month=${month}`), [month, version]);
   const txs = useLoad(() => api.get<{ items: Tx[] }>(`/api/transactions?month=${month}`), [month, version]);
   const budget = useLoad(() => api.get<Budget>(`/api/budget?month=${currentMonth()}`), [version]);
+  const [kindFilter, setKindFilter] = useState<'all' | 'income' | 'expense'>('all');
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   useEffect(() => {
@@ -98,7 +99,7 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
     setUndoId(null);
   }
 
-  const visible = ((searching ? found.data?.items : txs.data?.items) ?? []).filter((t) => !hidden.includes(t.id));
+  const visible = ((searching ? found.data?.items : txs.data?.items) ?? []).filter((t) => !hidden.includes(t.id) && (kindFilter === 'all' || t.kind === kindFilter));
   const groups: [string, Tx[]][] = [];
   for (const t of visible) {
     const last = groups[groups.length - 1];
@@ -113,7 +114,8 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
   const totalIncome = s?.wallets.reduce((n, w) => n + w.incomeMonthCents, 0) ?? 0;
   const totalExpense = s?.wallets.reduce((n, w) => n + w.expenseMonthCents, 0) ?? 0;
   return (
-    <>
+    <div className="transactions-v2">
+      <div className="dashboard-heading"><div><h1>Movimentações</h1><p className="muted">Veja o que entrou e saiu do seu dinheiro.</p></div></div>
       <BalanceCard version={version} />
       <MonthNav month={month} onChange={onMonth} />
       <ErrorNote message={summary.error ?? txs.error ?? error} />
@@ -165,6 +167,7 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
         </button>
       )}
 
+      <section className="transaction-toolbar">
       <h2>Lançamentos</h2>
       <input
         type="search"
@@ -175,9 +178,14 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
         onChange={(e) => setQ(e.target.value)}
         maxLength={60}
       />
+      <div className="seg transaction-filters" role="group" aria-label="Filtrar por tipo">
+        {(['all', 'income', 'expense'] as const).map((k) => <button key={k} type="button" aria-pressed={kindFilter === k} className={kindFilter === k ? 'active' : ''} onClick={() => setKindFilter(k)}>{k === 'all' ? 'Todos' : k === 'income' ? 'Entradas' : 'Saídas'}</button>)}
+      </div>
+      </section>
+      <ErrorNote message={searching ? found.error : undefined} />
       {searching && found.data && (
         <p className="small muted">
-          {found.data.items.length === 0 ? 'Nada encontrado.' : `${found.data.items.length} resultado(s) em todos os meses.`}
+          {found.data.items.length === 0 ? 'Nada encontrado.' : `${visible.length} resultado(s) em todos os meses.`}
         </p>
       )}
       {!searching && txs.data && txs.data.items.length === 0 && (
@@ -186,13 +194,14 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
           <p className="small muted">Toque no + para registrar uma entrada ou um gasto.</p>
         </div>
       )}
+      {kindFilter !== 'all' && visible.length === 0 && (searching ? found.data : txs.data) && <p className="muted pad">Nenhum lançamento deste tipo.</p>}
       {groups.map(([day, items]) => (
         <div key={day} className="day-group">
           <h3 className="day-head">{dayLabel(day)}</h3>
           <ul className="list">
             {items.map((t) => (
               <li key={t.id}>
-                <button type="button" className="row" onClick={() => setOpenId(openId === t.id ? null : t.id)}>
+                <button type="button" className="row" aria-expanded={openId === t.id} onClick={() => setOpenId(openId === t.id ? null : t.id)}>
                   <span className={`avatar ${t.kind === 'income' ? 'in' : categoryColor(rootName(t.categoryId))}`} aria-hidden="true">
                     {(t.description || categoryName(t.categoryId) || (t.kind === 'income' ? 'E' : 'S')).trim().charAt(0).toUpperCase()}
                   </span>
@@ -230,6 +239,6 @@ export function Home({ onGo, month, onMonth, version, wallets, categories, onCha
           </button>
         </div>
       )}
-    </>
+    </div>
   );
 }
