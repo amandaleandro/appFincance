@@ -98,8 +98,8 @@ export async function telegramRoutes(app: FastifyInstance, opts: { sender?: Tele
     if (!enabled) return reply.code(409).send({ error: 'telegram_off' });
     const code = newCode();
     await withUser(req.userId, async (tx) => {
-      await tx.delete(telegramLinkCodes);
-      await tx.insert(telegramLinkCodes).values({ userId: req.userId, codeHash: sha(code), expiresAt: new Date(Date.now() + 10 * 60_000) });
+      const values = { userId: req.userId, codeHash: sha(code), expiresAt: new Date(Date.now() + 10 * 60_000) };
+      await tx.insert(telegramLinkCodes).values(values).onConflictDoUpdate({ target: telegramLinkCodes.userId, set: { codeHash: values.codeHash, expiresAt: values.expiresAt } });
     });
     return {
       code,
@@ -172,6 +172,8 @@ export async function telegramRoutes(app: FastifyInstance, opts: { sender?: Tele
       }
 
       const text = await withUser(userId, async (tx): Promise<string> => {
+        const [link] = await tx.select({ chatId: telegramLinks.chatId }).from(telegramLinks).where(eq(telegramLinks.userId, userId)).for('update');
+        if (!link || String(link.chatId) !== String(chatId)) return 'Telegram desconectado.';
         if (cmd.type === 'balance') {
           return `Você tem ${brl(await balanceAsOf(tx, today))} agora.`;
         }
