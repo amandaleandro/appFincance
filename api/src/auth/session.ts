@@ -22,18 +22,20 @@ export async function createSession(
   userId: string,
   userAgent?: string,
 ): Promise<{ token: string; expiresAt: Date }> {
+  return db.transaction(async (tx) => {
   // Conta bloqueada pelo administrador não abre sessão por nenhum caminho de entrada.
-  const [u] = await db.select({ blockedAt: users.blockedAt }).from(users).where(eq(users.id, userId)).limit(1);
-  if (u?.blockedAt) throw new HttpError(403, 'account_blocked');
+  const [u] = await tx.select({ blockedAt: users.blockedAt }).from(users).where(eq(users.id, userId)).limit(1).for('update');
+  if (!u || u.blockedAt) throw new HttpError(403, 'account_blocked');
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + config.SESSION_DAYS * DAY_MS);
-  await db.insert(sessions).values({
+  await tx.insert(sessions).values({
     userId,
     tokenHash: hashToken(token),
     userAgent: userAgent?.slice(0, 200) ?? null,
     expiresAt,
   });
   return { token, expiresAt };
+  });
 }
 
 /** Devolve o userId da sessão válida, renovando-a (janela deslizante) no máximo 1x por hora. */
