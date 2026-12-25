@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { categories, wallets } from '../db/schema.js';
+import type { Profile } from '../config.js';
 import type { Tx } from '../db/client.js';
 
 type Kind = 'income' | 'expense';
@@ -24,8 +25,32 @@ export const DEFAULT_TREE: Record<Kind, Record<string, string[]>> = {
   },
 };
 
+/** Árvore para quem usa o app na empresa (APP_PROFILE=business). */
+export const BUSINESS_TREE: Record<Kind, Record<string, string[]>> = {
+  income: {
+    Vendas: ['Produtos', 'Serviços'],
+    'Contratos e mensalidades': [],
+    'Outras receitas': ['Rendimentos'],
+  },
+  expense: {
+    'Fornecedores e estoque': [],
+    'Salários e encargos': ['Salários', 'Encargos e benefícios', 'Prestadores de serviço'],
+    'Retirada dos sócios': [],
+    'Impostos e taxas': ['Impostos', 'Tarifas de banco e cartão'],
+    'Aluguel e contas': ['Aluguel e condomínio', 'Luz, água e internet'],
+    'Marketing e vendas': [],
+    'Sistemas e assinaturas': [],
+    'Transporte e entregas': ['Combustível', 'Fretes e entregas'],
+    'Contador e jurídico': [],
+    'Equipamentos e manutenção': [],
+    'Outras despesas': [],
+  },
+};
+
+const TREES = { personal: DEFAULT_TREE, business: BUSINESS_TREE };
+
 /** Cria o que falta da árvore padrão, sem mexer no que já existe. Devolve quantas categorias criou. */
-export async function ensureDefaultCategories(tx: Tx, userId: string): Promise<number> {
+export async function ensureDefaultCategories(tx: Tx, userId: string, profile: Profile): Promise<number> {
   const existing = await tx
     .select({ id: categories.id, name: categories.name, kind: categories.kind, parentId: categories.parentId })
     .from(categories)
@@ -35,7 +60,7 @@ export async function ensureDefaultCategories(tx: Tx, userId: string): Promise<n
   const children = new Set(existing.filter((c) => c.parentId !== null).map((c) => `${c.parentId}|${c.name.toLowerCase()}`));
   let added = 0;
   for (const kind of ['income', 'expense'] as const) {
-    for (const [parentName, subs] of Object.entries(DEFAULT_TREE[kind])) {
+    for (const [parentName, subs] of Object.entries(TREES[profile][kind])) {
       let parentId = parents.get(key(kind, parentName));
       if (!parentId) {
         const [row] = await tx.insert(categories).values({ userId, name: parentName, kind }).returning({ id: categories.id });
@@ -54,10 +79,11 @@ export async function ensureDefaultCategories(tx: Tx, userId: string): Promise<n
 }
 
 /** Cria as duas carteiras e as categorias iniciais. Precisa rodar dentro de withUser (RLS). */
-export async function seedNewUser(tx: Tx, userId: string): Promise<void> {
+export async function seedNewUser(tx: Tx, userId: string, profile: Profile = 'personal'): Promise<void> {
   await tx.insert(wallets).values([
     { userId, kind: 'business', name: 'Negócio' },
-    { userId, kind: 'personal', name: 'Pessoal' },
+    // 'personal' é a conta padrão do app; na empresa ela só muda de nome
+    { userId, kind: 'personal', name: profile === 'business' ? 'Conta principal' : 'Pessoal' },
   ]);
-  await ensureDefaultCategories(tx, userId);
+  await ensureDefaultCategories(tx, userId, profile);
 }

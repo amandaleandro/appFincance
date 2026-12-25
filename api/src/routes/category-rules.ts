@@ -36,7 +36,7 @@ export async function categoryRuleRoutes(app: FastifyInstance) {
         .returning({ id: categoryRules.id, pattern: categoryRules.pattern, categoryId: categoryRules.categoryId });
       return row!;
     });
-    await audit(app.database, { userId: req.userId, action: 'category_rule.save', entity: 'category_rule', entityId: rule.id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'category_rule.save', entity: 'category_rule', entityId: rule.id, ip: req.ip }, req.log);
     return reply.code(201).send(rule);
   });
 

@@ -38,7 +38,7 @@ export async function noteRoutes(app: FastifyInstance) {
         : [];
       const left = new Map<string, number>();
       for (const e of existing) left.set(key(e), (left.get(key(e)) ?? 0) + 1);
-      const cats = await suggestCategoriesFor(tx, parsed.rows.map((r) => ({ memo: r.description, kind: r.kind })));
+      const cats = await suggestCategoriesFor(tx, parsed.rows.map((r) => ({ memo: r.description, kind: r.kind })), app.config.APP_PROFILE);
       const looseLeft = new Map<string, number>();
       for (const e of existing) looseLeft.set(loose(e), (looseLeft.get(loose(e)) ?? 0) + 1);
       // 1ª passada: igual em tudo. 2ª: só data, tipo e valor (o lançamento já veio do extrato com outro texto).
@@ -118,7 +118,7 @@ export async function noteRoutes(app: FastifyInstance) {
       const merged = await mergeDuplicates(tx);
       return { imported, duplicates, skipped, ignored: p.ignored.length, merged };
     });
-    await audit(app.database, { userId: req.userId, action: 'notes.import', ip: req.ip, meta: result }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'notes.import', ip: req.ip, meta: result }, req.log);
     return result;
   });
 }

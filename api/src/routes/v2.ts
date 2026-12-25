@@ -74,7 +74,7 @@ export async function v2Routes(app: FastifyInstance) {
         .returning();
       return created;
     });
-    await audit(app.database, { userId: req.userId, action: 'account.create', entity: 'account', entityId: row?.id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'account.create', entity: 'account', entityId: row?.id, ip: req.ip }, req.log);
     return reply.code(201).send({ id: row?.id });
   });
 
@@ -111,7 +111,7 @@ export async function v2Routes(app: FastifyInstance) {
       if (gone.length === 0) throw new HttpError(404, 'not_found');
       return { ok: true };
     });
-    await audit(app.database, { userId: req.userId, action: 'account.delete', entity: 'account', entityId: id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'account.delete', entity: 'account', entityId: id, ip: req.ip }, req.log);
     return result;
   });
 

@@ -13,6 +13,10 @@ coverage/
 
 backups/
 
+# Logo e ícones do cliente: ficam só no servidor dele
+marca/*
+!marca/LEIA-ME.md
+
 # Monitoramento: segredos e arquivos gerados no servidor
 server-monitoring/secrets/
 monitoring/secrets/

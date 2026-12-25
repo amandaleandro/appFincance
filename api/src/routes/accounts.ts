@@ -160,7 +160,7 @@ export async function walletAccountRoutes(app: FastifyInstance) {
       if (!w) throw new HttpError(404, 'not_found');
       await setBalance(tx, balanceCents, today, id);
     });
-    await audit(app.database, { userId: req.userId, action: 'balance.set', ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'balance.set', ip: req.ip }, req.log);
     return { balanceCents, asOf: today };
   });
 

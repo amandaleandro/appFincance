@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, errorMessage, type Budget, type RecurringSuggestion, type GoalsData, type Report, type InvestmentsData, type OpenInstallment, type OpenInstallments } from '../api';
+import { isBusiness } from '../brand';
 import { barClass, ErrorNote } from '../components';
 import { BalanceCard } from './BalanceCard';
 import { MonthFlow } from './MonthFlow';
@@ -372,7 +373,7 @@ export function Dashboard({ version, onGo }: { version: number; onGo: (tab: 'ins
           </div>
         </>
       )}
-      <p className="small muted day-quote">{phraseOfTheDay()}</p>
+      {!isBusiness() && <p className="small muted day-quote">{phraseOfTheDay()}</p>}
     </div>
   );
 }

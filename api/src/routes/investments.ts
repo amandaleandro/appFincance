@@ -64,7 +64,7 @@ export async function investmentRoutes(app: FastifyInstance) {
       tx.insert(investments).values({ userId: req.userId, name: body.name, kind: body.kind || null }).returning({ id: investments.id }),
     );
     if (!row) throw new HttpError(500, 'internal');
-    await audit(app.database, { userId: req.userId, action: 'investment.create', entity: 'investment', entityId: row.id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'investment.create', entity: 'investment', entityId: row.id, ip: req.ip }, req.log);
     return reply.code(201).send({ id: row.id });
   });
 
@@ -80,7 +80,7 @@ export async function investmentRoutes(app: FastifyInstance) {
       if (!updated) throw new HttpError(404, 'not_found');
       return updated;
     });
-    await audit(app.database, { userId: req.userId, action: 'investment.update', entity: 'investment', entityId: id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'investment.update', entity: 'investment', entityId: id, ip: req.ip }, req.log);
     return omitUser(row);
   });
 
@@ -110,7 +110,7 @@ export async function investmentRoutes(app: FastifyInstance) {
         .returning({ id: investmentMovements.id });
       return row;
     });
-    await audit(app.database, { userId: req.userId, action: `investment.${body.kind}`, entity: 'investment', entityId: id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: `investment.${body.kind}`, entity: 'investment', entityId: id, ip: req.ip }, req.log);
     return reply.code(201).send({ id: created?.id });
   });
 
@@ -128,7 +128,7 @@ export async function investmentRoutes(app: FastifyInstance) {
         .returning({ id: investmentMovements.id }),
     );
     if (rows.length === 0) throw new HttpError(404, 'not_found');
-    await audit(app.database, { userId: req.userId, action: 'investment.movement_updated', entity: 'investment', entityId: id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'investment.movement_updated', entity: 'investment', entityId: id, ip: req.ip }, req.log);
     return { id: movementId };
   });
 
@@ -141,7 +141,7 @@ export async function investmentRoutes(app: FastifyInstance) {
       await tx.delete(investmentMovements).where(eq(investmentMovements.investmentId, id));
       await tx.delete(investments).where(eq(investments.id, id));
     });
-    await audit(app.database, { userId: req.userId, action: 'investment.delete', entity: 'investment', entityId: id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'investment.delete', entity: 'investment', entityId: id, ip: req.ip }, req.log);
     return reply.code(204).send();
   });
 
@@ -154,7 +154,7 @@ export async function investmentRoutes(app: FastifyInstance) {
         .returning({ id: investmentMovements.id }),
     );
     if (removed.length === 0) throw new HttpError(404, 'not_found');
-    await audit(app.database, { userId: req.userId, action: 'investment.movement_removed', entity: 'investment', entityId: id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'investment.movement_removed', entity: 'investment', entityId: id, ip: req.ip }, req.log);
     return reply.code(204).send();
   });
 }

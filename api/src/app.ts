@@ -7,12 +7,13 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { ZodError } from 'zod';
-import { authRoutes, makeAuthHook } from './auth/routes.js';
+import { authRoutes, makeAuthHook, requireOwner, useOwnerData } from './auth/routes.js';
 import type { Config } from './config.js';
 import type { Database } from './db/client.js';
+import { brandManifest, loadBrand } from './lib/brand.js';
 import { HttpError } from './lib/http.js';
 import { categoryRuleRoutes } from './routes/category-rules.js';
-import { accountRoutes } from './routes/account.js';
+import { accountRoutes, ownLoginRoutes } from './routes/account.js';
 import { budgetRoutes } from './routes/budget.js';
 import { contractRoutes } from './routes/contracts.js';
 import { goalRoutes } from './routes/goals.js';
@@ -22,6 +23,7 @@ import type { Sender } from './lib/push.js';
 import { passwordRoutes } from './auth/password-routes.js';
 import { pushRoutes } from './routes/push.js';
 import { adminRoutes } from './routes/admin.js';
+import { brandRoutes } from './routes/brand.js';
 import { calendarPublicRoutes, calendarRoutes } from './routes/calendar.js';
 import { walletAccountRoutes } from './routes/accounts.js';
 import { v2Routes } from './routes/v2.js';
@@ -33,6 +35,7 @@ import { reportRoutes } from './routes/reports.js';
 import { settingsRoutes } from './routes/settings.js';
 import { type TelegramSender, telegramRoutes } from './routes/telegram.js';
 import { summaryRoutes } from './routes/summary.js';
+import { inviteInfoRoutes, teamRoutes } from './routes/team.js';
 import { transactionRoutes } from './routes/transactions.js';
 import { registerMetrics } from './lib/metrics.js';
 import './types.js';
@@ -125,39 +128,66 @@ export async function buildApp({ config, database, webRoot, pushSender, telegram
 
   await app.register(authRoutes);
   await app.register(passwordRoutes);
+  await app.register(inviteInfoRoutes);
+  await app.register(brandRoutes);
   await app.register(calendarPublicRoutes);
   await app.register(telegramRoutes, { sender: telegramSender, part: 'webhook' });
 
   // Tudo abaixo exige sessão válida.
   await app.register(async (scope) => {
     scope.addHook('preHandler', makeAuthHook(app));
-    await scope.register(transactionRoutes);
-    await scope.register(v2Routes);
-    await scope.register(summaryRoutes);
-    await scope.register(contractRoutes);
-    await scope.register(importRoutes);
-    await scope.register(budgetRoutes);
-    await scope.register(goalRoutes);
-    await scope.register(investmentRoutes);
-    await scope.register(settingsRoutes);
-    await scope.register(accountRoutes);
-    await scope.register(reportRoutes);
-    await scope.register(noteRoutes);
-    await scope.register(duplicateRoutes);
-    await scope.register(recurringRoutes);
-    await scope.register(balanceRoutes);
-    await scope.register(walletAccountRoutes);
-    await scope.register(calendarRoutes);
-    await scope.register(pushRoutes, { sender: pushSender });
-    await scope.register(categoryRuleRoutes);
+
+    // Da própria pessoa: req.userId é quem entrou.
+    await scope.register(ownLoginRoutes);
     await scope.register(adminRoutes);
-    await scope.register(telegramRoutes, { sender: telegramSender, part: 'app' });
+
+    // Só do dono da conta: equipe não liga aparelhos nem serviços que continuariam recebendo os dados depois de sair.
+    await scope.register(async (owner) => {
+      owner.addHook('preHandler', requireOwner);
+      await owner.register(teamRoutes);
+      await owner.register(calendarRoutes);
+      await owner.register(pushRoutes, { sender: pushSender });
+      await owner.register(telegramRoutes, { sender: telegramSender, part: 'app' });
+    });
+
+    // Dados financeiros: req.userId passa a ser o dono, também para quem é da equipe.
+    await scope.register(async (data) => {
+      data.addHook('preHandler', useOwnerData);
+      await data.register(transactionRoutes);
+      await data.register(v2Routes);
+      await data.register(summaryRoutes);
+      await data.register(contractRoutes);
+      await data.register(importRoutes);
+      await data.register(budgetRoutes);
+      await data.register(goalRoutes);
+      await data.register(investmentRoutes);
+      await data.register(settingsRoutes);
+      await data.register(accountRoutes);
+      await data.register(reportRoutes);
+      await data.register(noteRoutes);
+      await data.register(duplicateRoutes);
+      await data.register(recurringRoutes);
+      await data.register(balanceRoutes);
+      await data.register(walletAccountRoutes);
+      await data.register(categoryRuleRoutes);
+    });
   });
 
   if (webRoot && fs.existsSync(path.join(webRoot, 'index.html'))) {
+    // Nome, cor e ícones do cliente entram no lugar dos arquivos do build.
+    const { icons } = loadBrand(config);
+    const manifestPath = path.join(webRoot, 'manifest.webmanifest');
+    const manifest = fs.existsSync(manifestPath) ? brandManifest(fs.readFileSync(manifestPath, 'utf8'), config) : undefined;
+    for (const [name, file] of icons) {
+      app.get(`/${name}`, async (_req, reply) => reply.header('cache-control', 'no-cache').type(file.type).send(file.body));
+    }
+    if (manifest) {
+      app.get('/manifest.webmanifest', async (_req, reply) => reply.header('cache-control', 'no-cache').type('application/manifest+json').send(manifest));
+    }
     await app.register(fastifyStatic, {
       root: webRoot,
       wildcard: false,
+      globIgnore: [...icons.keys(), ...(manifest ? ['manifest.webmanifest'] : [])],
       setHeaders: (reply, filePath) => {
         const base = path.basename(filePath);
         const volatile = base === 'index.html' || base === 'sw.js' || base === 'manifest.webmanifest';

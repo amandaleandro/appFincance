@@ -65,7 +65,7 @@ export async function transactionRoutes(app: FastifyInstance) {
         .returning({ id: categories.id, name: categories.name, kind: categories.kind, parentId: categories.parentId });
       return u!;
     });
-    await audit(app.database, { userId: req.userId, action: 'category.rename', entity: 'category', entityId: id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'category.rename', entity: 'category', entityId: id, ip: req.ip }, req.log);
     return row;
   });
 
@@ -81,13 +81,13 @@ export async function transactionRoutes(app: FastifyInstance) {
       await tx.delete(budgets).where(eq(budgets.categoryId, id));
       await tx.delete(categories).where(eq(categories.id, id));
     });
-    await audit(app.database, { userId: req.userId, action: 'category.delete', entity: 'category', entityId: id, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'category.delete', entity: 'category', entityId: id, ip: req.ip }, req.log);
     return reply.code(204).send();
   });
 
   // Cria o que falta da árvore padrão (subcategorias inclusive), sem mexer no que já existe.
   app.post('/api/categories/defaults', async (req) => {
-    const added = await withUser(req.userId, (tx) => ensureDefaultCategories(tx, req.userId));
+    const added = await withUser(req.userId, (tx) => ensureDefaultCategories(tx, req.userId, app.config.APP_PROFILE));
     return { added };
   });
 
@@ -160,7 +160,7 @@ export async function transactionRoutes(app: FastifyInstance) {
     if (!created) throw new Error('insert sem retorno');
     await audit(
       app.database,
-      { userId: req.userId, action: 'transaction.create', entity: 'transaction', entityId: created.id, ip: req.ip },
+      { userId: req.actorId, ownerId: req.userId, action: 'transaction.create', entity: 'transaction', entityId: created.id, ip: req.ip },
       req.log,
     );
     return reply.code(201).send(omitUser(created));
@@ -218,7 +218,7 @@ export async function transactionRoutes(app: FastifyInstance) {
     });
     await audit(
       app.database,
-      { userId: req.userId, action: 'transaction.update', entity: 'transaction', entityId: id, ip: req.ip },
+      { userId: req.actorId, ownerId: req.userId, action: 'transaction.update', entity: 'transaction', entityId: id, ip: req.ip },
       req.log,
     );
     return omitUser(row);
@@ -236,7 +236,7 @@ export async function transactionRoutes(app: FastifyInstance) {
     });
     await audit(
       app.database,
-      { userId: req.userId, action: 'transaction.delete', entity: 'transaction', entityId: id, ip: req.ip },
+      { userId: req.actorId, ownerId: req.userId, action: 'transaction.delete', entity: 'transaction', entityId: id, ip: req.ip },
       req.log,
     );
     return reply.code(204).send();

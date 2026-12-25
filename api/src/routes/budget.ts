@@ -236,14 +236,14 @@ export async function budgetRoutes(app: FastifyInstance) {
         .values({ userId: req.userId, categoryId, limitCents })
         .onConflictDoUpdate({ target: [budgets.userId, budgets.categoryId], set: { limitCents } });
     });
-    await audit(app.database, { userId: req.userId, action: 'budget.set', entity: 'category', entityId: categoryId, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'budget.set', entity: 'category', entityId: categoryId, ip: req.ip }, req.log);
     return { categoryId, limitCents };
   });
 
   app.delete('/api/budget/:categoryId', async (req, reply) => {
     const { categoryId } = z.object({ categoryId: uuidSchema }).parse(req.params);
     await withUser(req.userId, (tx) => tx.delete(budgets).where(and(eq(budgets.categoryId, categoryId))));
-    await audit(app.database, { userId: req.userId, action: 'budget.clear', entity: 'category', entityId: categoryId, ip: req.ip }, req.log);
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'budget.clear', entity: 'category', entityId: categoryId, ip: req.ip }, req.log);
     return reply.code(204).send();
   });
 }
