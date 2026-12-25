@@ -47,7 +47,7 @@ export function parseMessage(textRaw: string, today: string): Command {
   if (['desfazer', 'apagar', 'apagar ultimo', 'desfazer ultimo', 'errei'].includes(t)) return { type: 'undo' };
 
   let sign: 1 | -1 = -1;
-  let words = normalizeText(text).split(' ');
+  let words = text.split(/\s+/);
   if (words[0] && /^[+-]/.test(words[0]) && words[0].length > 1) {
     sign = words[0].startsWith('+') ? 1 : -1;
     words[0] = words[0].slice(1);
@@ -55,7 +55,7 @@ export function parseMessage(textRaw: string, today: string): Command {
     sign = words[0] === '+' ? 1 : -1;
     words = words.slice(1);
   }
-  const first = words[0] ?? '';
+  const first = normalizeText(words[0] ?? '');
   if (INCOME_WORDS.includes(first)) {
     sign = 1;
     words = words.slice(1);
@@ -65,16 +65,16 @@ export function parseMessage(textRaw: string, today: string): Command {
   }
   let occurredOn = today;
   const joined = words.join(' ');
-  const date = /\b(anteontem|ontem)\b/.exec(joined);
+  const date = /\b(anteontem|ontem)\b/i.exec(joined);
   let body = joined;
   if (date) {
-    occurredOn = addDays(today, date[1] === 'ontem' ? -1 : -2);
+    occurredOn = addDays(today, date[1]!.toLowerCase() === 'ontem' ? -1 : -2);
     body = joined.replace(date[0], ' ');
   }
   const amount = parseAmount(body);
   if (!amount) return { type: 'unknown' };
   const parts = amount.rest.split(' ').filter(Boolean);
-  while (parts[0] && FILLER.has(parts[0])) parts.shift();
+  while (parts[0] && FILLER.has(normalizeText(parts[0]))) parts.shift();
   const description = parts.join(' ');
-  return { type: 'entry', sign, cents: amount.cents, description: description ? description[0]!.toUpperCase() + description.slice(1) : '', occurredOn };
+  return { type: 'entry', sign, cents: amount.cents, description, occurredOn };
 }
