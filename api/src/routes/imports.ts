@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Profile } from '../config.js';
-import type { Tx } from '../db/client.js';
+import { lockData, type Tx } from '../db/client.js';
 import { setBalance as setAccountBalance } from '../lib/balance.js';
 import { mergeDuplicates } from '../lib/duplicates.js';
 import { goalContributions, goals, investmentMovements, investments, transactions, users, wallets } from '../db/schema.js';
@@ -272,6 +272,8 @@ export async function importRoutes(app: FastifyInstance) {
     const { entries, holder, balance } = await parseStatementAny(b.content);
 
     const result = await withUser(req.userId, async (tx) => {
+      // mesma fila das anotações e dos acertos de saldo: a conferência vale até gravar
+      await lockData(tx, req.userId);
       const items = await buildPlan(tx, req.userId, b.walletId, entries, holder, app.config.APP_PROFILE);
       let imported = 0;
       let reconciled = 0;

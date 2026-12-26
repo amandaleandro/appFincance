@@ -1,5 +1,6 @@
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { setup } from './helpers.js';
+import { OWNER_URL, setup } from './helpers.js';
 
 let ctx: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => {
@@ -9,6 +10,7 @@ afterAll(async () => {
   await ctx.close();
 });
 
+const wait = (ms: number) => new Promise<string>((done) => setTimeout(() => done('esperando'), ms));
 const PASSWORD = 'Cavalo-Bateria-91';
 type Person = { id: string; cookie: string };
 
@@ -164,5 +166,90 @@ describe('equipe', () => {
     const owner = await ctx.newUser('dona10@example.com');
     for (let i = 0; i < 20; i++) await invite(owner);
     expect((await ctx.call('POST', '/api/team/invites', { cookie: owner.cookie, body: { label: 'x', role: 'editor' } })).json.error).toBe('team_full');
+  });
+
+  it('convite de conta bloqueada não é gasto, e a entrada fica ligada à conta do dono', async () => {
+    const owner = await ctx.newUser('bloqueio@example.com');
+    const { token } = await invite(owner);
+    await ctx.owner.query('update users set blocked_at = now() where id = $1', [owner.id]);
+    expect((await register('lia@example.com', token)).json.error).toBe('account_blocked');
+    await ctx.owner.query('update users set blocked_at = null where id = $1', [owner.id]);
+    const r = await register('lia@example.com', token);
+    expect(r.status).toBe(201);
+    const log = await ctx.owner.query("select owner_id from audit_log where action = 'team.joined' and user_id = $1", [r.json.user.id]);
+    expect(log.rows).toEqual([{ owner_id: owner.id }]);
+  });
+
+  it('duas pessoas ao mesmo tempo não duplicam anotações nem erram o saldo', async () => {
+    const owner = await ctx.newUser('juntos@example.com');
+    const ana = await join(owner, 'ana-juntos@example.com');
+    const both = (url: string, body: unknown) => Promise.all([owner, ana, owner, ana].map((p) => ctx.call('POST', url, { cookie: p.cookie, body })));
+    const notes = await both('/api/notes/confirm', { text: 'gastos\n10/12 papel 80,00\n11/12 caneta 20,00' });
+    expect(notes.map((r) => r.json.imported).sort()).toEqual([0, 0, 0, 2]);
+    expect((await both('/api/balance', { balanceCents: 50_000 })).map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    expect((await ctx.call('GET', '/api/balance', { cookie: owner.cookie })).json.balanceCents).toBe(50_000);
+
+    const account = (await ctx.call('POST', '/api/v2/accounts', { cookie: ana.cookie, body: { name: 'Caixa', kind: 'cash' } })).json.id;
+    await both(`/api/v2/accounts/${account}/adjust`, { balanceCents: 700 });
+    expect((await ctx.call('GET', '/api/v2/accounts', { cookie: owner.cookie })).json.items[0].balanceCents).toBe(700);
+    const entry = await ctx.call('POST', '/api/v2/entries', { cookie: ana.cookie, body: { accountId: account, occurredOn: '2026-12-10', amountCents: -100 } });
+    await ctx.call('DELETE', `/api/v2/entries/${entry.json.id}`, { cookie: ana.cookie });
+    const log = await ctx.owner.query("select action from audit_log where owner_id = $1 and user_id = $2 and action like 'entry.%' order by id", [owner.id, ana.id]);
+    expect(log.rows.map((r) => r.action)).toEqual(['entry.create', 'entry.delete']);
+  });
+
+  it('extrato e acertos de saldo esperam quem já está mudando os mesmos dados', async () => {
+    const owner = await ctx.newUser('fila@example.com');
+    const walletId = await walletOf(owner);
+    const content = '<OFX><BANKTRANLIST><STMTTRN><TRNTYPE>OTHER<DTPOSTED>20261210120000<TRNAMT>-80.00<FITID>F1<MEMO>papel</STMTTRN></BANKTRANLIST></OFX>';
+    const other = new pg.Client({ connectionString: OWNER_URL });
+    await other.connect();
+    try {
+      for (const [url, body] of [
+        ['/api/imports/confirm', { walletId, content }],
+        ['/api/balance', { balanceCents: 100 }],
+        [`/api/accounts/${walletId}/balance`, { balanceCents: 200 }],
+      ] as const) {
+        await other.query('begin');
+        await other.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`data:${owner.id}`]);
+        const call = ctx.call('POST', url, { cookie: owner.cookie, body });
+        expect([url, await Promise.race([call.then(() => 'passou'), wait(300)])]).toEqual([url, 'esperando']);
+        await other.query('commit');
+        expect((await call).status).toBe(200);
+      }
+    } finally {
+      await other.end();
+    }
+  });
+
+  it('bloquear o dono durante o cadastro não gasta o convite', async () => {
+    const owner = await ctx.newUser('corrida@example.com');
+    const { token } = await invite(owner);
+    const other = new pg.Client({ connectionString: OWNER_URL });
+    await other.connect();
+    try {
+      await other.query('begin');
+      await other.query('update users set blocked_at = now() where id = $1', [owner.id]);
+      const call = register('nina@example.com', token);
+      await Promise.race([call, wait(300)]);
+      await other.query('commit');
+      expect((await call).json.error).toBe('account_blocked');
+    } finally {
+      await other.end();
+    }
+    expect((await ctx.owner.query('select 1 from users where email = $1', ['nina@example.com'])).rows).toHaveLength(0);
+    await ctx.owner.query('update users set blocked_at = null where id = $1', [owner.id]);
+    expect((await register('nina@example.com', token)).status).toBe(201);
+  });
+
+  it('apagar uma perna de transferência fica registrado como transferência', async () => {
+    const owner = await ctx.newUser('transf@example.com');
+    const make = async (name: string) => (await ctx.call('POST', '/api/v2/accounts', { cookie: owner.cookie, body: { name, kind: 'cash' } })).json.id;
+    const [fromAccountId, toAccountId] = [await make('A'), await make('B')];
+    const { transferId } = (await ctx.call('POST', '/api/v2/transfers', { cookie: owner.cookie, body: { fromAccountId, toAccountId, amountCents: 500, occurredOn: '2026-12-10' } })).json;
+    const leg = (await ctx.call('GET', '/api/v2/entries?month=2026-12', { cookie: owner.cookie })).json.items[0];
+    expect((await ctx.call('DELETE', `/api/v2/entries/${leg.id}`, { cookie: owner.cookie })).status).toBe(204);
+    const log = await ctx.owner.query("select entity, entity_id from audit_log where owner_id = $1 and action = 'transfer.delete'", [owner.id]);
+    expect(log.rows).toEqual([{ entity: 'transfer', entity_id: transferId }]);
   });
 });

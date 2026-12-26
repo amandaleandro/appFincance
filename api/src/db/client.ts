@@ -21,6 +21,9 @@ export function createDb(connectionString: string) {
   return { pool, db, withUser };
 }
 
+/** Faz esperar quem for mudar os mesmos dados ao mesmo tempo (dono e equipe). Solta no fim da transação. */
+export const lockData = (tx: Tx, userId: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`data:${userId}`}, 0))`);
+
 export type Database = ReturnType<typeof createDb>;
 export type Db = Database['db'];
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];

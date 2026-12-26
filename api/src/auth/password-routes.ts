@@ -81,7 +81,7 @@ export async function passwordRoutes(app: FastifyInstance) {
     checkPolicy(body.password, body.email);
     const hash = await hashPassword(body.password);
     const userId = randomUUID();
-    await db.transaction(async (tx) => {
+    const ownerId = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${REGISTRATION_LOCK})`);
       const invite = body.invite ? await takeInvite(tx, body.invite) : null;
       if (!invite && !config.ALLOW_REGISTRATION) {
@@ -94,13 +94,14 @@ export async function passwordRoutes(app: FastifyInstance) {
       if (invite) {
         // da equipe: usa os dados de quem convidou, sem carteiras nem categorias próprias
         await tx.insert(teamMembers).values({ memberId: userId, ownerId: invite.ownerId, role: invite.role });
-        return;
+        return invite.ownerId;
       }
       await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
       await seedNewUser(tx, userId, config.APP_PROFILE);
+      return null;
     });
     await startSession(req, reply, userId);
-    await audit(database, { userId, action: body.invite ? 'team.joined' : 'auth.register_password', ip: req.ip }, req.log);
+    await audit(database, { userId, ownerId, action: body.invite ? 'team.joined' : 'auth.register_password', ip: req.ip }, req.log);
     return reply.code(201).send({ user: { id: userId, email: body.email, displayName: body.displayName } });
   });
 

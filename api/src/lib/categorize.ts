@@ -30,7 +30,7 @@ const RULES: Rule[] = [
 
 // Mesma ideia, com os nomes das categorias de empresa. Mercado, farmácia e lazer ficam de fora: na empresa não dá para adivinhar.
 const BUSINESS_RULES: Rule[] = [
-  { kind: 'expense', re: /\bdas\b|simples nacional|\bdarf\b|receita federal|\bissqn?\b|\bicms\b/, to: ['Impostos e taxas', 'Impostos'] },
+  { kind: 'expense', re: /^das(?: \d|$)|\bdas \d{1,2}[/.-]?20\d{2}\b|\bdas (?:mei|simples)\b|\bdo das\b|simples nacional|\bdarf\b|receita federal|\bissqn?\b|\bicms\b/, to: ['Impostos e taxas', 'Impostos'] },
   { kind: 'expense', re: /tarifa|taxa de (?:maquin|cartao|boleto)|\biof\b/, to: ['Impostos e taxas', 'Tarifas de banco e cartão'] },
   { kind: 'expense', re: /salario|folha de pag|adiantamento sal/, to: ['Salários e encargos', 'Salários'] },
   { kind: 'expense', re: /\bfgts\b|\binss\b|\bgps\b|vale.transporte|vale.refeicao/, to: ['Salários e encargos', 'Encargos e benefícios'] },

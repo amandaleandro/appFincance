@@ -45,7 +45,8 @@ export async function balanceAsOf(tx: Tx, on: string, walletId?: string): Promis
 export async function setBalance(tx: Tx, targetCents: number, on: string, walletId?: string): Promise<number> {
   const id = walletId ?? (await defaultWalletId(tx));
   if (!id) return targetCents;
-  const [wallet] = await tx.select({ opening: wallets.openingCents }).from(wallets).where(eq(wallets.id, id)).limit(1);
+  // segura a conta: dois acertos ao mesmo tempo somariam a diferença duas vezes
+  const [wallet] = await tx.select({ opening: wallets.openingCents }).from(wallets).where(eq(wallets.id, id)).limit(1).for('update');
   if (!wallet) return targetCents;
   // sem conta escolhida, vale o total de todas as contas (o ajuste cai na conta padrão)
   const delta = targetCents - (await balanceAsOf(tx, on, walletId));

@@ -84,7 +84,7 @@ export async function v2Routes(app: FastifyInstance) {
       .object({ name: nameSchema.optional(), targetCents: centsSchema.positive().nullable().optional(), targetOn: dateSchema.nullable().optional(), archived: z.boolean().optional() })
       .refine((v) => Object.keys(v).length > 0)
       .parse(req.body);
-    return withUser(req.userId, async (tx) => {
+    const result = await withUser(req.userId, async (tx) => {
       const [acc] = await tx.select().from(accounts).where(eq(accounts.id, id));
       if (!acc) throw new HttpError(404, 'not_found');
       if (acc.kind !== 'goal' && (b.targetCents !== undefined || b.targetOn !== undefined)) throw new HttpError(400, 'target_only_for_goal');
@@ -99,6 +99,8 @@ export async function v2Routes(app: FastifyInstance) {
         .where(eq(accounts.id, id));
       return { ok: true };
     });
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'account.update', entity: 'account', entityId: id, ip: req.ip }, req.log);
+    return result;
   });
 
   /** Só apaga conta sem movimentações; senão o histórico some. O front oferece "arquivar". */
@@ -120,7 +122,8 @@ export async function v2Routes(app: FastifyInstance) {
     const { id } = idParams.parse(req.params);
     const b = z.object({ balanceCents: z.number().int().min(-1_000_000_000_000).max(1_000_000_000_000) }).parse(req.body);
     const today = todayIn(app.config.TIMEZONE);
-    return withUser(req.userId, async (tx) => {
+    const result = await withUser(req.userId, async (tx) => {
+      await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, id)).for('update');
       const [acc] = await tx
         .select({ id: accounts.id, opening: accounts.openingCents, sum: sql<string>`coalesce((select sum(e.amount_cents) from entries e where e.account_id = accounts.id), 0)` })
         .from(accounts)
@@ -132,6 +135,8 @@ export async function v2Routes(app: FastifyInstance) {
       }
       return { adjustedCents: diff };
     });
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'account.adjust', entity: 'account', entityId: id, ip: req.ip }, req.log);
+    return result;
   });
 
   // ------------------------------------------------------------------ lançamentos
@@ -191,13 +196,14 @@ export async function v2Routes(app: FastifyInstance) {
         .returning({ id: entries.id });
       return created;
     });
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'entry.create', entity: 'entry', entityId: row?.id, ip: req.ip }, req.log);
     return reply.code(201).send({ id: row?.id });
   });
 
   app.patch('/api/v2/entries/:id', async (req) => {
     const { id } = idParams.parse(req.params);
     const b = entryBody.partial().parse(req.body);
-    return withUser(req.userId, async (tx) => {
+    const result = await withUser(req.userId, async (tx) => {
       const [cur] = await tx.select().from(entries).where(eq(entries.id, id));
       if (!cur) throw new HttpError(404, 'not_found');
       if (cur.kind !== 'normal') throw new HttpError(409, 'edit_transfer_instead');
@@ -213,17 +219,22 @@ export async function v2Routes(app: FastifyInstance) {
         .where(eq(entries.id, id));
       return { ok: true };
     });
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'entry.update', entity: 'entry', entityId: id, ip: req.ip }, req.log);
+    return result;
   });
 
   /** Apagar uma perna de transferência apaga as duas. */
   app.delete('/api/v2/entries/:id', async (req, reply) => {
     const { id } = idParams.parse(req.params);
-    await withUser(req.userId, async (tx) => {
+    const transferId = await withUser(req.userId, async (tx) => {
       const [cur] = await tx.select().from(entries).where(eq(entries.id, id));
       if (!cur) throw new HttpError(404, 'not_found');
       if (cur.transferId) await tx.delete(entries).where(eq(entries.transferId, cur.transferId));
       else await tx.delete(entries).where(eq(entries.id, id));
+      return cur.transferId;
     });
+    const what = transferId ? { action: 'transfer.delete', entity: 'transfer', entityId: transferId } : { action: 'entry.delete', entity: 'entry', entityId: id };
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, ...what, ip: req.ip }, req.log);
     return reply.code(204).send();
   });
 
@@ -244,6 +255,7 @@ export async function v2Routes(app: FastifyInstance) {
         { userId: req.userId, accountId: b.toAccountId, occurredOn: b.occurredOn, amountCents: b.amountCents, kind: 'transfer', transferId, description: b.description },
       ]);
     });
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'transfer.create', entity: 'transfer', entityId: transferId, ip: req.ip }, req.log);
     return reply.code(201).send({ transferId });
   });
 

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/client.js';
-import { teamInvites } from '../db/schema.js';
+import { teamInvites, users } from '../db/schema.js';
 import { HttpError } from '../lib/http.js';
 
 export const INVITE_DAYS = 7;
@@ -17,5 +17,9 @@ export const validInvite = (token: string) => and(eq(teamInvites.tokenHash, hash
 export async function takeInvite(tx: Tx, token: string) {
   const [invite] = await tx.delete(teamInvites).where(validInvite(token)).returning();
   if (!invite) throw new HttpError(404, 'invite_invalid');
+  // A trava faz um bloqueio simultâneo esperar o cadastro terminar.
+  // Lançar aqui desfaz tudo: o convite continua valendo para quando a conta for liberada.
+  const [owner] = await tx.select({ blockedAt: users.blockedAt }).from(users).where(eq(users.id, invite.ownerId)).limit(1).for('share');
+  if (!owner || owner.blockedAt) throw new HttpError(403, 'account_blocked');
   return invite;
 }
