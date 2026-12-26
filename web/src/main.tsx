@@ -9,15 +9,13 @@ import { applyTheme } from './theme';
 applyTheme();
 
 // A marca vem antes da primeira tela para o nome do app não trocar na frente da pessoa.
-void api
-  .get<Brand>('/api/brand')
-  .then(setBrand)
-  .catch(() => undefined)
-  .then(() => {
-    applyTheme();
-    createRoot(document.getElementById('root')!).render(
-      <StrictMode>
-        <App />
-      </StrictMode>,
-    );
-  });
+// Se o servidor demorar, o app abre mesmo assim.
+const brand = api.get<Brand>('/api/brand').then(setBrand).catch(() => undefined);
+void Promise.race([brand, new Promise((done) => setTimeout(done, 3000))]).then(() => {
+  applyTheme();
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+});

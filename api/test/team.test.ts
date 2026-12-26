@@ -165,4 +165,34 @@ describe('equipe', () => {
     for (let i = 0; i < 20; i++) await invite(owner);
     expect((await ctx.call('POST', '/api/team/invites', { cookie: owner.cookie, body: { label: 'x', role: 'editor' } })).json.error).toBe('team_full');
   });
+
+  it('convite de conta bloqueada não é gasto, e a entrada fica ligada à conta do dono', async () => {
+    const owner = await ctx.newUser('bloqueio@example.com');
+    const { token } = await invite(owner);
+    await ctx.owner.query('update users set blocked_at = now() where id = $1', [owner.id]);
+    expect((await register('lia@example.com', token)).json.error).toBe('account_blocked');
+    await ctx.owner.query('update users set blocked_at = null where id = $1', [owner.id]);
+    const r = await register('lia@example.com', token);
+    expect(r.status).toBe(201);
+    const log = await ctx.owner.query("select owner_id from audit_log where action = 'team.joined' and user_id = $1", [r.json.user.id]);
+    expect(log.rows).toEqual([{ owner_id: owner.id }]);
+  });
+
+  it('duas pessoas ao mesmo tempo não duplicam anotações nem erram o saldo', async () => {
+    const owner = await ctx.newUser('juntos@example.com');
+    const ana = await join(owner, 'ana-juntos@example.com');
+    const both = (url: string, body: unknown) => Promise.all([owner, ana, owner, ana].map((p) => ctx.call('POST', url, { cookie: p.cookie, body })));
+    const notes = await both('/api/notes/confirm', { text: 'gastos\n10/12 papel 80,00\n11/12 caneta 20,00' });
+    expect(notes.map((r) => r.json.imported).sort()).toEqual([0, 0, 0, 2]);
+    expect((await both('/api/balance', { balanceCents: 50_000 })).map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    expect((await ctx.call('GET', '/api/balance', { cookie: owner.cookie })).json.balanceCents).toBe(50_000);
+
+    const account = (await ctx.call('POST', '/api/v2/accounts', { cookie: ana.cookie, body: { name: 'Caixa', kind: 'cash' } })).json.id;
+    await both(`/api/v2/accounts/${account}/adjust`, { balanceCents: 700 });
+    expect((await ctx.call('GET', '/api/v2/accounts', { cookie: owner.cookie })).json.items[0].balanceCents).toBe(700);
+    const entry = await ctx.call('POST', '/api/v2/entries', { cookie: ana.cookie, body: { accountId: account, occurredOn: '2026-12-10', amountCents: -100 } });
+    await ctx.call('DELETE', `/api/v2/entries/${entry.json.id}`, { cookie: ana.cookie });
+    const log = await ctx.owner.query("select action from audit_log where owner_id = $1 and user_id = $2 and action like 'entry.%' order by id", [owner.id, ana.id]);
+    expect(log.rows.map((r) => r.action)).toEqual(['entry.create', 'entry.delete']);
+  });
 });

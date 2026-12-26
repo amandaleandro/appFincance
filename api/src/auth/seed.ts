@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { categories, wallets } from '../db/schema.js';
 import type { Profile } from '../config.js';
-import type { Tx } from '../db/client.js';
+import { lockData, type Tx } from '../db/client.js';
 
 type Kind = 'income' | 'expense';
 
@@ -51,26 +51,31 @@ const TREES = { personal: DEFAULT_TREE, business: BUSINESS_TREE };
 
 /** Cria o que falta da árvore padrão, sem mexer no que já existe. Devolve quantas categorias criou. */
 export async function ensureDefaultCategories(tx: Tx, userId: string, profile: Profile): Promise<number> {
+  await lockData(tx, userId);
   const existing = await tx
     .select({ id: categories.id, name: categories.name, kind: categories.kind, parentId: categories.parentId })
     .from(categories)
     .where(eq(categories.userId, userId));
   const key = (kind: string, name: string) => `${kind}|${name.toLowerCase()}`;
   const parents = new Map(existing.filter((c) => c.parentId === null).map((c) => [key(c.kind, c.name), c.id]));
-  const children = new Set(existing.filter((c) => c.parentId !== null).map((c) => `${c.parentId}|${c.name.toLowerCase()}`));
+  // O nome não se repete dentro do mesmo tipo, nem entre categoria e subcategoria.
+  const taken = new Set(existing.map((c) => key(c.kind, c.name)));
   let added = 0;
   for (const kind of ['income', 'expense'] as const) {
     for (const [parentName, subs] of Object.entries(TREES[profile][kind])) {
       let parentId = parents.get(key(kind, parentName));
       if (!parentId) {
+        if (taken.has(key(kind, parentName))) continue;
         const [row] = await tx.insert(categories).values({ userId, name: parentName, kind }).returning({ id: categories.id });
         parentId = row!.id;
         parents.set(key(kind, parentName), parentId);
+        taken.add(key(kind, parentName));
         added++;
       }
       for (const sub of subs) {
-        if (children.has(`${parentId}|${sub.toLowerCase()}`)) continue;
+        if (taken.has(key(kind, sub))) continue;
         await tx.insert(categories).values({ userId, name: sub, kind, parentId });
+        taken.add(key(kind, sub));
         added++;
       }
     }

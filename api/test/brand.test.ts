@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { brandCss, contrast, palette } from '../src/lib/brand.js';
+import { ensureDefaultCategories } from '../src/auth/seed.js';
 import { suggestCategory } from '../src/lib/categorize.js';
 import { setup } from './helpers.js';
 
@@ -73,7 +74,20 @@ describe('marca do cliente', () => {
     const rows = await ctx.call('POST', '/api/notes/preview', { cookie: u.cookie, body: { text: 'gastos\n10/12 DAS simples nacional 80,00' } });
     expect(rows.status).toBe(200);
     expect(suggestCategory('PAGTO DAS SIMPLES NACIONAL', 'expense', 'business')).toEqual(['Impostos e taxas', 'Impostos']);
+    for (const memo of ['DAS 12/2026', 'Guia do DAS', 'das mei']) expect(suggestCategory(memo, 'expense', 'business')).toEqual(['Impostos e taxas', 'Impostos']);
+    expect(suggestCategory('Pagamento das compras de dezembro', 'expense', 'business')).toBeNull();
     expect(suggestCategory('Pro-labore dezembro', 'expense', 'business')).toEqual(['Retirada dos sócios', '']);
+  });
+
+  it('conta que era pessoal recebe as categorias de empresa sem repetir nome', async () => {
+    const u = await ctx.newUser('mudou@example.com');
+    await ctx.owner.query('delete from categories where user_id = $1', [u.id]);
+    await ctx.database.withUser(u.id, (tx) => ensureDefaultCategories(tx, u.id, 'personal'));
+    const both = await Promise.all([1, 2].map(() => ctx.call('POST', '/api/categories/defaults', { cookie: u.cookie })));
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    const names = (await ctx.call('GET', '/api/categories', { cookie: u.cookie })).json.items.map((c: { name: string }) => c.name);
+    expect(names).toContain('Salários e encargos');
+    expect(names.filter((n: string) => n === 'Impostos')).toHaveLength(1);
   });
 
   it('sem configuração, nada muda; cor inválida impede o app de subir', () => {
