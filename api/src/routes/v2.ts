@@ -226,13 +226,15 @@ export async function v2Routes(app: FastifyInstance) {
   /** Apagar uma perna de transferência apaga as duas. */
   app.delete('/api/v2/entries/:id', async (req, reply) => {
     const { id } = idParams.parse(req.params);
-    await withUser(req.userId, async (tx) => {
+    const transferId = await withUser(req.userId, async (tx) => {
       const [cur] = await tx.select().from(entries).where(eq(entries.id, id));
       if (!cur) throw new HttpError(404, 'not_found');
       if (cur.transferId) await tx.delete(entries).where(eq(entries.transferId, cur.transferId));
       else await tx.delete(entries).where(eq(entries.id, id));
+      return cur.transferId;
     });
-    await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'entry.delete', entity: 'entry', entityId: id, ip: req.ip }, req.log);
+    const what = transferId ? { action: 'transfer.delete', entity: 'transfer', entityId: transferId } : { action: 'entry.delete', entity: 'entry', entityId: id };
+    await audit(app.database, { userId: req.actorId, ownerId: req.userId, ...what, ip: req.ip }, req.log);
     return reply.code(204).send();
   });
 

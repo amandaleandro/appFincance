@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { lockData } from '../db/client.js';
 import { audit } from '../lib/audit.js';
 import { balanceAsOf, setBalance } from '../lib/balance.js';
 import { todayIn } from '../lib/dates.js';
@@ -18,7 +19,10 @@ export async function balanceRoutes(app: FastifyInstance) {
   app.post('/api/balance', async (req) => {
     const { balanceCents } = z.object({ balanceCents: z.number().int().min(-LIMIT).max(LIMIT) }).parse(req.body);
     const today = todayIn(app.config.TIMEZONE);
-    const result = await withUser(req.userId, (tx) => setBalance(tx, balanceCents, today));
+    const result = await withUser(req.userId, async (tx) => {
+      await lockData(tx, req.userId); // o total soma todas as contas: espera acertos em qualquer uma delas
+      return setBalance(tx, balanceCents, today);
+    });
     await audit(app.database, { userId: req.actorId, ownerId: req.userId, action: 'balance.set', ip: req.ip }, req.log);
     return { balanceCents: result, asOf: today };
   });

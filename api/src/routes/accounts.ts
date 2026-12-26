@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, gt, gte, lte, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { lockData } from '../db/client.js';
 import { transactions, transfers, wallets } from '../db/schema.js';
 import { audit } from '../lib/audit.js';
 import { accountBalances, defaultWalletId, setBalance } from '../lib/balance.js';
@@ -156,6 +157,7 @@ export async function walletAccountRoutes(app: FastifyInstance) {
     const { balanceCents } = z.object({ balanceCents: z.number().int().min(-LIMIT).max(LIMIT) }).parse(req.body);
     const today = todayIn(app.config.TIMEZONE);
     await withUser(req.userId, async (tx) => {
+      await lockData(tx, req.userId);
       const [w] = await tx.select({ id: wallets.id }).from(wallets).where(eq(wallets.id, id)).limit(1);
       if (!w) throw new HttpError(404, 'not_found');
       await setBalance(tx, balanceCents, today, id);

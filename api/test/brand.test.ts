@@ -74,8 +74,9 @@ describe('marca do cliente', () => {
     const rows = await ctx.call('POST', '/api/notes/preview', { cookie: u.cookie, body: { text: 'gastos\n10/12 DAS simples nacional 80,00' } });
     expect(rows.status).toBe(200);
     expect(suggestCategory('PAGTO DAS SIMPLES NACIONAL', 'expense', 'business')).toEqual(['Impostos e taxas', 'Impostos']);
-    for (const memo of ['DAS 12/2026', 'Guia do DAS', 'das mei']) expect(suggestCategory(memo, 'expense', 'business')).toEqual(['Impostos e taxas', 'Impostos']);
+    for (const memo of ['DAS 12/2026', 'Guia do DAS', 'das mei', 'PAGAMENTO DAS 12/2026', 'Pagto DAS 122026']) expect(suggestCategory(memo, 'expense', 'business')).toEqual(['Impostos e taxas', 'Impostos']);
     expect(suggestCategory('Pagamento das compras de dezembro', 'expense', 'business')).toBeNull();
+    expect(suggestCategory('Aulas das 14 às 16', 'expense', 'business')).toBeNull();
     expect(suggestCategory('Pro-labore dezembro', 'expense', 'business')).toEqual(['Retirada dos sócios', '']);
   });
 

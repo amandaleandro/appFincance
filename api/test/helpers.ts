@@ -8,7 +8,7 @@ import { runMigrations } from '../src/db/migrate.js';
 import { users } from '../src/db/schema.js';
 
 // Os testes precisam de um Postgres. Padrão: o cluster local da porta 54329 (veja README).
-const OWNER_URL = process.env.TEST_OWNER_URL ?? 'postgres://postgres@127.0.0.1:54329/appfin_test';
+export const OWNER_URL = process.env.TEST_OWNER_URL ?? 'postgres://postgres@127.0.0.1:54329/appfin_test';
 const RUNTIME_PASSWORD = 'test_runtime_pw';
 const RUNTIME_URL =
   process.env.TEST_RUNTIME_URL ?? `postgres://app_runtime:${RUNTIME_PASSWORD}@127.0.0.1:54329/appfin_test`;
